@@ -12,7 +12,8 @@ Lavori: Rain Ink `~/Documents/work/Sites/rainInk`, Olimp `~/Documents/work/Sites
 ## Dove sta online
 - Repo https://github.com/nemesiMark/nemesiWeb (`main`), GitHub Pages su **https://nemesiweb.it/** (solo HTTPS), pubblica a ogni push con GitHub Actions (non pubblica `scripts/`, `data/`, `worker/`, `mondi/blender/` e i file `.md`).
 - Area riservata: Worker https://nemesiweb-area-riservata.nemesi-mark.workers.dev, accetta solo origini `https://` in `ORIGINS` (`worker/wrangler.toml`). Se cambia il dominio: aggiungerlo lì e `npx wrangler deploy` da `worker/`.
-- Fuori dal repo (`.git/info/exclude`): `chat-*.txt`, `archivio/`, `graphify-out/`, `.DS_Store`, i video `.mp4` di riferimento, `video/nemesi-apertura/` (5,6 GB: scena Blender e fumo già calcolato per rifare il render dell'apertura con `archivio/apertura-blender/rendi2.py`), `mondi/tex/png/` (uscita di Blender, 45 MB) e `mondi/sorgenti/` (mappe NASA grandi).
+- Fuori dal repo (`.git/info/exclude`): `chat-*.txt`, `graphify-out/`, `.DS_Store`, `mondi/tex/png/` (uscita di Blender, 92 MB) e `mondi/sorgenti/` (mappe NASA grandi).
+- Archivio fuori dal progetto (dalla 3.76): `~/Documents/work/_archivio/nemesiWeb/` con `nemesi-apertura/` (5,6 GB: scena Blender e fumo già calcolato per rifare il render dell'apertura con `archivio/apertura-blender/rendi2.py`), `video-riferimento/` (vecchi video di spunto per il logo) e `archivio/` (script Blender dell'apertura, ricalco del logo `logo-svg/`, versioni vecchie del sito, texture e file tolti dal sito).
 
 ## Come si prova in locale
 ```bash

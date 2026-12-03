@@ -634,3 +634,10 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 
 ### 3.75 — 27/11/2026
 - Area riservata: le anteprime («Come si vedrà sul sito» e le misure delle foto) aprono sempre la pagina online di adesso, con un numero nuovo nell'indirizzo a ogni apertura dell'area. Prima il browser poteva mostrare per una decina di minuti la versione vecchia tenuta in memoria (così Studio si vedeva ancora su tre righe dopo la 3.74).
+
+### 3.76 — 03/12/2026
+- Pulizia della cartella (da 5,9 GB a circa 220 MB), il sito resta identico.
+- Spostati in `~/Documents/work/_archivio/nemesiWeb/`: la cartella di lavoro dell'apertura (`nemesi-apertura/`, 5,6 GB, scena Blender e fumo già calcolato) e gli otto video di riferimento per il logo (`video-riferimento/`).
+- Tolti dal sito i file non più usati, conservati in `archivio/` (fuori dal repo): le vecchie versioni PNG del logo e delle icone della scheda (`archivio/logo/`), le icone originali degli strumenti (`archivio/strumenti/`), `images/lavori/areariservata.jpg` (`archivio/lavori/`) e la vecchia texture color sabbia di Portfolio `gigante-colore.jpg` (`archivio/texture-vecchie/`). Restano in `images/logo/` il logo di riferimento del ricalco (`favicon.png`, `favicon-verde.png`) e gli SVG.
+- Cancellati gli screenshot delle proposte del 26/11, i `.DS_Store` e la cache di Python.
+- Anche la cartella `archivio/` (20 MB) è passata in `~/Documents/work/_archivio/nemesiWeb/archivio/`: il progetto ora contiene solo il sito. Negli script di confronto del ricalco del logo corretto il percorso del logo (puntava ancora alla Scrivania).
