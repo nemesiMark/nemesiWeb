@@ -653,3 +653,13 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Alone scuro dietro il pannello aperto, sfumato verso il pianeta (sul telefono dall'alto verso il basso): il testo si legge anche sopra linee e anelli accesi.
 - Sopra un mondo con il pannello lo spazio si schiarisce un poco (cielo più acceso, fondo blu notte più alto) e torna com'era al centro.
 - `mondi.js?v=18`. Verifiche: copy-gate pulito, schermate a 1440×900 e 390×844 di Portfolio, Contatti e Bio, nessun errore in console.
+
+### 3.79 — 03/12/2026
+- **Area riservata allineata al modello ar 1.0** della skill area-ris (revisione della skill):
+  - si salva solo quello che è cambiato, con il valore che c'era quando la pagina l'ha letto: se intanto è cambiato da un'altra parte (un altro dispositivo, o a mano nei JSON) il Worker non salva, la pagina dice «Nel frattempo questo contenuto è stato cambiato da un'altra parte…» e ricarica i contenuti. Prima ogni salvataggio rimandava tutti i testi e tutte le foto com'erano all'apertura della pagina, e poteva riportare indietro modifiche fatte nel frattempo o cancellare una foto appena caricata da un altro dispositivo;
+  - tornando sulla pagina dopo almeno un minuto i contenuti si rileggono da soli (se non c'è una finestra aperta o una modifica non salvata);
+  - se GitHub rifiuta il collegamento (chiave non valida o senza permessi) la pagina lo dice chiaramente invece di far uscire con «Accesso scaduto» a ogni tentativo;
+  - `<meta name="ar-versione" content="1.0">` in `area-riservata.html`.
+- Worker nuovo pronto in `worker/`, **da pubblicare** su Cloudflare (`npx wrangler deploy` da `worker/`): la pagina nuova funziona anche con quello di prima (manda già solo le modifiche); il controllo dei conflitti e gli errori chiari di GitHub partono quando il Worker è pubblicato.
+- `pubblica.yml`: azioni di GitHub aggiornate (checkout v7, configure-pages v6, upload-pages-artifact v5, deploy-pages v5), GitHub avvisava che le vecchie usavano Node 20, ormai superato.
+- Verifiche: `verifica.sh` della skill (generatore, Worker con GitHub finto, pagina in Chrome col servizio finto: testi, foto fisse, conflitti, rilettura) tutto riuscito.

@@ -39,6 +39,7 @@ Verifiche (server sempre in background e poi chiuso; Node in `~/.local/lib/node/
 - Commit solo su richiesta; «g» = commit e push su `origin main`. Prima: `python3 scripts/genera_contenuti.py --check` (deve passare) e niente file di prova `_*.html`.
 - **Ogni pagina HTML nuova va resa modificabile nell'area riservata, subito**: scheda in `PAGINE` e `ORDINE_PRIMA` di `area-riservata.html`, `data-testo`/`data-slot`, voci in `data/testi.json` e `data/immagini.json` (pagina = nome del file), video se ne ha.
 - Rispettare `prefers-reduced-motion` (niente video né salti, solo stacchi).
+- Area riservata: segue il modello **ar 1.0** della skill `area-ris` (`~/.claude/skills/area-ris/modello`, siti in `SITI.md`). Ogni correzione o miglioria all'area va prima nel modello, poi qui; verifica con `bash ~/.claude/skills/area-ris/strumenti/verifica.sh .` e, se cambia il Worker, `npx wrangler deploy` da `worker/` prima del push.
 
 ## In sospeso
 - Bio (3.66): testi e foto sono provvisori (la foto è una sagoma), Mark li cambia dall'area riservata (pianeta, posizione e pannello gli piacciono).
