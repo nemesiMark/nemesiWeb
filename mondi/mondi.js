@@ -1541,7 +1541,8 @@ function aggiorna(dt){
       var vuole = m.nomeSu && !inSez ? (m.nomeVis !== undefined ? m.nomeVis : 1) : 0;
       m.nomeL += (vuole - m.nomeL) * (1 - Math.exp(-dt * (vuole > m.nomeL ? 3.2 : 10)));
       if (m.nomeL < 0.004 && vuole === 0) m.nomeL = 0;
-      m.nome.material.uniforms.uSel.value = m.sel; m.nome.material.uniforms.uLuce.value = m.nomeL;
+      /* dalla 3.77 quando la luce della linea arriva al mondo si accende anche il nome, dello stesso colore (come col mouse sopra) */
+      m.nome.material.uniforms.uSel.value = Math.max(m.sel, Math.min(1, m.lampo * 1.3) * acceso); m.nome.material.uniforms.uLuce.value = m.nomeL;
     }
   });
   /* Bologna: puntino e raggio verde */

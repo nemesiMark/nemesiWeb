@@ -641,3 +641,7 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Tolti dal sito i file non più usati, conservati in `archivio/` (fuori dal repo): le vecchie versioni PNG del logo e delle icone della scheda (`archivio/logo/`), le icone originali degli strumenti (`archivio/strumenti/`), `images/lavori/areariservata.jpg` (`archivio/lavori/`) e la vecchia texture color sabbia di Portfolio `gigante-colore.jpg` (`archivio/texture-vecchie/`). Restano in `images/logo/` il logo di riferimento del ricalco (`favicon.png`, `favicon-verde.png`) e gli SVG.
 - Cancellati gli screenshot delle proposte del 26/11, i `.DS_Store` e la cache di Python.
 - Anche la cartella `archivio/` (20 MB) è passata in `~/Documents/work/_archivio/nemesiWeb/archivio/`: il progetto ora contiene solo il sito. Negli script di confronto del ricalco del logo corretto il percorso del logo (puntava ancora alla Scrivania).
+
+### 3.77 — 03/12/2026
+- **Nome acceso dalla luce della linea**: quando la luce che corre lungo la linea arriva al mondo, insieme al pianeta si accende anche il suo nome in 3D, dello stesso colore (Portfolio oro chiaro, Studio blu, Tool grigio acciaio, Contatti azzurro ghiaccio, Area riservata arancio lava, Bio viola), e poi si spegne insieme alla luce sul pianeta. È lo stesso effetto del mouse sopra, che resta com'era.
+- `mondi.js?v=17`. Verifiche: schermate a 1440×900 prima e durante l'accensione, nessun errore in console.
