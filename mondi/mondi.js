@@ -699,6 +699,7 @@ var VIGN = 0.42;   // vignetta a riposo (più leggera: il cielo si vede fino agl
 /* effetti di ripresa: scossa = tremolio della camera (radianti), sfoca = sfocatura di movimento intorno a (sfocaX, sfocaY), pulv = pulviscolo */
 var FX = { flash: 0, aberr: 0.0011, esp: 1.0, bloom: 0.9, vign: VIGN, scossa: 0, sfoca: 0, sfocaX: 0.5, sfocaY: 0.5, roll: 0, pulv: 0 };
 var tempo = 0;
+var luceSpazio = 0;   // 0 al centro, 1 sopra un mondo con il pannello (3.78)
 
 var GEO_SFERA = new THREE.SphereGeometry(1, 160, 80);
 var GEO_GUSCIO = new THREE.SphereGeometry(1, 96, 48);
@@ -1564,6 +1565,11 @@ function aggiorna(dt){
   pf.anelli.material.uniforms.uN.value.copy(nA); pf.mat.uniforms.uAnN.value.copy(nA);
   /* stelle, cielo e polvere seguono o no la camera */
   cielo.position.copy(camera.position); stelle.position.copy(camera.position);
+  /* 3.78: sopra un mondo con il suo pannello lo spazio si schiarisce un poco (cielo più acceso, fondo blu notte più alto) */
+  var luceK = (DOVE !== 'centro' && DOVE !== 'area' && !salto) ? 1 : 0;
+  luceSpazio += (luceK - luceSpazio) * (1 - Math.exp(-dt * 1.6));
+  cielo.material.uniforms.uLuce.value = 1.6 + 0.75 * luceSpazio;
+  cielo.material.uniforms.uFondo.value.set(0.0075 + 0.011 * luceSpazio, 0.0095 + 0.013 * luceSpazio, 0.014 + 0.02 * luceSpazio);
   stelle.material.uniforms.uTempo.value = tempo;
   polvere.material.uniforms.uTempo.value = tempo;
   /* pulviscolo del viaggio: scie lunghe quanto il movimento in 1/60 di secondo, qualunque sia la frequenza dello schermo */

@@ -189,7 +189,8 @@ button{ font:inherit; color:inherit; }
   background:rgba(6,8,6,.62); border:1px solid rgba(205,253,103,.35); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); text-shadow:0 0 10px rgba(205,253,103,.4); }
 
 /* ═════════ sezioni: si aprono all'arrivo, sopra il loro mondo ═════════ */
-.pannello{ position:fixed; z-index:20; left:var(--m); top:clamp(98px, 13vh, 132px); width:min(var(--larg, 600px), 54vw);
+/* 3.78: dentro i pannelli i grigi sono più chiari, si leggono meglio sopra lo spazio */
+.pannello{ --fumo:#C6C6CE; --fumo-2:#A9A9B3; --testo-2:#DEDEE4; position:fixed; z-index:20; left:var(--m); top:clamp(98px, 13vh, 132px); width:min(var(--larg, 600px), 54vw);
   max-height:calc(100% - clamp(98px, 13vh, 132px) - 32px); overflow:auto; scrollbar-width:none; overscroll-behavior:contain;
   visibility:hidden; pointer-events:none; }
 .pannello::-webkit-scrollbar{ display:none; }
@@ -200,8 +201,8 @@ button{ font:inherit; color:inherit; }
 .pannello.via > *{ animation:esce .28s ease-in both; }
 @keyframes entra{ from{ opacity:0; transform:translateY(22px); filter:blur(8px); } to{ opacity:1; transform:none; filter:none; } }
 @keyframes esce{ from{ opacity:1; } to{ opacity:0; transform:translateY(-10px); } }
-.indietro{ display:inline-flex; align-items:center; gap:10px; height:36px; padding:0 14px 0 10px; border-radius:10px; border:1px solid rgba(255,255,255,.09); cursor:pointer;
-  background:rgba(12,13,16,.55); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); color:#C9C9D1;
+.indietro{ display:inline-flex; align-items:center; gap:10px; height:36px; padding:0 14px 0 10px; border-radius:10px; border:1px solid rgba(255,255,255,.16); cursor:pointer;
+  background:rgba(44,47,56,.5); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); color:#DEDEE4;
   font-family:var(--mono); font-size:11.5px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; transition:color .25s, border-color .25s, box-shadow .25s; }
 .indietro svg{ width:16px; height:16px; }
 .indietro:hover, .indietro:focus-visible{ color:var(--bianco); border-color:rgba(205,253,103,.5); box-shadow:0 0 14px rgba(205,253,103,.25); outline:none; }
@@ -212,19 +213,19 @@ button{ font:inherit; color:inherit; }
   text-shadow:0 2px 24px rgba(0,0,0,.6); }
 .titolo em{ font-style:normal; color:var(--arancio-chiaro); }
 .titolo:focus{ outline:none; }
-.vetro{ background:linear-gradient(180deg, rgba(20,21,26,.62), rgba(8,9,11,.62)); -webkit-backdrop-filter:blur(14px) saturate(1.2); backdrop-filter:blur(14px) saturate(1.2);
-  border:1px solid rgba(255,255,255,.075); box-shadow:0 1px 0 rgba(255,255,255,.06) inset, 0 24px 48px -20px rgba(0,0,0,.8); }
+.vetro{ background:linear-gradient(180deg, rgba(58,62,74,.52), rgba(30,32,40,.52)); -webkit-backdrop-filter:blur(16px) saturate(1.3); backdrop-filter:blur(16px) saturate(1.3);
+  border:1px solid rgba(255,255,255,.14); box-shadow:0 1px 0 rgba(255,255,255,.14) inset, 0 24px 48px -20px rgba(0,0,0,.7); }
 
 /* Bio (dalla 3.66): foto e due righe in una lastra di vetro, il percorso in quattro tappe, l'invito che porta a Contatti */
 .p-bio{ --larg:600px; }
 .chi{ display:grid; grid-template-columns:128px 1fr; gap:20px; align-items:center; margin-top:28px; padding:14px 20px 14px 14px; border-radius:16px; }
 .chi img{ width:100%; aspect-ratio:4/5; object-fit:cover; border-radius:10px; background:#15161a; }
-.chi p{ color:#C9C9D1; font-size:15px; line-height:1.55; }
+.chi p{ color:var(--testo-2); font-size:15px; line-height:1.55; }
 .tappe{ display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; margin-top:26px; list-style:none; }
 .tappe li{ position:relative; display:flex; flex-direction:column; gap:6px; padding-top:14px; border-top:1px solid rgba(255,255,255,.12); }
 .tappe li::before{ content:""; position:absolute; left:0; top:-4px; width:7px; height:7px; border-radius:50%; background:var(--arancio-chiaro); box-shadow:0 0 10px rgba(205,253,103,.75); }
 .tappe .anno{ color:var(--arancio-chiaro); font-size:11px; letter-spacing:.12em; }
-.tappe .riga{ color:#C9C9D1; font-size:13.5px; line-height:1.4; }
+.tappe .riga{ color:var(--testo-2); font-size:13.5px; line-height:1.4; }
 
 /* Portfolio */
 .p-portfolio{ --larg:820px; }
@@ -249,7 +250,7 @@ button{ font:inherit; color:inherit; }
   background:linear-gradient(180deg, #DCFF8E 0%, #CDFD67 48%, #B4EA4A 100%); box-shadow:0 0 18px rgba(205,253,103,.45); }
 .sede .pin svg{ width:20px; height:20px; }
 .sede .nome{ font-family:var(--titoli); font-size:20px; font-weight:700; letter-spacing:-.01em; }
-.sede .ind{ margin-top:4px; color:#C9C9D1; font-size:15px; line-height:1.45; }
+.sede .ind{ margin-top:4px; color:var(--testo-2); font-size:15px; line-height:1.45; }
 .sede .coord{ margin-top:10px; color:var(--fumo-2); font-size:11px; }
 .bottone{ display:inline-flex; align-items:center; gap:10px; height:50px; padding:0 24px; margin-top:22px; border-radius:13px; color:#030B1F; font-size:15.5px; font-weight:600;
   background:linear-gradient(180deg, #DCFF8E 0%, #CDFD67 48%, #B4EA4A 100%);
@@ -280,20 +281,30 @@ button{ font:inherit; color:inherit; }
 .modulo{ display:flex; flex-direction:column; gap:12px; margin-top:26px; padding:18px; border-radius:16px; }
 .modulo .campi{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .campo{ display:flex; flex-direction:column; gap:7px; }
+.campo input::placeholder, .campo textarea::placeholder{ color:#8E8E98; }
 .campo span{ color:var(--fumo); font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; }
-.campo input, .campo textarea{ width:100%; padding:12px 14px; border-radius:11px; border:1px solid rgba(255,255,255,.1); background:rgba(0,0,0,.35);
+.campo input, .campo textarea{ width:100%; padding:12px 14px; border-radius:11px; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.07);
   color:var(--bianco); font:inherit; font-size:15px; line-height:1.4; transition:border-color .25s, box-shadow .25s, background .25s; }
 .campo textarea{ resize:vertical; min-height:104px; max-height:260px; }
-.campo input:focus, .campo textarea:focus{ outline:none; border-color:rgba(205,253,103,.55); background:rgba(0,0,0,.5); box-shadow:0 0 0 3px rgba(205,253,103,.12), 0 0 16px rgba(205,253,103,.15); }
+.campo input:focus, .campo textarea:focus{ outline:none; border-color:rgba(205,253,103,.7); background:rgba(255,255,255,.1); box-shadow:0 0 0 3px rgba(205,253,103,.12), 0 0 16px rgba(205,253,103,.15); }
 .modulo .bottone{ align-self:flex-start; margin-top:6px; border:0; cursor:pointer; font-family:inherit; }
-.email{ display:inline-block; margin-top:18px; color:#C9C9D1; font-family:var(--mono); font-size:13px; letter-spacing:.04em; }
+.email{ display:inline-block; margin-top:18px; color:var(--testo-2); font-family:var(--mono); font-size:13px; letter-spacing:.04em; }
 .email:hover, .email:focus-visible{ color:var(--bianco); }
 .firma{ margin-top:46px; color:var(--fumo-2); }
+
+/* 3.78: alone scuro dietro il pannello aperto, sfumato verso il pianeta: il testo si legge anche sopra linee e anelli accesi */
+body::before{ content:""; position:fixed; inset:0; z-index:15; pointer-events:none; opacity:0; transition:opacity .6s var(--ease);
+  background:linear-gradient(90deg, rgba(3,4,6,.62) 0%, rgba(3,4,6,.48) calc(var(--m) + min(var(--larg-on, 600px), 54vw) * .75), rgba(3,4,6,0) calc(var(--m) + min(var(--larg-on, 600px), 54vw) + 160px)); }
+body:has(.p-bio.on){ --larg-on:600px; } body:has(.p-portfolio.on){ --larg-on:820px; } body:has(.p-studio.on){ --larg-on:580px; }
+body:has(.p-tool.on){ --larg-on:660px; } body:has(.p-contatti.on){ --larg-on:560px; }
+body:has(.pannello.on)::before{ opacity:1; }
+.senza-gl body::before{ display:none; }
 
 /* ═════════ telefono ═════════ */
 @media (max-width:760px){
   .pannello{ left:16px; right:16px; width:auto; top:calc(max(8px, env(safe-area-inset-top)) + 62px); max-height:calc(100% - 62px - max(8px, env(safe-area-inset-top)) - 22vh); }
   .titolo{ font-size:clamp(28px, 8vw, 38px); }
+  body::before{ background:linear-gradient(180deg, rgba(3,4,6,.6) 0%, rgba(3,4,6,.45) 55%, rgba(3,4,6,0) 82%); }
   .p-contatti .titolo{ font-size:clamp(34px, 10vw, 46px); }
   .modulo{ margin-top:18px; padding:14px; gap:10px; }
   .modulo .campi{ grid-template-columns:1fr; gap:10px; }
@@ -450,6 +461,6 @@ button{ font:inherit; color:inherit; }
 <script src="vendor/three/three.min.js"></script>
 <script src="js/strumenti-icone.js"></script>
 <script src="js/apertura.js"></script>
-<script src="mondi/mondi.js?v=17"></script>
+<script src="mondi/mondi.js?v=18"></script>
 </body>
 </html>

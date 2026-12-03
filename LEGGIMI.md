@@ -645,3 +645,11 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 ### 3.77 — 03/12/2026
 - **Nome acceso dalla luce della linea**: quando la luce che corre lungo la linea arriva al mondo, insieme al pianeta si accende anche il suo nome in 3D, dello stesso colore (Portfolio oro chiaro, Studio blu, Tool grigio acciaio, Contatti azzurro ghiaccio, Area riservata arancio lava, Bio viola), e poi si spegne insieme alla luce sul pianeta. È lo stesso effetto del mouse sopra, che resta com'era.
 - `mondi.js?v=17`. Verifiche: schermate a 1440×900 prima e durante l'accensione, nessun errore in console.
+
+### 3.78 — 03/12/2026
+- **Pannelli più leggibili**: il vetro di schede, modulo e riquadri passa da quasi nero a grigio fumé trasparente, con bordo e riflesso in alto più visibili; anche «Indietro» è più chiaro.
+- Testi secondari più luminosi dentro i pannelli (descrizioni, etichette, occhiello, email, firma).
+- Campi del modulo di Contatti più chiari del pannello, bordo verde più acceso quando ci si scrive.
+- Alone scuro dietro il pannello aperto, sfumato verso il pianeta (sul telefono dall'alto verso il basso): il testo si legge anche sopra linee e anelli accesi.
+- Sopra un mondo con il pannello lo spazio si schiarisce un poco (cielo più acceso, fondo blu notte più alto) e torna com'era al centro.
+- `mondi.js?v=18`. Verifiche: copy-gate pulito, schermate a 1440×900 e 390×844 di Portfolio, Contatti e Bio, nessun errore in console.
