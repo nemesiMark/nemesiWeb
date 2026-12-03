@@ -660,6 +660,6 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - tornando sulla pagina dopo almeno un minuto i contenuti si rileggono da soli (se non c'è una finestra aperta o una modifica non salvata);
   - se GitHub rifiuta il collegamento (chiave non valida o senza permessi) la pagina lo dice chiaramente invece di far uscire con «Accesso scaduto» a ogni tentativo;
   - `<meta name="ar-versione" content="1.0">` in `area-riservata.html`.
-- Worker nuovo pronto in `worker/`, **da pubblicare** su Cloudflare (`npx wrangler deploy` da `worker/`): la pagina nuova funziona anche con quello di prima (manda già solo le modifiche); il controllo dei conflitti e gli errori chiari di GitHub partono quando il Worker è pubblicato.
+- Worker pubblicato su Cloudflare lo stesso giorno, subito dopo il sito (la pagina nuova funzionava anche con quello di prima, perché manda solo le modifiche); controllato online: risponde dal sito e rifiuta gli altri indirizzi.
 - `pubblica.yml`: azioni di GitHub aggiornate (checkout v7, configure-pages v6, upload-pages-artifact v5, deploy-pages v5), GitHub avvisava che le vecchie usavano Node 20, ormai superato.
 - Verifiche: `verifica.sh` della skill (generatore, Worker con GitHub finto, pagina in Chrome col servizio finto: testi, foto fisse, conflitti, rilettura) tutto riuscito.
