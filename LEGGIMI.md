@@ -663,3 +663,7 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Worker pubblicato su Cloudflare lo stesso giorno, subito dopo il sito (la pagina nuova funzionava anche con quello di prima, perché manda solo le modifiche); controllato online: risponde dal sito e rifiuta gli altri indirizzi.
 - `pubblica.yml`: azioni di GitHub aggiornate (checkout v7, configure-pages v6, upload-pages-artifact v5, deploy-pages v5), GitHub avvisava che le vecchie usavano Node 20, ormai superato.
 - Verifiche: `verifica.sh` della skill (generatore, Worker con GitHub finto, pagina in Chrome col servizio finto: testi, foto fisse, conflitti, rilettura) tutto riuscito.
+
+### 3.80 — 04/12/2026
+- Area riservata: il Worker accetta solo le richieste da `https://nemesiweb.it` e `https://www.nemesiweb.it`; tolto `https://nemesimark.github.io`, il vecchio indirizzo del sito che non serviva più (lì ci sono anche gli altri siti e le app di Mark).
+- Worker pubblicato su Cloudflare prima del sito; controllato online: dal sito risponde, da nemesimark.github.io rifiuta con «Origine non ammessa».
