@@ -26,7 +26,7 @@
 <link rel="preload" href="fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <script>
-/* Prima del disegno: con WebGL la pagina diventa la scena 3D dei mondi; il video dell'apertura parte subito,
+/* Prima del disegno: con WebGL la pagina diventa la scena 3D dei mondi; il video dell'apertura (spento dalla 3.81) partiva subito,
    tranne con ?salta, con un indirizzo #sezione, con «riduci movimento» o tornando indietro (per esempio dall'area
    riservata). Dentro un riquadro (anteprima dell'area riservata) la pagina resta ferma: sezioni una sotto l'altra, come senza WebGL. */
 (function(){ var d=document.documentElement, ok=false; d.classList.add('js');
@@ -37,6 +37,9 @@
   var rid=matchMedia('(prefers-reduced-motion: reduce)').matches, nav=null;
   try { nav=performance.getEntriesByType('navigation')[0]; } catch(e){}
   if (rid || /[?&](salta|subito)/.test(location.search) || location.hash.length > 1 || (nav && nav.type === 'back_forward')) return;
+  /* dalla 3.81 il video dell'apertura non si mostra (i file video/apertura*.mp4 e js/apertura.js restano):
+     per rimetterlo, VIDEO = true e di nuovo <script src="js/apertura.js"> in fondo alla pagina */
+  var VIDEO = false; if (!VIDEO) return;
   d.classList.add('avvio');
   var v=document.createElement('video'); v.muted=true; v.defaultMuted=true; v.playsInline=true; v.setAttribute('muted',''); v.setAttribute('playsinline','');
   v.preload='auto'; v.src=innerWidth<innerHeight?'video/apertura-m.mp4?v=4':'video/apertura.mp4?v=4'; window.__videoApertura=v; try { v.load(); } catch(e){} })();
@@ -460,7 +463,7 @@ body:has(.pannello.on)::before{ opacity:1; }
 <script src="vendor/gsap.min.js"></script>
 <script src="vendor/three/three.min.js"></script>
 <script src="js/strumenti-icone.js"></script>
-<script src="js/apertura.js"></script>
+<!-- <script src="js/apertura.js"></script>  video dell'apertura spento dalla 3.81 -->
 <script src="mondi/mondi.js?v=18"></script>
 </body>
 </html>

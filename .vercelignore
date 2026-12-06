@@ -1,0 +1,26 @@
+# file che non vanno caricati su Vercel con «vercel deploy» dal Mac (con GitHub collegato si usa solo il repository)
+.git
+chat-*.txt
+graphify-out
+.codegraph
+_screenshot
+mondi/tex/png
+mondi/sorgenti
+mondi/blender
+supabase/.temp
+worker
+.env*
+_site
+_*.html
+archivio
+riepilogo-*.txt
+*.mp4.bak
+58d1f4b27220bfbdf84fdabf0155c8cd.mp4
+pixel-effects.mp4
+waveletNoiseTile.bin
+.claude
+__pycache__
+video/Metallic_fluid_logo_animation_56938c21.mp4
+video/Logo_*.mp4
+video/Nemesi_logo_*.mp4
+video/nemesi-apertura

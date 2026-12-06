@@ -1,0 +1,16 @@
+// Supabase di Nemesi (progetto nemesiweb, ref ihevfmxpfuqcealnuvxz, Francoforte).
+// Qui solo le impostazioni che cambiamo: il resto resta quello del progetto online.
+// Si manda online con:  supabase config push --yes   (prima: supabase config diff)
+{
+  "project_id": "nemesiweb",
+  "auth": {
+    "site_url": "https://nemesiweb.it",
+    "additional_redirect_urls": [
+      "https://nemesiweb.it/**",
+      "https://www.nemesiweb.it/**",
+      "http://localhost:8765/**"
+    ],
+    // un solo account (Mark), creato a mano: nessuno può iscriversi da solo
+    "enable_signup": false
+  }
+}

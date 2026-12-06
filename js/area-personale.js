@@ -1,0 +1,382 @@
+/* Area riservata di Nemesi: sezioni personali (dalla 3.81).
+   Menu a sinistra (Sito / Personale), Anime (oggi, settimana, elenco) e Preferiti (barra stile Chrome con cartelle).
+   I dati stanno su Supabase (tabelle anime, cartelle, preferiti): li legge e li cambia solo l'account di Mark
+   (regole RLS). Le chiamate passano da window.__area.sb, che aggiunge il token e lo rinnova. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var mem = { get: function (k) { try { return JSON.parse(localStorage.getItem('nemesiweb-' + k)); } catch (e) { return null; } },
+              set: function (k, v) { try { localStorage.setItem('nemesiweb-' + k, JSON.stringify(v)); } catch (e) {} } };
+  function sb() { return window.__area.sb.apply(null, arguments); }
+  function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function stato(el, tipo, testo) { el.className = 'stato' + (tipo ? ' ' + tipo : ''); el.textContent = testo || ''; }
+
+  /* ---------- menu delle sezioni ---------- */
+  var SEZ = { sito: 'vista-lavori', anime: 'vista-anime', preferiti: 'vista-preferiti' };
+  var dentro = false, sezione = mem.get('sezione') || 'sito', caricati = {};
+  if (!SEZ[sezione]) sezione = 'sito';
+
+  function vista(nome) { // chiamata da mostraVista() dell'area: 'login' o 'lavori' (= dentro)
+    dentro = nome === 'lavori';
+    $('menu-sez').hidden = !dentro; $('apri-menu').hidden = !dentro;
+    document.body.classList.toggle('con-menu', dentro);
+    if (!dentro) { chiudiMenu(); $('vista-anime').hidden = $('vista-preferiti').hidden = true; return; }
+    vai(sezione, true);
+  }
+  function vai(s, subito) {
+    sezione = s; mem.set('sezione', s);
+    Object.keys(SEZ).forEach(function (k) { $(SEZ[k]).hidden = k !== s; });
+    [].forEach.call(document.querySelectorAll('#menu-sez [data-sez]'), function (b) {
+      if (b.dataset.sez === s) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    $('apri-guida').hidden = s !== 'sito';
+    chiudiMenu();
+    if (!subito) window.scrollTo(0, 0);
+    if (s === 'anime') caricaAnime();
+    if (s === 'preferiti') caricaPreferiti();
+    if (!caricati.anime && s !== 'anime') caricaAnime(true); // per il numero di oggi accanto ad «Anime»
+  }
+  [].forEach.call(document.querySelectorAll('#menu-sez [data-sez]'), function (b) { b.onclick = function () { vai(b.dataset.sez); }; });
+  function chiudiMenu() { document.body.classList.remove('menu-aperto'); $('apri-menu').setAttribute('aria-expanded', 'false'); }
+  $('apri-menu').onclick = function () {
+    var a = !document.body.classList.contains('menu-aperto');
+    document.body.classList.toggle('menu-aperto', a); this.setAttribute('aria-expanded', String(a));
+  };
+  document.addEventListener('click', function (e) {
+    if (document.body.classList.contains('menu-aperto') && !e.target.closest('#menu-sez,#apri-menu')) chiudiMenu();
+  });
+
+  // due tocchi per eliminare (come nel resto dell'area)
+  function dueTocchi(btn, fai) {
+    btn.classList.remove('conf'); btn.textContent = 'Elimina';
+    btn.onclick = function () {
+      if (!btn.classList.contains('conf')) { btn.classList.add('conf'); btn.textContent = 'Sicuro? Elimina'; return; }
+      fai();
+    };
+  }
+
+  /* ==================== ANIME ==================== */
+  var anime = [], vistaA = mem.get('anime-vista') || 'oggi', filtroA = 'in_corso';
+  var GIORNI = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
+  var STATI = { in_corso: 'In corso', da_iniziare: 'Da iniziare', pausa: 'In pausa', finito: 'Finito' };
+
+  // giorno (1 = lunedì), data AAAA-MM-GG e minuti dalla mezzanotte, sempre in ora italiana
+  function adesso() {
+    var p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23' })
+      .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+    return { giorno: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(p.weekday) + 1, data: p.year + '-' + p.month + '-' + p.day, min: +p.hour * 60 + +p.minute };
+  }
+  function minuti(ora) { if (!ora) return null; var m = /^(\d\d):(\d\d)/.exec(ora); return m ? +m[1] * 60 + +m[2] : null; }
+  function hhmm(ora) { return ora ? ora.slice(0, 5) : '--:--'; }
+  function dataIt(d) { var x = d.split('-'); return new Date(+x[0], +x[1] - 1, +x[2]).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  function episodi(a) {
+    if (a.ep_visti == null && a.ep_totali == null) return '';
+    return 'visti ' + (a.ep_visti || 0) + (a.ep_totali ? ' di ' + a.ep_totali : '');
+  }
+  function escono(a, t) { // esce oggi?
+    if (a.stato === 'finito') return false;
+    return a.uscita === 'data' ? a.data === t.data : a.stato === 'in_corso' && a.giorno === t.giorno;
+  }
+  function diOggi() {
+    var t = adesso();
+    return anime.filter(function (a) { return escono(a, t); }).sort(function (a, b) { return (minuti(a.ora) || 0) - (minuti(b.ora) || 0); });
+  }
+
+  function caricaAnime(silenzioso) {
+    if (!silenzioso && !caricati.anime) stato($('an-stato'), 'lav', 'Caricamento…');
+    return sb('/rest/v1/anime?select=*&order=titolo.asc').then(function (d) {
+      anime = d || []; caricati.anime = true; stato($('an-stato'), '', ''); disegnaAnime();
+    }).catch(function (e) { if (!silenzioso) stato($('an-stato'), 'err', e.message); });
+  }
+
+  function disegnaAnime() {
+    var oggi = diOggi(), t = adesso();
+    var n = oggi.filter(function (a) { var m = minuti(a.ora); return m == null || m > t.min; }).length;
+    $('num-anime').hidden = !n; $('num-anime').textContent = n;
+    [].forEach.call(document.querySelectorAll('#vista-anime [role=tab]'), function (b) { b.setAttribute('aria-selected', String(b.dataset.v === vistaA)); });
+    $('an-oggi').hidden = vistaA !== 'oggi'; $('an-settimana').hidden = vistaA !== 'settimana'; $('an-elenco').hidden = vistaA !== 'elenco';
+    if (vistaA === 'oggi') disegnaOggi(oggi, t);
+    if (vistaA === 'settimana') disegnaSettimana(t);
+    if (vistaA === 'elenco') disegnaElenco();
+  }
+  [].forEach.call(document.querySelectorAll('#vista-anime [role=tab]'), function (b) {
+    b.onclick = function () { vistaA = b.dataset.v; mem.set('anime-vista', vistaA); disegnaAnime(); };
+  });
+
+  function quando(a, t) {
+    var m = minuti(a.ora); if (m == null) return ['', ''];
+    var d = m - t.min;
+    if (d <= 0) return ['uscito', 'Uscito ✓'];
+    var h = Math.floor(d / 60), r = d % 60;
+    return [d <= 60 ? 'presto' : '', 'tra ' + (h ? h + ' h ' : '') + r + ' min'];
+  }
+  function disegnaOggi(oggi, t) {
+    var data = new Date().toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', weekday: 'long', day: 'numeric', month: 'long' });
+    var h = '<h2>Oggi · <b>' + esc(data) + '</b></h2>';
+    if (!oggi.length) h += '<div class="riquadro vuoto">' + (anime.length ? 'Oggi non esce niente.' : 'Non hai ancora aggiunto anime: tocca «+ Anime».') + '</div>';
+    else h += '<ul class="riquadro oggi">' + oggi.map(function (a) {
+      var q = quando(a, t), det = [a.piattaforma, episodi(a)].filter(Boolean).join(' · ');
+      return '<li class="' + (q[0] === 'uscito' ? 'passato' : '') + '" data-id="' + a.id + '"><span class="ora">' + hhmm(a.ora) + '</span><span class="tit">' + esc(a.titolo) + '</span>' +
+        '<span class="quando ' + q[0] + '">' + q[1] + '</span>' + (det ? '<span class="det">' + esc(det) + '</span>' : '') + '</li>';
+    }).join('') + '</ul>';
+    var prossimi = speciali(t);
+    if (prossimi) h += '<p class="speciali">' + prossimi + '</p>';
+    $('an-oggi').innerHTML = h;
+    [].forEach.call($('an-oggi').querySelectorAll('li[data-id]'), function (li) { li.style.cursor = 'pointer'; li.onclick = function () { apriAnime(li.dataset.id); }; });
+  }
+  function speciali(t) {
+    var s = anime.filter(function (a) { return a.uscita === 'data' && a.data && a.data > t.data && a.stato !== 'finito'; })
+      .sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : (minuti(a.ora) || 0) - (minuti(b.ora) || 0); }).slice(0, 5);
+    if (!s.length) return '';
+    return 'Uscite con data in arrivo: ' + s.map(function (a) { return '<b>' + esc(dataIt(a.data)) + '</b> ' + esc(a.titolo) + (a.ora ? ' alle ' + hhmm(a.ora) : ''); }).join(' · ');
+  }
+  function disegnaSettimana(t) {
+    var h = '<div class="settimana" id="an-sett">';
+    for (var g = 1; g <= 7; g++) {
+      var di = anime.filter(function (a) { return a.uscita === 'settimanale' && a.stato === 'in_corso' && a.giorno === g; })
+        .sort(function (a, b) { return (minuti(a.ora) || 0) - (minuti(b.ora) || 0); });
+      h += '<div class="giorno' + (g === t.giorno ? ' oggi-g' : '') + '"' + (g === t.giorno ? ' id="an-oggi-g"' : '') + '><h3>' + GIORNI[g - 1] + (g === t.giorno ? ' · oggi' : '') + '</h3>' +
+        di.map(function (a) { return '<button type="button" data-id="' + a.id + '"><b>' + hhmm(a.ora) + '</b>' + esc(a.titolo) + '</button>'; }).join('') + '</div>';
+    }
+    h += '</div>';
+    var prossimi = speciali(t);
+    if (prossimi) h += '<p class="speciali">' + prossimi + '</p>';
+    $('an-settimana').innerHTML = h;
+    [].forEach.call($('an-settimana').querySelectorAll('button[data-id]'), function (b) { b.onclick = function () { apriAnime(b.dataset.id); }; });
+    var og = $('an-oggi-g'), box = $('an-sett'); // sul telefono si parte da oggi
+    if (og && box.scrollWidth > box.clientWidth) box.scrollLeft = og.offsetLeft - box.offsetLeft;
+  }
+  var FILTRI = [['tutti', 'Tutti'], ['in_corso', 'In corso'], ['da_iniziare', 'Da iniziare'], ['pausa', 'In pausa'], ['finito', 'Finiti']];
+  $('an-filtri').innerHTML = FILTRI.map(function (f) { return '<button type="button" data-f="' + f[0] + '">' + f[1] + '</button>'; }).join('');
+  [].forEach.call($('an-filtri').querySelectorAll('button'), function (b) { b.onclick = function () { filtroA = b.dataset.f; disegnaElenco(); }; });
+  $('an-cerca').oninput = function () { disegnaElenco(); };
+  function disegnaElenco() {
+    [].forEach.call($('an-filtri').querySelectorAll('button'), function (b) { b.setAttribute('aria-selected', String(b.dataset.f === filtroA)); });
+    var q = $('an-cerca').value.trim().toLowerCase();
+    var l = anime.filter(function (a) { return (filtroA === 'tutti' || a.stato === filtroA) && (!q || a.titolo.toLowerCase().indexOf(q) >= 0); });
+    if (!l.length) { $('an-lista').innerHTML = '<li class="vuoto">' + (anime.length ? 'Nessun anime qui.' : 'Non hai ancora aggiunto anime: tocca «+ Anime».') + '</li>'; return; }
+    $('an-lista').innerHTML = l.map(function (a) {
+      var usc = a.uscita === 'data' ? (a.data ? dataIt(a.data) : 'data da decidere') : (a.giorno ? GIORNI[a.giorno - 1] : '');
+      var det = [usc + (a.ora ? ' ' + hhmm(a.ora) : ''), a.piattaforma, episodi(a)].filter(Boolean).join(' · ');
+      var piu = a.stato !== 'finito' && (a.ep_totali == null || (a.ep_visti || 0) < a.ep_totali);
+      return '<li><span class="tit"><span class="etich ' + a.stato + '">' + STATI[a.stato] + '</span>' + esc(a.titolo) + '</span>' +
+        '<span class="det">' + esc(det) + '</span><span class="az">' +
+        (piu ? '<button class="btn" type="button" data-piu="' + a.id + '" title="Ho visto un episodio in più">+1 ep.</button>' : '') +
+        '<button class="btn" type="button" data-mod="' + a.id + '">Modifica</button></span></li>';
+    }).join('');
+    [].forEach.call($('an-lista').querySelectorAll('[data-mod]'), function (b) { b.onclick = function () { apriAnime(b.dataset.mod); }; });
+    [].forEach.call($('an-lista').querySelectorAll('[data-piu]'), function (b) {
+      b.onclick = function () {
+        var a = anime.filter(function (x) { return x.id === b.dataset.piu; })[0]; if (!a) return;
+        b.disabled = true;
+        var v = (a.ep_visti || 0) + 1, cambi = { ep_visti: v, aggiornato: new Date().toISOString() };
+        if (a.ep_totali && v >= a.ep_totali) cambi.stato = 'finito';
+        sb('/rest/v1/anime?id=eq.' + a.id, 'PATCH', cambi, { Prefer: 'return=minimal' })
+          .then(function () { Object.assign(a, cambi); disegnaAnime(); stato($('an-stato'), 'ok', cambi.stato ? '«' + a.titolo + '» finito!' : '«' + a.titolo + '»: visti ' + v); })
+          .catch(function (e) { b.disabled = false; stato($('an-stato'), 'err', e.message); });
+      };
+    });
+  }
+  // il conto alla rovescia si aggiorna da solo
+  setInterval(function () { if (dentro && caricati.anime) disegnaAnimeSeServe(); }, 30000);
+  function disegnaAnimeSeServe() { if (!$('d-anime').open && document.activeElement !== $('an-cerca')) disegnaAnime(); }
+
+  /* scheda di un anime */
+  var dA = $('d-anime'), aperto = null;
+  function campiUscita() { var d = $('an-uscita').value === 'data'; $('an-campo-data').hidden = !d; $('an-campo-giorno').hidden = d; }
+  $('an-uscita').onchange = campiUscita;
+  function apriAnime(id) {
+    aperto = id ? anime.filter(function (a) { return a.id === id; })[0] : null;
+    var a = aperto || { stato: 'in_corso', uscita: 'settimanale', giorno: adesso().giorno };
+    $('an-t').textContent = aperto ? aperto.titolo : 'Nuovo anime';
+    $('an-titolo').value = a.titolo || ''; $('an-stato-s').value = a.stato; $('an-uscita').value = a.uscita;
+    $('an-giorno').value = String(a.giorno || 1); $('an-data').value = a.data || ''; $('an-ora').value = a.ora ? a.ora.slice(0, 5) : '';
+    $('an-visti').value = a.ep_visti == null ? '' : a.ep_visti; $('an-totali').value = a.ep_totali == null ? '' : a.ep_totali;
+    $('an-dove').value = a.piattaforma || ''; $('an-note').value = a.note || ''; $('an-err').textContent = '';
+    campiUscita();
+    $('an-elimina').hidden = !aperto;
+    if (aperto) dueTocchi($('an-elimina'), function () {
+      sb('/rest/v1/anime?id=eq.' + aperto.id, 'DELETE').then(function () {
+        anime = anime.filter(function (x) { return x !== aperto; }); dA.close(); disegnaAnime(); stato($('an-stato'), 'ok', 'Eliminato');
+      }).catch(function (e) { $('an-err').textContent = e.message; });
+    });
+    dA.showModal(); if (!aperto) $('an-titolo').focus();
+  }
+  $('an-nuovo').onclick = function () { apriAnime(null); };
+  $('an-annulla').onclick = function () { dA.close(); };
+  function numero(v) { v = String(v).trim(); return v === '' ? null : Math.max(0, Math.min(9999, parseInt(v, 10) || 0)); }
+  $('f-anime').onsubmit = function (e) {
+    e.preventDefault();
+    var o = {
+      titolo: $('an-titolo').value.trim(), stato: $('an-stato-s').value, uscita: $('an-uscita').value,
+      giorno: +$('an-giorno').value, data: $('an-data').value || null, ora: $('an-ora').value || null,
+      ep_visti: numero($('an-visti').value), ep_totali: numero($('an-totali').value),
+      piattaforma: $('an-dove').value.trim() || null, note: $('an-note').value.trim() || null
+    };
+    if (!o.titolo) { $('an-err').textContent = 'Scrivi il titolo'; $('an-titolo').focus(); return; }
+    if (o.uscita === 'data' && !o.data) { $('an-err').textContent = 'Scegli la data'; $('an-data').focus(); return; }
+    if (o.uscita === 'data') o.giorno = null; else o.data = null;
+    $('an-salva').disabled = true;
+    var fatto = aperto
+      ? sb('/rest/v1/anime?id=eq.' + aperto.id, 'PATCH', Object.assign(o, { aggiornato: new Date().toISOString() }), { Prefer: 'return=representation' })
+      : sb('/rest/v1/anime', 'POST', o, { Prefer: 'return=representation' });
+    fatto.then(function (d) {
+      var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
+      if (aperto) Object.assign(aperto, r); else anime.push(r);
+      anime.sort(function (a, b) { return a.titolo.localeCompare(b.titolo, 'it'); });
+      dA.close(); disegnaAnime(); stato($('an-stato'), 'ok', 'Salvato');
+    }).catch(function (er) { $('an-err').textContent = er.message; })
+      .then(function () { $('an-salva').disabled = false; });
+  };
+
+  /* ==================== PREFERITI ==================== */
+  var pref = [], cartelle = [], aperta = null, sortable = null;
+  function caricaPreferiti() {
+    if (!caricati.pref) stato($('pr-stato'), 'lav', 'Caricamento…');
+    return Promise.all([sb('/rest/v1/preferiti?select=*&order=ordine.asc,nome.asc'), sb('/rest/v1/cartelle?select=*&order=ordine.asc,nome.asc')])
+      .then(function (r) { pref = r[0] || []; cartelle = r[1] || []; caricati.pref = true; stato($('pr-stato'), '', ''); disegnaPref(); })
+      .catch(function (e) { stato($('pr-stato'), 'err', e.message); });
+  }
+  function host(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
+  function icona(p) { // icona del sito (dal servizio di Google); se non arriva, l'iniziale
+    var h = host(p.url);
+    return '<img class="ico" src="https://www.google.com/s2/favicons?domain=' + encodeURIComponent(h) + '&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span class=&quot;ico-l&quot;>' + esc(p.nome.charAt(0).toUpperCase()).replace(/'/g, '') + '</span>\'">';
+  }
+  function linkA(p) { return '<a href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(p.url) + '">' + icona(p) + '<span>' + esc(p.nome) + '</span></a>'; }
+  function nomeCart(id) { var c = cartelle.filter(function (x) { return x.id === id; })[0]; return c ? c.nome : ''; }
+
+  function disegnaPref() {
+    var b = $('pr-barra'), sciolti = pref.filter(function (p) { return !p.cartella_id; });
+    if (!pref.length && !cartelle.length) b.innerHTML = '<span class="vuoto">Nessun link: tocca «+ Link» per aggiungere il primo.</span>';
+    else b.innerHTML = sciolti.map(linkA).join('') + cartelle.map(function (c) {
+      return '<button class="cart" type="button" data-c="' + c.id + '" aria-expanded="false"><span class="ico-l" aria-hidden="true">▤</span><span>' + esc(c.nome) + '</span></button>';
+    }).join('');
+    [].forEach.call(b.querySelectorAll('.cart'), function (btn) { btn.onclick = function (e) { e.stopPropagation(); apriTendina(btn); }; });
+
+    var t = $('pr-tutti');
+    t.innerHTML = pref.length ? pref.map(function (p) {
+      return '<li data-id="' + p.id + '"><span class="man" aria-hidden="true">⋮⋮</span>' + icona(p) + '<span class="nm"><b>' + esc(p.nome) + '</b><small>' + esc(host(p.url)) + (p.cartella_id ? ' · ' + esc(nomeCart(p.cartella_id)) : '') + '</small></span>' +
+        '<span class="az"><a class="btn" href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer">Apri</a><button class="btn" type="button" data-mod="' + p.id + '">Modifica</button></span></li>';
+    }).join('') : '<li class="vuoto">Ancora nessun link.</li>';
+    [].forEach.call(t.querySelectorAll('[data-mod]'), function (x) { x.onclick = function () { apriPref(x.dataset.mod); }; });
+    if (sortable) sortable.destroy();
+    sortable = pref.length > 1 && window.Sortable ? window.Sortable.create(t, { handle: '.man', animation: 150, onEnd: riordina }) : null;
+
+    $('pr-cartelle').innerHTML = cartelle.length ? cartelle.map(function (c) {
+      var n = pref.filter(function (p) { return p.cartella_id === c.id; }).length;
+      return '<button class="btn" type="button" data-c="' + c.id + '">▤ ' + esc(c.nome) + ' (' + n + ')</button>';
+    }).join('') : '<span class="vuoto" style="padding:0">Nessuna cartella.</span>';
+    [].forEach.call($('pr-cartelle').querySelectorAll('[data-c]'), function (x) { x.onclick = function () { apriCart(x.dataset.c); }; });
+  }
+
+  var tendina = null;
+  function chiudiTendina() { if (tendina) { tendina.btn.setAttribute('aria-expanded', 'false'); tendina.el.remove(); tendina = null; } }
+  function apriTendina(btn) {
+    var stessa = tendina && tendina.btn === btn; chiudiTendina(); if (stessa) return;
+    var dentro = pref.filter(function (p) { return p.cartella_id === btn.dataset.c; });
+    var el = document.createElement('div'); el.className = 'tendina';
+    el.innerHTML = dentro.length ? dentro.map(function (p) { return linkA(p); }).join('') : '<div class="vuoto">Cartella vuota</div>';
+    var barra = $('pr-barra'); barra.appendChild(el);
+    var x = btn.offsetLeft, max = barra.clientWidth - el.offsetWidth - 6;
+    el.style.left = Math.max(6, Math.min(x, max)) + 'px'; el.style.top = (btn.offsetTop + btn.offsetHeight + 4) + 'px';
+    btn.setAttribute('aria-expanded', 'true'); tendina = { btn: btn, el: el };
+  }
+  document.addEventListener('click', function (e) { if (tendina && !e.target.closest('.tendina')) chiudiTendina(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') chiudiTendina(); });
+
+  function riordina() {
+    var ids = [].map.call($('pr-tutti').querySelectorAll('li[data-id]'), function (li) { return li.dataset.id; });
+    var cambi = [];
+    ids.forEach(function (id, i) { var p = pref.filter(function (x) { return x.id === id; })[0]; if (p && p.ordine !== i) { p.ordine = i; cambi.push(p); } });
+    pref.sort(function (a, b) { return a.ordine - b.ordine; });
+    disegnaPref();
+    if (!cambi.length) return;
+    stato($('pr-stato'), 'lav', 'Salvo l\'ordine…');
+    Promise.all(cambi.map(function (p) { return sb('/rest/v1/preferiti?id=eq.' + p.id, 'PATCH', { ordine: p.ordine }, { Prefer: 'return=minimal' }); }))
+      .then(function () { stato($('pr-stato'), 'ok', 'Ordine salvato'); })
+      .catch(function (e) { stato($('pr-stato'), 'err', e.message); caricaPreferiti(); });
+  }
+
+  /* scheda di un link */
+  var dP = $('d-pref'), apertoP = null, nomeAuto = true;
+  function sistemaUrl(u) { u = u.trim(); if (u && !/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u; return u; }
+  function nomeDa(u) { var h = host(sistemaUrl(u)).split('.'); return h.length > 1 ? h[h.length - 2].charAt(0).toUpperCase() + h[h.length - 2].slice(1) : h[0]; }
+  $('pr-url').oninput = function () { if (nomeAuto) $('pr-nome').value = this.value.trim() ? nomeDa(this.value) : ''; };
+  $('pr-nome').oninput = function () { nomeAuto = !this.value.trim(); };
+  function apriPref(id) {
+    apertoP = id ? pref.filter(function (p) { return p.id === id; })[0] : null;
+    $('pr-t').textContent = apertoP ? 'Modifica link' : 'Nuovo link';
+    $('pr-url').value = apertoP ? apertoP.url : ''; $('pr-nome').value = apertoP ? apertoP.nome : ''; nomeAuto = !apertoP;
+    $('pr-cart').innerHTML = '<option value="">Nessuna (nella barra)</option>' + cartelle.map(function (c) { return '<option value="' + c.id + '">' + esc(c.nome) + '</option>'; }).join('');
+    $('pr-cart').value = apertoP && apertoP.cartella_id || '';
+    $('pr-err').textContent = ''; $('pr-elimina').hidden = !apertoP;
+    if (apertoP) dueTocchi($('pr-elimina'), function () {
+      sb('/rest/v1/preferiti?id=eq.' + apertoP.id, 'DELETE').then(function () {
+        pref = pref.filter(function (p) { return p !== apertoP; }); dP.close(); disegnaPref(); stato($('pr-stato'), 'ok', 'Link eliminato');
+      }).catch(function (e) { $('pr-err').textContent = e.message; });
+    });
+    dP.showModal(); $('pr-url').focus();
+  }
+  $('pr-nuovo').onclick = function () { apriPref(null); };
+  $('pr-annulla').onclick = function () { dP.close(); };
+  $('f-pref').onsubmit = function (e) {
+    e.preventDefault();
+    var url = sistemaUrl($('pr-url').value), nome = $('pr-nome').value.trim();
+    if (!/^https?:\/\/[^\s<>"']+\.[^\s<>"']+/i.test(url)) { $('pr-err').textContent = 'L\'indirizzo non sembra giusto: scrivilo come https://www.sito.it'; $('pr-url').focus(); return; }
+    if (!nome) { $('pr-err').textContent = 'Scrivi un nome'; $('pr-nome').focus(); return; }
+    var o = { url: url, nome: nome, cartella_id: $('pr-cart').value || null };
+    if (!apertoP) o.ordine = pref.reduce(function (m, p) { return Math.max(m, p.ordine + 1); }, 0);
+    var fatto = apertoP ? sb('/rest/v1/preferiti?id=eq.' + apertoP.id, 'PATCH', o, { Prefer: 'return=representation' }) : sb('/rest/v1/preferiti', 'POST', o, { Prefer: 'return=representation' });
+    fatto.then(function (d) {
+      var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
+      if (apertoP) Object.assign(apertoP, r); else pref.push(r);
+      dP.close(); disegnaPref(); stato($('pr-stato'), 'ok', 'Salvato');
+    }).catch(function (er) { $('pr-err').textContent = er.message; });
+  };
+
+  /* scheda di una cartella */
+  var dC = $('d-cart'), apertaC = null;
+  function apriCart(id) {
+    apertaC = id ? cartelle.filter(function (c) { return c.id === id; })[0] : null;
+    $('ca-t').textContent = apertaC ? 'Cartella «' + apertaC.nome + '»' : 'Nuova cartella';
+    $('ca-nome').value = apertaC ? apertaC.nome : ''; $('ca-err').textContent = '';
+    $('ca-elimina').hidden = $('ca-nota').hidden = !apertaC;
+    if (apertaC) dueTocchi($('ca-elimina'), function () {
+      sb('/rest/v1/cartelle?id=eq.' + apertaC.id, 'DELETE').then(function () {
+        cartelle = cartelle.filter(function (c) { return c !== apertaC; });
+        pref.forEach(function (p) { if (p.cartella_id === apertaC.id) p.cartella_id = null; });
+        dC.close(); disegnaPref(); stato($('pr-stato'), 'ok', 'Cartella eliminata');
+      }).catch(function (e) { $('ca-err').textContent = e.message; });
+    });
+    dC.showModal(); $('ca-nome').focus();
+  }
+  $('pr-nuova-cart').onclick = function () { apriCart(null); };
+  $('ca-annulla').onclick = function () { dC.close(); };
+  $('f-cart').onsubmit = function (e) {
+    e.preventDefault();
+    var nome = $('ca-nome').value.trim();
+    if (!nome) { $('ca-err').textContent = 'Scrivi un nome'; $('ca-nome').focus(); return; }
+    var o = { nome: nome };
+    if (!apertaC) o.ordine = cartelle.length;
+    var fatto = apertaC ? sb('/rest/v1/cartelle?id=eq.' + apertaC.id, 'PATCH', o, { Prefer: 'return=representation' }) : sb('/rest/v1/cartelle', 'POST', o, { Prefer: 'return=representation' });
+    fatto.then(function (d) {
+      var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
+      if (apertaC) Object.assign(apertaC, r); else cartelle.push(r);
+      dC.close(); disegnaPref(); stato($('pr-stato'), 'ok', 'Salvato');
+    }).catch(function (er) { $('ca-err').textContent = er.message; });
+  };
+
+  /* ---------- collegamento con l'area ---------- */
+  window.__personale = {
+    vista: vista,
+    esci: function () { anime = []; pref = []; cartelle = []; caricati = {}; chiudiTendina(); }
+  };
+  // l'area può essere già entrata prima che questo file arrivasse
+  if (!$('vista-lavori').hidden || !$('esci').hidden) vista('lavori');
+  // tornando sulla pagina si rileggono anime e preferiti
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !dentro) return;
+    if (sezione === 'anime' && !document.querySelector('dialog[open]')) caricaAnime(true);
+    if (sezione === 'preferiti' && !document.querySelector('dialog[open]')) caricaPreferiti();
+  });
+})();

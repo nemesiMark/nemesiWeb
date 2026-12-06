@@ -7,9 +7,10 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#e9e9e6">
 <!-- indirizzo del Worker Cloudflare (vedi LEGGIMI, AREA RISERVATA) e repository del sito -->
-<meta name="ar-api" content="https://nemesiweb-area-riservata.nemesi-mark.workers.dev">
-<meta name="ar-repo" content="nemesiMark/nemesiWeb">
-<meta name="ar-branch" content="main">
+<!-- dalla 3.81: funzione di Vercel (api/area) + Supabase al posto del Worker di Cloudflare -->
+<meta name="ar-api" content="/api/area">
+<meta name="ar-supabase" content="https://ihevfmxpfuqcealnuvxz.supabase.co">
+<meta name="ar-chiave" content="sb_publishable_rJU8nuN-4iHfo6Sac18BiA_c2r15GB-">
 <meta name="ar-versione" content="1.0">
 <link rel="icon" href="images/logo/icona.svg?v=3.8" type="image/svg+xml">
 <link rel="icon" href="images/logo/icona-32.png?v=3.8" type="image/png" sizes="32x32">
@@ -466,14 +467,119 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
 .login{position:relative;overflow:hidden;background:#000;isolation:isolate}
 .login .pioggia{position:absolute;inset:0;width:100%;height:100%;z-index:-1;display:block;filter:contrast(1.15)}
 .login form{position:relative;box-shadow:0 0 0 1px rgba(0,255,70,.18),0 30px 80px -20px rgba(0,0,0,.9)}
+
+/* ---------- sezioni personali (dalla 3.81): menu a sinistra, Anime e Preferiti (dati su Supabase) ---------- */
+.menu-sez{position:fixed;z-index:8;top:65px;left:0;bottom:0;width:220px;padding:18px 12px;background:#deded9;border-right:1px solid var(--line);overflow-y:auto}
+.menu-sez h3{font:600 12px/1 var(--head);text-transform:uppercase;letter-spacing:.1em;color:var(--mute);margin:14px 10px 8px}
+.menu-sez h3:first-child{margin-top:0}
+.menu-sez button{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:3px;background:none;text-align:left;font:500 15px/1 var(--testo)}
+.menu-sez button[aria-current="page"]{background:var(--ink);color:#fff}
+.menu-sez button .num{margin-left:auto;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--acc);color:var(--acc-t);font:700 12px/22px var(--head);text-align:center}
+@media (hover:hover) and (pointer:fine){.menu-sez button:not([aria-current="page"]):hover{background:rgba(0,0,0,.07)}}
+body.con-menu main:not(.login){margin-left:220px}
+.apri-menu{display:none;min-width:44px;color:#e4e4ea!important;font-size:20px!important}
+@media (max-width:899px){
+  .apri-menu{display:inline-flex}
+  .menu-sez{transform:translateX(-102%);transition:transform 220ms var(--ease);box-shadow:20px 0 50px -20px rgba(0,0,0,.4)}
+  body.menu-aperto .menu-sez{transform:none}
+  body.con-menu main:not(.login){margin-left:0}
+}
+.pers{padding:18px 0 60px}
+.pers-testa{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.pers-testa h1{font:600 clamp(24px,4vw,32px)/1.1 var(--head);text-transform:uppercase;letter-spacing:.02em;margin-right:auto}
+.schede{display:flex;gap:4px;flex-wrap:wrap}
+.schede button{min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:3px;background:var(--card);font:500 13px/1 var(--head);text-transform:uppercase;letter-spacing:.07em}
+.schede button[aria-selected="true"]{background:var(--acc);border-color:var(--acc);color:var(--acc-t)}
+.pers h2{font:600 14px/1.2 var(--head);text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:22px 0 10px}
+.pers h2 b{color:var(--ink)}
+.riquadro{background:var(--card);border:1px solid var(--line);border-radius:4px}
+.vuoto{padding:18px;color:var(--mute);font-size:15px}
+.oggi li{display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:4px 14px;padding:12px 16px;border-top:1px solid var(--line);list-style:none}
+.oggi li:first-child{border-top:0}
+.oggi .ora{font:600 18px/1 var(--head);font-variant-numeric:tabular-nums}
+.oggi .tit{font-weight:600;overflow-wrap:anywhere}
+.oggi .det{grid-column:2;font-size:13px;color:var(--mute)}
+.oggi .quando{grid-row:1/3;grid-column:3;font:600 13px/1.2 var(--head);text-transform:uppercase;letter-spacing:.05em;text-align:right;font-variant-numeric:tabular-nums}
+.oggi .quando.presto{color:var(--acc-t);background:var(--acc);padding:6px 8px;border-radius:3px}
+.oggi .quando.uscito{color:var(--ok)}
+.oggi li.passato .ora,.oggi li.passato .tit{opacity:.55}
+.oggi .piu{grid-column:3;justify-self:end}
+.settimana{display:grid;grid-template-columns:repeat(7,minmax(120px,1fr));gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.giorno{background:var(--card);border:1px solid var(--line);border-radius:4px;min-height:120px;scroll-snap-align:start}
+.giorno.oggi-g{border-color:var(--acc-d);box-shadow:inset 4px 0 0 var(--acc)}
+.giorno h3{font:600 12px/1 var(--head);text-transform:uppercase;letter-spacing:.08em;padding:10px 10px 6px;color:var(--mute)}
+.giorno.oggi-g h3{color:var(--ink)}
+.giorno button{display:block;width:100%;padding:6px 10px;border:0;background:none;text-align:left;font-size:14px;line-height:1.3}
+.giorno button b{display:block;font:600 13px/1.2 var(--head);font-variant-numeric:tabular-nums}
+@media (hover:hover) and (pointer:fine){.giorno button:hover{background:rgba(0,0,0,.05)}}
+.speciali{margin-top:10px;font-size:14px;color:var(--mute)}
+.speciali b{color:var(--ink)}
+.filtri{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.filtri input{max-width:240px;min-height:38px!important;margin-left:auto}
+.elenco-a li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 16px;border-top:1px solid var(--line);list-style:none;align-items:center}
+.elenco-a li:first-child{border-top:0}
+.elenco-a .tit{font-weight:600;overflow-wrap:anywhere}
+.elenco-a .det{font-size:13px;color:var(--mute);grid-column:1}
+.elenco-a .az{grid-row:1/3;grid-column:2;display:flex;gap:4px}
+.elenco-a .az .btn{min-height:38px;padding:0 12px}
+.etich{display:inline-block;font:600 11px/1 var(--head);text-transform:uppercase;letter-spacing:.06em;padding:4px 6px;border-radius:2px;background:var(--paper);color:var(--ink);margin-right:6px;vertical-align:1px}
+.etich.in_corso{background:var(--acc);color:var(--acc-t)} .etich.finito{background:#cfcfca} .etich.pausa{background:#f2d48a}
+dialog select,dialog input[type=time],dialog input[type=date],dialog input[type=number],dialog input[type=url],dialog textarea{width:100%;min-height:48px;padding:0 12px;border:1px solid #b9b9b3;border-radius:3px;background:#fff;font-size:16px}
+dialog textarea{padding:10px 12px;min-height:70px;resize:vertical;font-family:var(--testo)}
+dialog select:focus,dialog input:focus,dialog textarea:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(0,0,0,.08)}
+.due-campi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.facolt{color:var(--mute);font-weight:400}
+/* preferiti: barra come quella di Chrome */
+.barra-pref{display:flex;align-items:center;gap:2px;flex-wrap:wrap;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:4px;position:relative}
+.barra-pref a,.barra-pref .cart{display:inline-flex;align-items:center;gap:7px;min-height:36px;max-width:200px;padding:0 10px;border:0;border-radius:18px;background:none;color:var(--ink);text-decoration:none;font-size:14px;white-space:nowrap}
+.barra-pref a span,.barra-pref .cart span{overflow:hidden;text-overflow:ellipsis}
+@media (hover:hover) and (pointer:fine){.barra-pref a:hover,.barra-pref .cart:hover{background:rgba(0,0,0,.07)}}
+.barra-pref .cart[aria-expanded="true"]{background:rgba(0,0,0,.1)}
+.ico{flex:none;width:18px;height:18px;border-radius:3px;object-fit:contain}
+.ico-l{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;background:var(--ink);color:#fff;font:700 11px/1 var(--head)}
+.tendina{position:absolute;z-index:5;min-width:220px;max-width:min(320px,90vw);padding:6px;background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 20px 40px -16px rgba(0,0,0,.35)}
+.tendina a{display:flex;align-items:center;gap:9px;min-height:38px;padding:0 10px;border-radius:3px;color:var(--ink);text-decoration:none;font-size:14px}
+.tendina a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (hover:hover) and (pointer:fine){.tendina a:hover{background:rgba(0,0,0,.07)}}
+.tendina .vuoto{padding:8px 10px;font-size:14px}
+.tutti li{display:grid;grid-template-columns:28px 22px 1fr auto;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line);list-style:none;background:var(--card)}
+.tutti li:first-child{border-top:0}
+.tutti .man{cursor:grab;color:var(--mute);font-size:18px;text-align:center;touch-action:none;user-select:none}
+.tutti .nm{min-width:0}
+.tutti .nm b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tutti .nm small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tutti .az{display:flex;gap:4px}
+.tutti .az .btn{min-height:36px;padding:0 10px}
+.tutti .sortable-ghost{opacity:.35}
+a.btn{color:inherit;text-decoration:none}
+/* telefono: nella barra in alto ci stanno menu, logo, guida, password ed esci */
+@media (max-width:480px){
+  .top .wrap{gap:4px;width:calc(100% - 16px)}
+  .top img{height:20px}
+  .top .btn.link{padding:0 6px}
+  .apri-menu{min-width:36px}
+  .guida-btn .g-lungo{display:none}
+}
+.cartelle-el{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.cartelle-el .btn{min-height:36px}
+@media (max-width:899px){
+  .barra-pref{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;padding:10px}
+  .barra-pref a,.barra-pref .cart{flex-direction:column;justify-content:center;gap:6px;min-height:82px;max-width:none;border-radius:6px;background:rgba(0,0,0,.04);font-size:12px;padding:6px}
+  .barra-pref a span,.barra-pref .cart span{max-width:100%}
+  .barra-pref .ico,.barra-pref .ico-l{width:30px;height:30px;font-size:15px}
+  .tutti li{grid-template-columns:26px 22px 1fr}
+  .tutti .az{grid-column:2/-1}
+}
+@media (max-width:560px){.oggi li{grid-template-columns:54px 1fr}.oggi .quando{grid-row:auto;grid-column:2;text-align:left;justify-self:start}.filtri input{max-width:none;margin-left:0}.elenco-a li{grid-template-columns:1fr}.elenco-a .az{grid-row:auto;grid-column:1}}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="wrap">
+    <button class="btn link apri-menu" type="button" id="apri-menu" aria-label="Menu" aria-controls="menu-sez" aria-expanded="false" hidden>☰</button>
     <img src="images/logo/nemesi-web-barra.svg" alt="Nemesi Web" width="1997" height="343">
     <span class="t">Area riservata</span>
-    <button class="btn link guida-btn" type="button" id="apri-guida" hidden><span class="q" aria-hidden="true">?</span>Guida</button>
+    <button class="btn link guida-btn" type="button" id="apri-guida" aria-label="Guida" hidden><span class="q" aria-hidden="true">?</span><span class="g-lungo">Guida</span></button>
     <button class="btn link cambia-pw" type="button" id="apri-pw" hidden><span class="lungo">Cambia password</span><span class="corto">Password</span></button>
     <button class="btn link esci" type="button" id="esci" hidden>Esci</button>
   </div>
@@ -488,6 +594,8 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
     <ul class="login-elenco">
       <li>cambiare le foto dei lavori</li>
       <li>modificare i testi</li>
+      <li>seguire gli anime della settimana</li>
+      <li>aprire i tuoi link preferiti</li>
       <li>cambiare la password</li>
     </ul>
     <div class="campo">
@@ -499,6 +607,117 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
     <button class="btn pri" type="submit" id="entra">Entra</button>
   </form>
 </main>
+
+<!-- menu delle sezioni (dalla 3.81): il sito e le sezioni personali -->
+<nav class="menu-sez" id="menu-sez" aria-label="Sezioni dell'area" hidden>
+  <h3>Sito</h3>
+  <button type="button" data-sez="sito">Testi e foto</button>
+  <h3>Personale</h3>
+  <button type="button" data-sez="anime">Anime <span class="num" id="num-anime" hidden></span></button>
+  <button type="button" data-sez="preferiti">Preferiti</button>
+</nav>
+
+<!-- ANIME (dati su Supabase, tabella anime) -->
+<main id="vista-anime" hidden>
+  <div class="wrap pers">
+    <div class="pers-testa">
+      <h1>Anime</h1>
+      <div class="schede" role="tablist" aria-label="Viste degli anime">
+        <button type="button" role="tab" data-v="oggi" aria-selected="true">Oggi</button>
+        <button type="button" role="tab" data-v="settimana" aria-selected="false">Settimana</button>
+        <button type="button" role="tab" data-v="elenco" aria-selected="false">Elenco</button>
+      </div>
+      <button class="btn pri" type="button" id="an-nuovo">+ Anime</button>
+    </div>
+    <p class="stato" id="an-stato" aria-live="polite"></p>
+    <section id="an-oggi"></section>
+    <section id="an-settimana" hidden></section>
+    <section id="an-elenco" hidden>
+      <div class="filtri">
+        <div class="schede" id="an-filtri"></div>
+        <input type="search" id="an-cerca" placeholder="Cerca un titolo" aria-label="Cerca un titolo" autocomplete="off">
+      </div>
+      <ul class="riquadro elenco-a" id="an-lista"></ul>
+    </section>
+  </div>
+</main>
+
+<dialog id="d-anime" aria-labelledby="an-t">
+  <form id="f-anime" method="dialog" novalidate>
+    <h2 id="an-t">Nuovo anime</h2>
+    <div class="campo"><label for="an-titolo">Titolo</label><input type="text" id="an-titolo" maxlength="200" required></div>
+    <div class="due-campi">
+      <div class="campo"><label for="an-stato-s">Stato</label>
+        <select id="an-stato-s"><option value="in_corso">In corso</option><option value="da_iniziare">Da iniziare</option><option value="pausa">In pausa</option><option value="finito">Finito</option></select></div>
+      <div class="campo"><label for="an-uscita">Uscita</label>
+        <select id="an-uscita"><option value="settimanale">Ogni settimana</option><option value="data">Data precisa</option></select></div>
+    </div>
+    <div class="due-campi">
+      <div class="campo" id="an-campo-giorno"><label for="an-giorno">Giorno</label>
+        <select id="an-giorno"><option value="1">Lunedì</option><option value="2">Martedì</option><option value="3">Mercoledì</option><option value="4">Giovedì</option><option value="5">Venerdì</option><option value="6">Sabato</option><option value="7">Domenica</option></select></div>
+      <div class="campo" id="an-campo-data" hidden><label for="an-data">Data</label><input type="date" id="an-data"></div>
+      <div class="campo"><label for="an-ora">Ora <span class="facolt">(italiana)</span></label><input type="time" id="an-ora"></div>
+    </div>
+    <div class="due-campi">
+      <div class="campo"><label for="an-visti">Episodi visti</label><input type="number" id="an-visti" min="0" max="9999" inputmode="numeric"></div>
+      <div class="campo"><label for="an-totali">Episodi totali <span class="facolt">(se lo sai)</span></label><input type="number" id="an-totali" min="0" max="9999" inputmode="numeric"></div>
+    </div>
+    <div class="campo"><label for="an-dove">Dove lo guardi <span class="facolt">(facoltativo)</span></label><input type="text" id="an-dove" maxlength="80" placeholder="Es. Crunchyroll"></div>
+    <div class="campo"><label for="an-note">Note <span class="facolt">(facoltativo)</span></label><textarea id="an-note" maxlength="2000"></textarea></div>
+    <p class="errore" id="an-err" role="alert"></p>
+    <div class="azioni">
+      <button class="btn del" type="button" id="an-elimina" hidden>Elimina</button>
+      <button class="btn" type="button" id="an-annulla">Annulla</button>
+      <button class="btn pri" type="submit" id="an-salva">Salva</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- PREFERITI (dati su Supabase, tabelle preferiti e cartelle) -->
+<main id="vista-preferiti" hidden>
+  <div class="wrap pers">
+    <div class="pers-testa">
+      <h1>Preferiti</h1>
+      <button class="btn" type="button" id="pr-nuova-cart">+ Cartella</button>
+      <button class="btn pri" type="button" id="pr-nuovo">+ Link</button>
+    </div>
+    <p class="stato" id="pr-stato" aria-live="polite"></p>
+    <div class="barra-pref" id="pr-barra" aria-label="Barra dei preferiti"></div>
+    <h2>Tutti i link <span class="facolt">· trascina ⋮⋮ per cambiare l'ordine</span></h2>
+    <ul class="riquadro tutti" id="pr-tutti"></ul>
+    <h2>Cartelle</h2>
+    <div class="cartelle-el" id="pr-cartelle"></div>
+  </div>
+</main>
+
+<dialog id="d-pref" aria-labelledby="pr-t">
+  <form id="f-pref" method="dialog" novalidate>
+    <h2 id="pr-t">Nuovo link</h2>
+    <div class="campo"><label for="pr-url">Indirizzo</label><input type="url" id="pr-url" maxlength="2000" placeholder="https://…" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" required></div>
+    <div class="campo"><label for="pr-nome">Nome <span class="facolt">(breve, come nella barra)</span></label><input type="text" id="pr-nome" maxlength="80" required></div>
+    <div class="campo"><label for="pr-cart">Cartella</label><select id="pr-cart"></select></div>
+    <p class="errore" id="pr-err" role="alert"></p>
+    <div class="azioni">
+      <button class="btn del" type="button" id="pr-elimina" hidden>Elimina</button>
+      <button class="btn" type="button" id="pr-annulla">Annulla</button>
+      <button class="btn pri" type="submit">Salva</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-cart" aria-labelledby="ca-t">
+  <form id="f-cart" method="dialog" novalidate>
+    <h2 id="ca-t">Nuova cartella</h2>
+    <div class="campo"><label for="ca-nome">Nome</label><input type="text" id="ca-nome" maxlength="60" required></div>
+    <p class="nota-pw" id="ca-nota" hidden>Se la elimini, i suoi link restano e tornano nella barra.</p>
+    <p class="errore" id="ca-err" role="alert"></p>
+    <div class="azioni">
+      <button class="btn del" type="button" id="ca-elimina" hidden>Elimina</button>
+      <button class="btn" type="button" id="ca-annulla">Annulla</button>
+      <button class="btn pri" type="submit">Salva</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- pagine del sito: le sezioni le scrive lo script (PAGINE) -->
 <main id="vista-lavori" hidden>
@@ -706,10 +925,10 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
 (function () {
   'use strict';
   var meta = function (n) { var m = document.querySelector('meta[name="' + n + '"]'); return m ? m.content : ''; };
-  var API = meta('ar-api').replace(/\/+$/, ''), REPO = meta('ar-repo'), RAMO = meta('ar-branch') || 'main';
+  var API = meta('ar-api').replace(/\/+$/, ''), SB = meta('ar-supabase'), CHIAVE = meta('ar-chiave');
   var $ = function (id) { return document.getElementById(id); };
 
-  var gallerie = {}, immagini = [], testi = [], anteprimeLocali = {}, token = null;
+  var gallerie = {}, immagini = [], testi = [], anteprimeLocali = {}, token = null, rinnovo = null, scade = 0;
   var SOLO_FOTO = 'image/jpeg,image/png';
   // nel browser si ricordano accesso, scheda e guida vista; il prefisso evita di confondersi con
   // altri siti pubblicati sullo stesso indirizzo (nemesimark.github.io)
@@ -735,12 +954,24 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
   ];
 
   /* ---------- chiamate al servizio ---------- */
+  /* accesso di Supabase (dalla 3.81): il token dura un'ora e si rinnova da solo con «rinnovo» (30 giorni senza entrare) */
+  function ricorda(d) { token = d.token; rinnovo = d.rinnovo; scade = d.scade; mem.set('ar-token', { token: token, rinnovo: rinnovo, scade: scade }); }
+  var rinnovando = null;
+  function tokenFresco() {
+    if (token && scade - 60 > Date.now() / 1000) return Promise.resolve(token);
+    if (!rinnovo) return Promise.resolve(token);
+    if (!rinnovando) rinnovando = fetch(API + '/rinnova', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rinnovo: rinnovo }) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.token) ricorda(d); return token; }, function () { return token; })
+      .then(function (t) { rinnovando = null; return t; });
+    return rinnovando;
+  }
   function chiama(percorso, corpo) {
-    return fetch(API + percorso, {
+    return (percorso === '/login' ? Promise.resolve(null) : tokenFresco()).then(function () { return fetch(API + percorso, {
       method: corpo ? 'POST' : 'GET',
       headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}),
       body: corpo ? JSON.stringify(corpo) : undefined
-    }).then(function (r) {
+    }); }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
         if (r.status === 401 && percorso !== '/login') { esci(); throw new Error('Accesso scaduto, entra di nuovo'); }
         if (!r.ok) { var e = new Error(d.errore || 'Errore ' + r.status); e.conflitto = !!d.conflitto; throw e; }
@@ -748,6 +979,21 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
       });
     }, function () { throw new Error('Nessuna connessione, riprova'); });
   }
+  /* Supabase direttamente (Anime, Preferiti e foto): le regole RLS lasciano passare solo l'account di Mark */
+  function sb(percorso, metodo, corpo, intest) {
+    return tokenFresco().then(function () {
+      return fetch(SB + percorso, {
+        method: metodo || 'GET',
+        headers: Object.assign({ apikey: CHIAVE, Authorization: 'Bearer ' + token }, corpo !== undefined && !(corpo instanceof Blob) ? { 'Content-Type': 'application/json' } : {}, intest || {}),
+        body: corpo === undefined ? undefined : corpo instanceof Blob ? corpo : JSON.stringify(corpo)
+      });
+    }).then(function (r) {
+      if (r.status === 401) { esci(); throw new Error('Accesso scaduto, entra di nuovo'); }
+      if (!r.ok) return r.text().then(function (t) { throw new Error('Non salvato, riprova (' + r.status + ')'); });
+      return r.status === 204 ? null : r.json().catch(function () { return null; });
+    }, function (e) { if (e && e.message && e.message.indexOf('Accesso') === 0) throw e; throw new Error('Nessuna connessione, riprova'); });
+  }
+  window.__area = { sb: function () { return sb.apply(null, arguments); } }; // per le sezioni personali (più sotto)
 
   /* ---------- accesso ---------- */
   function mostraVista(nome) {
@@ -756,8 +1002,9 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
     $('esci').hidden = nome !== 'lavori';
     $('apri-pw').hidden = nome !== 'lavori';
     $('apri-guida').hidden = nome !== 'lavori';
+    if (window.__personale) window.__personale.vista(nome);
   }
-  function esci() { token = null; mem.set('ar-token', null); gallerie = {}; mostraVista('login'); $('pw').value = ''; }
+  function esci() { token = null; rinnovo = null; scade = 0; mem.set('ar-token', null); if (window.__personale) window.__personale.esci(); gallerie = {}; mostraVista('login'); $('pw').value = ''; }
   $('esci').onclick = function () { if (sel) confermaScelta(); esci(); };
   $('mostra').onclick = function () {
     var vis = $('pw').type === 'password'; $('pw').type = vis ? 'text' : 'password';
@@ -768,7 +1015,7 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
     var pw = $('pw').value; if (!pw) { $('err-login').textContent = 'Scrivi la password'; $('pw').focus(); return; }
     $('entra').disabled = true; $('entra').textContent = 'Controllo…'; $('err-login').textContent = '';
     chiama('/login', { password: pw }).then(function (d) {
-      token = d.token; mem.set('ar-token', { token: d.token, scade: d.scade }); carica();
+      ricorda(d); carica();
     }).catch(function (err) { $('err-login').textContent = err.message; $('pw').select(); })
       .then(function () { $('entra').disabled = false; $('entra').textContent = 'Entra'; });
   };
@@ -831,10 +1078,8 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
   // foto appena caricata e non ancora pubblicata: la si prende dal repository;
   // se non c'è nemmeno lì (foto vera non ancora arrivata) si mostra quella provvisoria
   function riserva(img, foto, provvisoria) {
-    img.onerror = function () {
-      img.onerror = provvisoria ? function () { img.onerror = null; img.src = provvisoria; } : null;
-      img.src = 'https://raw.githubusercontent.com/' + REPO + '/' + RAMO + '/' + foto.replace(/^\/+/, '').split('?')[0];
-    };
+    // dalla 3.81 le foto caricate stanno su Supabase e si vedono subito: se una manca, quella provvisoria
+    img.onerror = function () { img.onerror = null; if (provvisoria) img.src = provvisoria; };
   }
 
   /* ---------- schede delle pagine: menu a livelli come la navbar del sito ----------
@@ -1372,6 +1617,17 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
       fissaBase(); disegna();
     });
   }
+  function caricaFoto(foto) {
+    var giorno = new Date().toISOString().slice(0, 10), percorsi = {};
+    return Promise.all(Object.keys(foto).map(function (id) {
+      var bin = atob(foto[id]), u = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      var png = u[0] === 0x89 && u[1] === 0x50, tipo = png ? 'image/png' : 'image/jpeg';
+      var nome = 'caricate/' + giorno + '-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36) + (png ? '.png' : '.jpg');
+      return sb('/storage/v1/object/foto/' + nome, 'POST', new Blob([u], { type: tipo }), { 'Content-Type': tipo, 'x-upsert': 'false' })
+        .then(function () { percorsi[id] = nome; });
+    })).then(function () { return percorsi; });
+  }
   function salva(msg, nuove) {
     clearTimeout(timer);
     if (nuove) Object.assign(fotoInAttesa, nuove);
@@ -1380,8 +1636,10 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
     var foto = fotoInAttesa; fotoInAttesa = {};
     var x = differenze(), inviati = {};
     Object.keys(x.gallerie).forEach(function (g) { inviati[g] = x.gallerie[g].map(function (v) { return v.foto || ''; }); });
-    var corpo = { gallerie: x.gallerie, immagini: x.immagini, testi: x.testi, prima: x.prima, nuoveFoto: foto, messaggio: 'Area riservata: ' + msg };
-    return chiama('/salva', corpo).then(function (d) {
+    // dalla 3.81 le foto nuove vanno prima su Supabase Storage; alla funzione si manda solo dove sono
+    return caricaFoto(foto).then(function (percorsi) {
+      return chiama('/salva', { gallerie: x.gallerie, immagini: x.immagini, testi: x.testi, prima: x.prima, nuoveFoto: percorsi, messaggio: 'Area riservata: ' + msg });
+    }).then(function (d) {
       // le foto nuove ricevono il nome definitivo; si tiene l'anteprima locale finché il sito non pubblica la foto
       var nomi = {};
       Object.keys(inviati).forEach(function (g) {
@@ -2268,7 +2526,7 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
     var T = { ok: 'Password cambiata correttamente', okP: 'Da ora entra con la password nuova. Su questo dispositivo resti dentro; sugli altri bisogna entrare di nuovo.', no: 'Password non cambiata' };
     var minimo = new Promise(function (r) { setTimeout(r, 1500); }); // la barra si vede scorrere anche se il servizio risponde subito
     Promise.all([chiama('/password', { attuale: att, nuova: nuova }), minimo]).then(function (a) {
-      var d = a[0]; token = d.token; mem.set('ar-token', { token: d.token, scade: d.scade });
+      ricorda(a[0]);
       $('f-pw').reset(); fineSalva(true, '', null, T);
     }).catch(function (er) {
       minimo.then(function () { // si torna alla finestra della password con quello che era scritto
@@ -2283,11 +2541,12 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
     $('err-login').textContent = 'Area riservata non ancora attivata.'; $('entra').disabled = true;
   } else {
     var t = mem.get('ar-token');
-    if (t && t.token && t.scade > Date.now() / 1000) { token = t.token; carica(); } else mostraVista('login');
+    if (t && t.token && (t.rinnovo || t.scade > Date.now() / 1000)) { token = t.token; rinnovo = t.rinnovo || null; scade = t.scade || 0; carica(); } else mostraVista('login');
   }
 })();
 </script>
 
+<script src="js/area-personale.js"></script>
 <script>
 /* pioggia di codice alla Matrix: katakana a mezza larghezza specchiati, cifre e qualche simbolo */
 (function () {

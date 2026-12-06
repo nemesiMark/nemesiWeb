@@ -38,7 +38,11 @@ COPIE = {}
 
 def att(t): return html.escape(t, quote=True)
 def txt(t): return html.escape(t, quote=False)
-def esiste(foto): return os.path.exists(os.path.join(RADICE, foto.split("?")[0]))
+# foto caricate dall'area riservata (dalla 3.81): stanno su Supabase Storage, non nel repository
+FOTO_SUPABASE = re.compile(r"^https://ihevfmxpfuqcealnuvxz\.supabase\.co/storage/v1/object/public/foto/caricate/[a-z0-9-]{1,120}\.(jpg|png|webp)$")
+
+
+def esiste(foto): return bool(FOTO_SUPABASE.match(foto)) or os.path.exists(os.path.join(RADICE, foto.split("?")[0]))
 
 
 def lavoro_home(pagine, rif):
