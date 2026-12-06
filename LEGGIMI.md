@@ -668,6 +668,10 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Area riservata: il Worker accetta solo le richieste da `https://nemesiweb.it` e `https://www.nemesiweb.it`; tolto `https://nemesimark.github.io`, il vecchio indirizzo del sito che non serviva più (lì ci sono anche gli altri siti e le app di Mark).
 - Worker pubblicato su Cloudflare prima del sito; controllato online: dal sito risponde, da nemesimark.github.io rifiuta con «Origine non ammessa».
 
+### 3.89 — 06/12/2026
+- **Tool**: tolti Claude e Figma, aggiunto **Vercel** («Pubblica i siti e fa girare le aree riservate.», lastra nera con il triangolo bianco). Ordine nel pannello e intorno al pianeta: VS Code, GitHub, Vercel, Supabase, Cloudflare, Netlify (sei, due colonne piene). Le icone 3D che girano intorno al pianeta seguono gli stessi dati (`js/strumenti-icone.js`); scia di Vercel bianca.
+- Provato `?subito#tool` a 1440×900 e 390×844: nessun errore in console; copy-gate OK.
+
 ### 3.88 — 06/12/2026
 - **Area riservata «spazio», più premium** (richiesta di Mark, direzione scelta: scuro come il sito): sfondo nero-blu con nebulose verdi, viola e rame e un cielo di stelle che brillano, scorrono piano verso il puntatore e ogni tanto una stella cadente verde (canvas `#cielo`); pannelli di vetro scuro; verde neon `#CDFD67` con bagliori; ogni sezione ha il suo colore (Sito verde, Anime viola, Preferiti rame).
 - **Pianeti fatti in Blender** (`mondi/blender/area.py`, con le texture dei mondi): Nemesi, Bio e il gigante rame con gli anelli come icone del menu (`images/area/*.webp`, 256 px) e, grandi e sfumati, dietro il titolo di ogni sezione; per l'accesso Nemesi grande con i due anelli al neon (`images/area/eroe.webp`) che galleggia e respira dietro il riquadro.

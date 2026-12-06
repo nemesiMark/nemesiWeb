@@ -1122,7 +1122,7 @@ var ICONE = (function(){
     g.setIndex(ix); return g;
   })();
   /* colore della scia = colore del marchio, tutti con la stessa forza */
-  var SCIA = { claude: '#D97757', vscode: '#1F9CF0', github: '#E8ECF2', figma: '#A259FF', cloudflare: '#F38020', netlify: '#32E6E2', supabase: '#3ECF8E' };
+  var SCIA = { vscode: '#1F9CF0', github: '#E8ECF2', vercel: '#F5F5F5', supabase: '#3ECF8E', cloudflare: '#F38020', netlify: '#32E6E2' };   // dalla 3.89 senza Claude e Figma, con Vercel
   function forte(h, k){ var c = lin(h); return c.multiplyScalar(k / Math.max(c.x, c.y, c.z)); }
   /* orbite: inclinazione sull'orizzontale e verso dove si inclina (radianti), raggio (in raggi del pianeta), velocità (radianti al secondo) */
   /* la quinta (Netlify) dalla 3.68 più inclinata: a 0,18 nella sezione si vedeva di taglio, una riga dritta sopra il pianeta */
