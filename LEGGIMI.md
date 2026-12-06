@@ -668,6 +668,21 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Area riservata: il Worker accetta solo le richieste da `https://nemesiweb.it` e `https://www.nemesiweb.it`; tolto `https://nemesimark.github.io`, il vecchio indirizzo del sito che non serviva più (lì ci sono anche gli altri siti e le app di Mark).
 - Worker pubblicato su Cloudflare prima del sito; controllato online: dal sito risponde, da nemesimark.github.io rifiuta con «Origine non ammessa».
 
+### 3.85 — 06/12/2026
+- **Barra dei Preferiti a tasti quadrati più grandi** (richiesta di Mark): griglia di riquadri (112 px sul computer, 96 px sul telefono) con l'icona grande (40 px) sopra e il nome sotto (fino a due righe); al passaggio del mouse il tasto si alza un poco (fermo con «riduci movimento»); la cartella aperta ha il bordo scuro. Le tendine delle cartelle restano un elenco compatto.
+- I link ai lavori sul Mac (`localhost`) mostrano l'iniziale invece del mappamondo di Google.
+- Provato in locale a 1440×900 e 390×844 con i dati veri (accesso finto nella prova), tendina «Lavori» compresa.
+
+### 3.84 — 06/12/2026
+- **Preferiti dell'area = barra dei preferiti di Chrome di Mark**: inserite su Supabase le 5 cartelle (🛒e-commerce, 🎬Streaming, ⚽Sport, 🤖AI, Altro) e i 38 link, con gli stessi nomi, indirizzi e ordine (dal file esportato da Chrome il 06/12/2026, poi spostato nel Cestino).
+- Nella barra dell'area cartelle e link stanno ora mescolati nell'ordine salvato, come in Chrome (prima i link sciolti venivano sempre prima delle cartelle). Link e cartelle condividono la stessa numerazione: trascinando in «Tutti i link» una cartella resta subito prima dei suoi link; link e cartelle nuovi vanno in fondo.
+- Provato in locale a 1440×900 e 390×844 con i dati veri (accesso finto nella prova), tendina della cartella AI compresa.
+- **Cartella «Lavori»** nei Preferiti: i 9 lavori con `index.html` (Nemesi, Nemesi film, Olimp, Rain Ink, Excel, Metal Gear, Radente, Turni, Word) con link `http://localhost:8800/…/index.html`. Chrome non apre i link `file://` da una pagina web, quindi i file locali li serve il server fisso «Lavori locali» (`~/Applications/Lavori locali.app`, parte all'accensione del Mac, solo da questo Mac, cartella `~/Documents/work`).
+
+### 3.83 — 06/12/2026
+- **Area riservata, Anime → Settimana**: nuova colonna **Episodi** («visti / totali», «?» se il totale non è segnato; più chiara se non è segnato niente) tra il titolo e l'ora, e riga d'intestazione Giorno · Anime · Episodi · Ora (sul telefono senza «Giorno»).
+- Provato in locale a 1440×900 e 390×844 con gli anime veri (accesso finto nella prova: Mark ha già cambiato la password provvisoria): nessun errore in console.
+
 ### 3.82 — 06/12/2026
 - **Area riservata, Anime → Settimana a griglia** (come la lista di Mark): un giorno per riga, nome del giorno a sinistra, titoli al centro (interi, vanno a capo) e ora a destra, linea tra i giorni, «–» nei giorni senza uscite; oggi con la barra verde a sinistra e «· oggi». Sul telefono il giorno va sopra i titoli (prima le colonne scorrevano di lato). Clic su un titolo → scheda dell'anime.
 - Inseriti su Supabase i 9 anime della lista di Mark (in corso, ogni settimana: lunedì Psyren 17:00 … domenica Dragon Ball Super 18:30).

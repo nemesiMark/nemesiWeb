@@ -131,12 +131,12 @@
     return 'Uscite con data in arrivo: ' + s.map(function (a) { return '<b>' + esc(dataIt(a.data)) + '</b> ' + esc(a.titolo) + (a.ora ? ' alle ' + hhmm(a.ora) : ''); }).join(' · ');
   }
   function disegnaSettimana(t) {
-    var h = '<div class="settimana">';
+    var h = '<div class="settimana"><div class="giorno intest" aria-hidden="true"><h3>Giorno</h3><div class="titoli"><p><span class="t">Anime</span><span class="ep">Episodi</span><b>Ora</b></p></div></div>';
     for (var g = 1; g <= 7; g++) {
       var di = anime.filter(function (a) { return a.uscita === 'settimanale' && a.stato === 'in_corso' && a.giorno === g; })
         .sort(function (a, b) { return (minuti(a.ora) || 0) - (minuti(b.ora) || 0); });
       h += '<div class="giorno' + (g === t.giorno ? ' oggi-g' : '') + '"><h3>' + GIORNI[g - 1] + (g === t.giorno ? ' <span>· oggi</span>' : '') + '</h3><div class="titoli">' +
-        (di.length ? di.map(function (a) { return '<button type="button" data-id="' + a.id + '"><span class="t">' + esc(a.titolo) + '</span><b>' + hhmm(a.ora) + '</b></button>'; }).join('') : '<p class="vuoto-g">–</p>') + '</div></div>';
+        (di.length ? di.map(function (a) { return '<button type="button" data-id="' + a.id + '"><span class="t">' + esc(a.titolo) + '</span><span class="ep' + (a.ep_totali == null && !a.ep_visti ? ' nulla' : '') + '">' + (a.ep_visti || 0) + ' / ' + (a.ep_totali == null ? '?' : a.ep_totali) + '</span><b>' + hhmm(a.ora) + '</b></button>'; }).join('') : '<p class="vuoto-g">–</p>') + '</div></div>';
     }
     h += '</div>';
     var prossimi = speciali(t);
@@ -238,6 +238,7 @@
   function host(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
   function icona(p) { // icona del sito (dal servizio di Google); se non arriva, l'iniziale
     var h = host(p.url);
+    if (/^(localhost|127\.0\.0\.1)$/.test(h)) return '<span class="ico-l" aria-hidden="true">' + esc(p.nome.charAt(0).toUpperCase()) + '</span>'; // lavori sul Mac: niente icona da Google
     return '<img class="ico" src="https://www.google.com/s2/favicons?domain=' + encodeURIComponent(h) + '&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span class=&quot;ico-l&quot;>' + esc(p.nome.charAt(0).toUpperCase()).replace(/'/g, '') + '</span>\'">';
   }
   function linkA(p) { return '<a href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(p.url) + '">' + icona(p) + '<span>' + esc(p.nome) + '</span></a>'; }
@@ -246,8 +247,8 @@
   function disegnaPref() {
     var b = $('pr-barra'), sciolti = pref.filter(function (p) { return !p.cartella_id; });
     if (!pref.length && !cartelle.length) b.innerHTML = '<span class="vuoto">Nessun link: tocca «+ Link» per aggiungere il primo.</span>';
-    else b.innerHTML = sciolti.map(linkA).join('') + cartelle.map(function (c) {
-      return '<button class="cart" type="button" data-c="' + c.id + '" aria-expanded="false"><span class="ico-l" aria-hidden="true">▤</span><span>' + esc(c.nome) + '</span></button>';
+    else b.innerHTML = sciolti.concat(cartelle).sort(function (x, y) { return x.ordine - y.ordine; }).map(function (x) {
+      return x.url ? linkA(x) : '<button class="cart" type="button" data-c="' + x.id + '" aria-expanded="false"><span class="ico-l" aria-hidden="true">▤</span><span>' + esc(x.nome) + '</span></button>';
     }).join('');
     [].forEach.call(b.querySelectorAll('.cart'), function (btn) { btn.onclick = function (e) { e.stopPropagation(); apriTendina(btn); }; });
 
@@ -282,15 +283,24 @@
   document.addEventListener('click', function (e) { if (tendina && !e.target.closest('.tendina')) chiudiTendina(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') chiudiTendina(); });
 
+  // link e cartelle condividono la stessa numerazione (come la barra di Chrome): una cartella viene subito prima dei suoi link
+  function maxOrdine() { return pref.concat(cartelle).reduce(function (m, x) { return Math.max(m, x.ordine + 1); }, 0); }
   function riordina() {
     var ids = [].map.call($('pr-tutti').querySelectorAll('li[data-id]'), function (li) { return li.dataset.id; });
-    var cambi = [];
-    ids.forEach(function (id, i) { var p = pref.filter(function (x) { return x.id === id; })[0]; if (p && p.ordine !== i) { p.ordine = i; cambi.push(p); } });
-    pref.sort(function (a, b) { return a.ordine - b.ordine; });
+    var cambiP = [], cambiC = [], n = 0, viste = {};
+    function metti(x, lista) { if (x.ordine !== n) { x.ordine = n; lista.push(x); } n++; }
+    ids.forEach(function (id) {
+      var p = pref.filter(function (x) { return x.id === id; })[0]; if (!p) return;
+      if (p.cartella_id && !viste[p.cartella_id]) { viste[p.cartella_id] = 1; var c = cartelle.filter(function (x) { return x.id === p.cartella_id; })[0]; if (c) metti(c, cambiC); }
+      metti(p, cambiP);
+    });
+    cartelle.forEach(function (c) { if (!viste[c.id]) metti(c, cambiC); });
+    pref.sort(function (a, b) { return a.ordine - b.ordine; }); cartelle.sort(function (a, b) { return a.ordine - b.ordine; });
     disegnaPref();
-    if (!cambi.length) return;
+    if (!cambiP.length && !cambiC.length) return;
     stato($('pr-stato'), 'lav', 'Salvo l\'ordine…');
-    Promise.all(cambi.map(function (p) { return sb('/rest/v1/preferiti?id=eq.' + p.id, 'PATCH', { ordine: p.ordine }, { Prefer: 'return=minimal' }); }))
+    Promise.all(cambiP.map(function (p) { return sb('/rest/v1/preferiti?id=eq.' + p.id, 'PATCH', { ordine: p.ordine }, { Prefer: 'return=minimal' }); })
+      .concat(cambiC.map(function (c) { return sb('/rest/v1/cartelle?id=eq.' + c.id, 'PATCH', { ordine: c.ordine }, { Prefer: 'return=minimal' }); })))
       .then(function () { stato($('pr-stato'), 'ok', 'Ordine salvato'); })
       .catch(function (e) { stato($('pr-stato'), 'err', e.message); caricaPreferiti(); });
   }
@@ -323,7 +333,7 @@
     if (!/^https?:\/\/[^\s<>"']+\.[^\s<>"']+/i.test(url)) { $('pr-err').textContent = 'L\'indirizzo non sembra giusto: scrivilo come https://www.sito.it'; $('pr-url').focus(); return; }
     if (!nome) { $('pr-err').textContent = 'Scrivi un nome'; $('pr-nome').focus(); return; }
     var o = { url: url, nome: nome, cartella_id: $('pr-cart').value || null };
-    if (!apertoP) o.ordine = pref.reduce(function (m, p) { return Math.max(m, p.ordine + 1); }, 0);
+    if (!apertoP) o.ordine = maxOrdine();
     var fatto = apertoP ? sb('/rest/v1/preferiti?id=eq.' + apertoP.id, 'PATCH', o, { Prefer: 'return=representation' }) : sb('/rest/v1/preferiti', 'POST', o, { Prefer: 'return=representation' });
     fatto.then(function (d) {
       var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
@@ -355,7 +365,7 @@
     var nome = $('ca-nome').value.trim();
     if (!nome) { $('ca-err').textContent = 'Scrivi un nome'; $('ca-nome').focus(); return; }
     var o = { nome: nome };
-    if (!apertaC) o.ordine = cartelle.length;
+    if (!apertaC) o.ordine = maxOrdine();
     var fatto = apertaC ? sb('/rest/v1/cartelle?id=eq.' + apertaC.id, 'PATCH', o, { Prefer: 'return=representation' }) : sb('/rest/v1/cartelle', 'POST', o, { Prefer: 'return=representation' });
     fatto.then(function (d) {
       var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
