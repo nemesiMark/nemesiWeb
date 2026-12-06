@@ -668,6 +668,12 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Area riservata: il Worker accetta solo le richieste da `https://nemesiweb.it` e `https://www.nemesiweb.it`; tolto `https://nemesimark.github.io`, il vecchio indirizzo del sito che non serviva più (lì ci sono anche gli altri siti e le app di Mark).
 - Worker pubblicato su Cloudflare prima del sito; controllato online: dal sito risponde, da nemesimark.github.io rifiuta con «Origine non ammessa».
 
+### 3.86 — 06/12/2026
+- **Preferiti solo a quadrati** (richiesta di Mark): tolti gli elenchi «Tutti i link» e «Cartelle»; i quadrati riempiono tutto il riquadro (il numero di colonne si sceglie per non lasciare buchi nell'ultima riga: 5 sul computer con 15 quadrati, 3 sul telefono), icone e nomi crescono con il quadrato; le cartelle hanno l'icona di una cartella.
+- **«✎ Modifica»**: in modifica i quadrati hanno il bordo tratteggiato e la matita; un tocco apre la scheda del link o della cartella (cambiare o eliminare), trascinando si spostano (i link di una cartella la seguono); «Fatto» torna normale. Dentro una tendina, in modifica, un tocco sul link apre la sua scheda.
+- **Icone vere** di Olimp, Rain Ink e dei lavori sul Mac (Nemesi, Nemesi film, Excel, Metal Gear, Radente, Turni, Word): copie piccole in `images/preferiti/` (Nemesi usa `images/logo/icona.svg`). Le icone da Google ora a 128 px.
+- Provato in locale a 1440×900 e 390×844 con i dati veri (accesso finto): niente errori, in modifica il tocco apre la scheda senza aprire il sito.
+
 ### 3.85 — 06/12/2026
 - **Barra dei Preferiti a tasti quadrati più grandi** (richiesta di Mark): griglia di riquadri (112 px sul computer, 96 px sul telefono) con l'icona grande (40 px) sopra e il nome sotto (fino a due righe); al passaggio del mouse il tasto si alza un poco (fermo con «riduci movimento»); la cartella aperta ha il bordo scuro. Le tendine delle cartelle restano un elenco compatto.
 - I link ai lavori sul Mac (`localhost`) mostrano l'iniziale invece del mappamondo di Google.
