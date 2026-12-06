@@ -668,6 +668,11 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Area riservata: il Worker accetta solo le richieste da `https://nemesiweb.it` e `https://www.nemesiweb.it`; tolto `https://nemesimark.github.io`, il vecchio indirizzo del sito che non serviva più (lì ci sono anche gli altri siti e le app di Mark).
 - Worker pubblicato su Cloudflare prima del sito; controllato online: dal sito risponde, da nemesimark.github.io rifiuta con «Origine non ammessa».
 
+### 3.82 — 06/12/2026
+- **Area riservata, Anime → Settimana a griglia** (come la lista di Mark): un giorno per riga, nome del giorno a sinistra, titoli al centro (interi, vanno a capo) e ora a destra, linea tra i giorni, «–» nei giorni senza uscite; oggi con la barra verde a sinistra e «· oggi». Sul telefono il giorno va sopra i titoli (prima le colonne scorrevano di lato). Clic su un titolo → scheda dell'anime.
+- Inseriti su Supabase i 9 anime della lista di Mark (in corso, ogni settimana: lunedì Psyren 17:00 … domenica Dragon Ball Super 18:30).
+- Provato in locale a 1440×900 e 390×844 con i dati veri: nessun errore in console.
+
 ### 3.81 — 06/12/2026 (in corso: passaggio a Vercel + Supabase)
 - **Supabase** (progetto `nemesiweb`, ref `ihevfmxpfuqcealnuvxz`, Francoforte, organizzazione «casa»): tabelle `contenuti` (testi, immagini, gallerie del sito: lettura pubblica, scrittura solo dell'amministratore), `anime`, `cartelle`, `preferiti` (solo dell'account che li crea), `amministratori`, `impostazioni`; cartella `foto` di Storage (lettura pubblica). Iscrizioni chiuse: un solo account, quello di Mark. Migrazioni in `supabase/migrations/`, impostazioni dell'accesso in `supabase/config.jsonc`. Testi e foto di adesso copiati da `data/*.json`.
 - Password del database, chiave segreta e password provvisoria dell'area nel Portachiavi del Mac (`supabase-nemesiweb-db`, `supabase-nemesiweb-secret`, `nemesiweb-area-password-provvisoria`).

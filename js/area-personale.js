@@ -131,20 +131,18 @@
     return 'Uscite con data in arrivo: ' + s.map(function (a) { return '<b>' + esc(dataIt(a.data)) + '</b> ' + esc(a.titolo) + (a.ora ? ' alle ' + hhmm(a.ora) : ''); }).join(' · ');
   }
   function disegnaSettimana(t) {
-    var h = '<div class="settimana" id="an-sett">';
+    var h = '<div class="settimana">';
     for (var g = 1; g <= 7; g++) {
       var di = anime.filter(function (a) { return a.uscita === 'settimanale' && a.stato === 'in_corso' && a.giorno === g; })
         .sort(function (a, b) { return (minuti(a.ora) || 0) - (minuti(b.ora) || 0); });
-      h += '<div class="giorno' + (g === t.giorno ? ' oggi-g' : '') + '"' + (g === t.giorno ? ' id="an-oggi-g"' : '') + '><h3>' + GIORNI[g - 1] + (g === t.giorno ? ' · oggi' : '') + '</h3>' +
-        di.map(function (a) { return '<button type="button" data-id="' + a.id + '"><b>' + hhmm(a.ora) + '</b>' + esc(a.titolo) + '</button>'; }).join('') + '</div>';
+      h += '<div class="giorno' + (g === t.giorno ? ' oggi-g' : '') + '"><h3>' + GIORNI[g - 1] + (g === t.giorno ? ' <span>· oggi</span>' : '') + '</h3><div class="titoli">' +
+        (di.length ? di.map(function (a) { return '<button type="button" data-id="' + a.id + '"><span class="t">' + esc(a.titolo) + '</span><b>' + hhmm(a.ora) + '</b></button>'; }).join('') : '<p class="vuoto-g">–</p>') + '</div></div>';
     }
     h += '</div>';
     var prossimi = speciali(t);
     if (prossimi) h += '<p class="speciali">' + prossimi + '</p>';
     $('an-settimana').innerHTML = h;
     [].forEach.call($('an-settimana').querySelectorAll('button[data-id]'), function (b) { b.onclick = function () { apriAnime(b.dataset.id); }; });
-    var og = $('an-oggi-g'), box = $('an-sett'); // sul telefono si parte da oggi
-    if (og && box.scrollWidth > box.clientWidth) box.scrollLeft = og.offsetLeft - box.offsetLeft;
   }
   var FILTRI = [['tutti', 'Tutti'], ['in_corso', 'In corso'], ['da_iniziare', 'Da iniziare'], ['pausa', 'In pausa'], ['finito', 'Finiti']];
   $('an-filtri').innerHTML = FILTRI.map(function (f) { return '<button type="button" data-f="' + f[0] + '">' + f[1] + '</button>'; }).join('');
