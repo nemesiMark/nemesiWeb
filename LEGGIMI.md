@@ -668,6 +668,19 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Area riservata: il Worker accetta solo le richieste da `https://nemesiweb.it` e `https://www.nemesiweb.it`; tolto `https://nemesimark.github.io`, il vecchio indirizzo del sito che non serviva più (lì ci sono anche gli altri siti e le app di Mark).
 - Worker pubblicato su Cloudflare prima del sito; controllato online: dal sito risponde, da nemesimark.github.io rifiuta con «Origine non ammessa».
 
+### 3.88 — 06/12/2026
+- **Area riservata «spazio», più premium** (richiesta di Mark, direzione scelta: scuro come il sito): sfondo nero-blu con nebulose verdi, viola e rame e un cielo di stelle che brillano, scorrono piano verso il puntatore e ogni tanto una stella cadente verde (canvas `#cielo`); pannelli di vetro scuro; verde neon `#CDFD67` con bagliori; ogni sezione ha il suo colore (Sito verde, Anime viola, Preferiti rame).
+- **Pianeti fatti in Blender** (`mondi/blender/area.py`, con le texture dei mondi): Nemesi, Bio e il gigante rame con gli anelli come icone del menu (`images/area/*.webp`, 256 px) e, grandi e sfumati, dietro il titolo di ogni sezione; per l'accesso Nemesi grande con i due anelli al neon (`images/area/eroe.webp`) che galleggia e respira dietro il riquadro.
+- **Accesso**: riquadro di vetro con un bordo di luce che gira (verde, turchese, viola), simbolo di Nemesi, titolo che sfuma nel verde; la pioggia di codice alla Matrix è tolta.
+- **Animazioni**: filo di luce che scorre sotto la barra in alto; quando si apre una sezione titoli, righe e quadrati salgono uno dopo l'altro; luce che segue il puntatore su righe e quadrati; i quadrati dei Preferiti si inclinano verso il puntatore e l'icona si stacca; in Modifica i quadrati tremano piano; tendine e finestre si aprono con un piccolo scatto; «Uscito» e «tra poco» degli anime illuminati; pulsante verde con un riflesso che passa. Con «riduci movimento» tutto fermo.
+- Tutto in uno strato CSS in fondo a `area-riservata.html` («NEMESI SPAZIO») + `js/area-effetti.js`; funzioni e testi dell'area invariati.
+- Provato in locale a 1440×900 e 390×844 (accesso, Testi e foto, Anime Oggi e Settimana, Preferiti, finestra nuovo anime), nessun errore in console, 60 fotogrammi al secondo. `verifica.sh` della skill area-ris dà gli stessi 8 «NO» di prima (controlla il salvataggio su GitHub di ar 1.0, che Nemesi non usa più dalla 3.81).
+
+### 3.87 — 06/12/2026
+- **nemesiweb.it passa a Vercel**: su Aruba (Gestione DNS) i record A di `@` ora sono `216.198.79.1` e `64.29.17.1` (tolti i 4 di GitHub) e il CNAME `www` punta a `8cfb9d6071d744cf.vercel-dns-017.com`; MX, TXT di Google, `ftp`, `admin`, `_domainconnect` e `localhost` invariati. Su Vercel `www.nemesiweb.it` rimanda a `nemesiweb.it` (308).
+- Controllato alle 22:54: `http://nemesiweb.it`, `http://www.` e `https://www.` finiscono su **https://nemesiweb.it/** (308), certificati validi per entrambi, sito (video spento) e area riservata nuovi, `/api/area/login` risponde, i file interni danno 404.
+- Da fare con l'ok di Mark: spegnere GitHub Pages e il Worker di Cloudflare, togliere `worker/` e `pubblica.yml`.
+
 ### 3.86 — 06/12/2026
 - **Preferiti solo a quadrati** (richiesta di Mark): tolti gli elenchi «Tutti i link» e «Cartelle»; i quadrati riempiono tutto il riquadro (il numero di colonne si sceglie per non lasciare buchi nell'ultima riga: 5 sul computer con 15 quadrati, 3 sul telefono), icone e nomi crescono con il quadrato; le cartelle hanno l'icona di una cartella.
 - **«✎ Modifica»**: in modifica i quadrati hanno il bordo tratteggiato e la matita; un tocco apre la scheda del link o della cartella (cambiare o eliminare), trascinando si spostano (i link di una cartella la seguono); «Fatto» torna normale. Dentro una tendina, in modifica, un tocco sul link apre la sua scheda.

@@ -590,9 +590,236 @@ a.btn{color:inherit;text-decoration:none}
   .tutti .az{grid-column:2/-1}
 }
 @media (max-width:560px){.oggi li{grid-template-columns:54px 1fr}.oggi .quando{grid-row:auto;grid-column:2;text-align:left;justify-self:start}.filtri input{max-width:none;margin-left:0}.elenco-a li{grid-template-columns:1fr}.elenco-a .az{grid-row:auto;grid-column:1}}
+
+/* ================= NEMESI SPAZIO (dalla 3.88) =================
+   L'area prende il mondo del sito: spazio nero-blu con stelle (canvas #cielo, js/area-effetti.js) e nebulose,
+   pannelli di vetro scuro, verde neon #CDFD67 con bagliori, pianeti fatti in Blender (images/area/, mondi/blender/area.py):
+   Nemesi = Sito, Bio = Anime, Portfolio rame = Preferiti. Ogni sezione ha il suo colore (--tema).
+   Entrate animate solo quando si apre una vista (classe .entra per 1,4 s); luce che segue il puntatore (--mx/--my)
+   e quadrati dei Preferiti che si inclinano. Con «riduci movimento» tutto fermo. */
+:root{
+  color-scheme:dark;
+  --bg:#04060c; --card:rgba(17,21,33,.66); --card-2:rgba(24,29,44,.78); --ink:#eef1f7; --mute:#97a0b3; --line:rgba(255,255,255,.09); --paper:#0b0f19;
+  --acc:#CDFD67; --acc-d:#b6ec45; --acc-a:rgba(205,253,103,.42); --acc-0:rgba(205,253,103,0); --acc-t:#0B1200;
+  --red:#ff6457; --red-d:#ff4436; --ok:#63e69a;
+  --viola:#A68BFF; --ciano:#4FF0E4; --rame:#F0B488;
+  --tema:var(--acc); --tema-a:rgba(205,253,103,.2);
+  --vetro:saturate(1.5) blur(18px);
+  --ombra:0 24px 60px -28px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.04) inset;
+}
+#vista-anime{--tema:var(--viola);--tema-a:rgba(166,139,255,.22)}
+#vista-preferiti{--tema:var(--rame);--tema-a:rgba(240,180,136,.2)}
+html{background:var(--bg)}
+body{color:var(--ink);background:transparent}  /* trasparente: se no copre stelle, nebulose e pianeti (z-index negativo) */
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:
+    radial-gradient(60vmax 40vmax at 8% -6%,rgba(205,253,103,.10),transparent 60%),
+    radial-gradient(50vmax 40vmax at 104% 18%,rgba(166,139,255,.13),transparent 62%),
+    radial-gradient(60vmax 45vmax at 70% 112%,rgba(240,140,90,.09),transparent 60%),
+    radial-gradient(40vmax 30vmax at 30% 70%,rgba(79,240,228,.05),transparent 70%),
+    linear-gradient(180deg,#050811,#03040a 60%,#05060d)}
+.cielo{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:block}
+::selection{background:rgba(205,253,103,.35);color:#fff}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+a{color:var(--acc)}
+
+/* barra in alto: vetro scuro, filo di luce che scorre */
+.top{background:rgba(5,7,13,.62);-webkit-backdrop-filter:var(--vetro);backdrop-filter:var(--vetro);border-bottom:1px solid rgba(255,255,255,.06)}
+.top::after{height:2px;bottom:-2px;background:linear-gradient(90deg,transparent,var(--acc) 20%,var(--ciano) 45%,var(--viola) 65%,var(--acc) 85%,transparent);background-size:200% 100%;animation:filo 9s linear infinite;box-shadow:0 0 18px rgba(205,253,103,.55)}
+@keyframes filo{to{background-position:-200% 0}}
+.top .t{color:#aab3c5}
+.top .btn.link{color:#dfe5ef}
+@media (hover:hover) and (pointer:fine){.top .btn.link:hover{color:var(--acc);background:rgba(205,253,103,.08)}}
+
+/* pulsanti */
+.btn{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:var(--ink);border-radius:10px;transition:background-color 180ms ease,border-color 180ms ease,box-shadow 220ms ease,transform 180ms var(--ease)}
+.btn.link{background:none;border:0}
+.btn.pri{position:relative;overflow:hidden;background:linear-gradient(135deg,#e2ff9a,var(--acc) 45%,#9fdc2c);border-color:transparent;color:var(--acc-t);box-shadow:0 0 0 1px rgba(205,253,103,.4),0 8px 28px -8px rgba(205,253,103,.55)}
+.btn.pri::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);transition:transform 700ms var(--ease);pointer-events:none}
+.btn.del{color:var(--red);border-color:rgba(255,100,87,.35)}
+.btn.del.conf{background:var(--red);color:#1a0302}
+@media (hover:hover) and (pointer:fine){
+  .btn:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22)}
+  .btn.pri:hover{background:linear-gradient(135deg,#ecffb5,#d6ff7a 45%,#a8e636);border-color:transparent;transform:translateY(-1px);box-shadow:0 0 0 1px rgba(205,253,103,.6),0 12px 34px -8px rgba(205,253,103,.75)}
+  .btn.pri:hover::after{transform:translateX(120%)}
+}
+.btn:active{transform:translateY(1px) scale(.985)}
+
+/* campi */
+input[type=text],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=time],select,textarea,
+dialog select,dialog input[type=time],dialog input[type=date],dialog input[type=number],dialog input[type=url],dialog textarea,
+#d-testo textarea,.testi-foto textarea{background:rgba(3,5,10,.55);border:1px solid rgba(255,255,255,.14);color:var(--ink);border-radius:10px}
+input::placeholder,textarea::placeholder{color:#6f7890}
+input:focus,select:focus,textarea:focus,dialog select:focus,dialog input:focus,dialog textarea:focus,#d-testo textarea:focus,.testi-foto textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(205,253,103,.18),0 0 24px -6px rgba(205,253,103,.5);outline:0}
+select option{background:#0d111b;color:var(--ink)}
+input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-calendar-picker-indicator{filter:invert(1) opacity(.7)}
+label{color:#c9d0de}
+.campo .mostra{color:var(--acc)}
+
+/* titoli: bianco che sfuma nel colore della sezione */
+.pers-testa h1,.pag-head h1,.login h1{background:linear-gradient(100deg,#fff 30%,var(--tema) 70%,#fff);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:titolo 8s ease-in-out infinite alternate}
+.login h1{--tema:var(--acc)}
+@keyframes titolo{to{background-position:100% 0}}
+.pers h2,.giorno h3,.menu-sez h3{color:#8c95a9}
+
+/* ---------- accesso: stelle, Nemesi in 3D, riquadro di vetro con bordo di luce che gira ---------- */
+.login{background:transparent;display:grid;place-items:center;padding:32px 16px;overflow:hidden}
+.login .pioggia{display:none}
+.login .eroe{position:absolute;z-index:-1;width:min(1100px,120vmin);aspect-ratio:1;right:-14vmin;top:50%;translate:0 -50%;pointer-events:none;
+  filter:drop-shadow(0 0 60px rgba(205,253,103,.22));animation:galleggia 14s ease-in-out infinite}
+.login .eroe img{width:100%;height:100%;display:block;animation:respira 7s ease-in-out infinite}
+@keyframes galleggia{0%,100%{transform:translate3d(0,0,0) rotate(0deg)}50%{transform:translate3d(-1.2vmin,-2vmin,0) rotate(-2deg)}}
+@keyframes respira{0%,100%{filter:brightness(1)}50%{filter:brightness(1.18) saturate(1.1)}}
+.login form{position:relative;width:min(420px,100%);padding:34px 28px 28px;border:0;border-radius:22px;background:rgba(9,12,20,.62);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);
+  box-shadow:0 40px 100px -30px rgba(0,0,0,.95),0 0 80px -30px rgba(205,253,103,.35);isolation:isolate;animation:sale 900ms var(--ease) both}
+.login form::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;z-index:-1;
+  background:conic-gradient(from var(--giro,0deg),rgba(205,253,103,.05),rgba(205,253,103,.9),rgba(79,240,228,.5),rgba(166,139,255,.6),rgba(205,253,103,.05) 70%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:gira 6s linear infinite}
+@property --giro{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes gira{to{--giro:360deg}}
+@keyframes sale{from{opacity:0;transform:translateY(24px) scale(.97);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+.login .logo-login{display:block;width:72px;height:72px;margin:-4px 0 14px;filter:drop-shadow(0 0 18px rgba(205,253,103,.45))}
+.login p{color:#a7b0c2}
+.login-elenco li{color:#c8cfdc}
+.login-elenco li::marker{color:var(--acc)}
+.login .btn.pri{width:100%;min-height:50px;font-size:16px;letter-spacing:.02em}
+@media (max-width:700px){.login .eroe{right:auto;left:50%;top:-6vmin;translate:-50% 0;width:110vmin;opacity:.55}}
+
+/* ---------- menu delle sezioni: vetro, pianeti 3D ---------- */
+.menu-sez{background:rgba(6,9,16,.55);-webkit-backdrop-filter:var(--vetro);backdrop-filter:var(--vetro);border-right:1px solid rgba(255,255,255,.06);padding:20px 12px}
+.menu-sez button{min-height:52px;gap:12px;border-radius:12px;color:#cfd6e3;font-size:15.5px;position:relative;transition:background-color 200ms ease,color 200ms ease,transform 200ms var(--ease)}
+.menu-sez button .pianeta{width:38px;height:38px;flex:none;transition:transform 500ms var(--ease),filter 300ms ease;filter:drop-shadow(0 0 0 transparent)}
+.menu-sez button[aria-current="page"]{background:linear-gradient(90deg,rgba(255,255,255,.09),rgba(255,255,255,.02));color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.menu-sez button[aria-current="page"]::before{content:"";position:absolute;left:-12px;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--c,var(--acc));box-shadow:0 0 14px var(--c,var(--acc))}
+.menu-sez button[aria-current="page"] .pianeta{transform:scale(1.12);filter:drop-shadow(0 0 10px var(--c,var(--acc)))}
+.menu-sez button[data-sez="sito"]{--c:var(--acc)} .menu-sez button[data-sez="anime"]{--c:var(--viola)} .menu-sez button[data-sez="preferiti"]{--c:var(--rame)}
+@media (hover:hover) and (pointer:fine){
+  .menu-sez button:not([aria-current="page"]):hover{background:rgba(255,255,255,.05);color:#fff}
+  .menu-sez button:hover .pianeta{transform:scale(1.14) rotate(-8deg);filter:drop-shadow(0 0 10px var(--c,var(--acc)))}
+}
+.menu-sez button .num{background:var(--viola);color:#0d0820;box-shadow:0 0 12px rgba(166,139,255,.7)}
+@media (max-width:899px){.menu-sez{background:rgba(6,9,16,.9)}}
+
+/* ---------- pianeta grande dietro il titolo di ogni sezione ---------- */
+.pers,.vista-sito-testa{position:relative}
+.pers::before{content:"";position:absolute;z-index:-1;top:-70px;right:-40px;width:min(360px,48vw);aspect-ratio:1;background:var(--pianeta) center/contain no-repeat;opacity:.5;pointer-events:none;
+  filter:drop-shadow(0 0 40px var(--tema-a));-webkit-mask:radial-gradient(closest-side,#000 70%,transparent);mask:radial-gradient(closest-side,#000 70%,transparent);animation:galleggia 16s ease-in-out infinite}
+#vista-anime .pers{--pianeta:url(images/area/bio.webp)}
+#vista-preferiti .pers{--pianeta:url(images/area/rame.webp)}
+#vista-lavori::before{content:"";position:fixed;z-index:-1;right:-90px;bottom:-110px;width:min(420px,50vw);aspect-ratio:1;background:url(images/area/nemesi.webp) center/contain no-repeat;opacity:.28;pointer-events:none;filter:drop-shadow(0 0 50px rgba(205,253,103,.25));animation:galleggia 18s ease-in-out infinite}
+.pers-testa h1{font-size:clamp(28px,4.6vw,44px);letter-spacing:.01em}
+
+/* schede (Oggi / Settimana / Elenco, filtri) */
+.schede{padding:4px;gap:4px;border-radius:12px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.schede button{border:0;background:none;color:#aeb6c7;border-radius:9px;transition:background-color 200ms ease,color 200ms ease,box-shadow 250ms ease}
+.schede button[aria-selected="true"]{background:var(--tema);color:#0b0a14;box-shadow:0 0 22px -4px var(--tema)}
+@media (hover:hover) and (pointer:fine){.schede button:not([aria-selected="true"]):hover{color:#fff;background:rgba(255,255,255,.06)}}
+
+/* riquadri di vetro e luce che segue il puntatore */
+.riquadro,.settimana,.barra-pref,.slot,.card,.spazio,.posiziona,.requisiti{background:var(--card);border:1px solid var(--line);box-shadow:var(--ombra)}
+.riquadro,.settimana,.barra-pref{-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3)}
+.barra-pref>a,.barra-pref>.cart,.giorno:not(.intest),.oggi li,.elenco-a li{isolation:isolate}
+.barra-pref>a::before,.barra-pref>.cart::before,.giorno:not(.intest)::before,.oggi li::before,.elenco-a li::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;opacity:0;transition:opacity 300ms ease;
+  background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),var(--tema-a),transparent 70%)}
+.barra-pref>a:hover::before,.barra-pref>.cart:hover::before,.giorno:not(.intest):hover::before,.oggi li:hover::before,.elenco-a li:hover::before{opacity:1}
+.barra-pref>a>*,.barra-pref>.cart>*,.giorno:not(.intest)>*,.oggi li>*,.elenco-a li>*{position:relative;z-index:1}
+.oggi li,.elenco-a li,.giorno{position:relative}
+
+/* ---------- Anime ---------- */
+.oggi li,.elenco-a li,.giorno{border-top-color:rgba(255,255,255,.06)}
+.oggi .ora{color:#fff;font-size:20px;text-shadow:0 0 18px rgba(166,139,255,.6)}
+.oggi .det,.elenco-a .det{color:#8f98ab}
+.oggi .quando{color:#c6cddb}
+.oggi .quando.presto{background:linear-gradient(135deg,#c9b8ff,var(--viola));color:#120a2b;box-shadow:0 0 22px -2px rgba(166,139,255,.8);animation:batte 2.4s ease-in-out infinite}
+@keyframes batte{0%,100%{box-shadow:0 0 14px -4px rgba(166,139,255,.6)}50%{box-shadow:0 0 30px 0 rgba(166,139,255,.95)}}
+.oggi .quando.uscito{color:var(--ok);text-shadow:0 0 12px rgba(99,230,154,.5)}
+.giorno.intest{background:rgba(255,255,255,.03)}
+.giorno.oggi-g{background:linear-gradient(90deg,rgba(166,139,255,.16),rgba(166,139,255,.02) 60%);box-shadow:inset 3px 0 0 var(--viola)}
+.giorno.oggi-g h3{color:#fff}
+.giorno.oggi-g h3 span{color:var(--viola)}
+.giorno button b{color:#fff}
+.giorno .ep{color:#b6a6ff}
+@media (hover:hover) and (pointer:fine){.giorno button:hover{background:rgba(166,139,255,.12)}}
+.etich{background:rgba(255,255,255,.08);color:#cfd6e3}
+.etich.in_corso{background:rgba(166,139,255,.2);color:#d9ceff;box-shadow:inset 0 0 0 1px rgba(166,139,255,.45)}
+.etich.finito{background:rgba(99,230,154,.14);color:#a6f3c6}
+.etich.pausa{background:rgba(255,196,87,.14);color:#ffd88f}
+.speciali{color:#aeb6c7}
+.speciali b{color:#fff}
+
+/* ---------- Preferiti: quadrati di vetro che si inclinano verso il puntatore ---------- */
+.barra-pref{border-radius:18px;padding:14px}
+.barra-pref>a,.barra-pref>.cart{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.08);border-radius:16px;color:#e9edf5;
+  transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateZ(0);transition:transform 260ms var(--ease),background-color 200ms ease,box-shadow 300ms ease,border-color 300ms ease;will-change:transform}
+.barra-pref>*>.ico,.barra-pref>*>.ico-l{filter:drop-shadow(0 6px 14px rgba(0,0,0,.6));transition:transform 400ms var(--ease),filter 300ms ease}
+.barra-pref>.cart>.ico-l.cartella{background:linear-gradient(150deg,#f6c79f,#c9773f);color:#2a1205}
+.ico-l{background:linear-gradient(150deg,#2b3246,#171c2b);color:#e9edf5;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+@media (hover:hover) and (pointer:fine){
+  .barra-pref>a:hover,.barra-pref>.cart:hover{background:linear-gradient(160deg,rgba(240,180,136,.16),rgba(255,255,255,.02));border-color:rgba(240,180,136,.45);box-shadow:0 18px 40px -18px rgba(0,0,0,.9),0 0 40px -12px rgba(240,180,136,.55);transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-3px)}
+  .barra-pref>a:hover>.ico,.barra-pref>a:hover>.ico-l,.barra-pref>.cart:hover>.ico-l{transform:translateZ(30px) scale(1.12);filter:drop-shadow(0 10px 18px rgba(0,0,0,.7)) drop-shadow(0 0 16px rgba(240,180,136,.45))}
+}
+.barra-pref>.cart[aria-expanded="true"]{border-color:var(--rame);box-shadow:0 0 0 1px var(--rame),0 0 36px -8px rgba(240,180,136,.7)}
+.barra-pref.in-modifica>a,.barra-pref.in-modifica>.cart{border-color:rgba(240,180,136,.6);animation:trema 2.2s ease-in-out infinite}
+.barra-pref.in-modifica>*:nth-child(2n){animation-delay:-1.1s}
+@keyframes trema{0%,100%{rotate:0deg}25%{rotate:-.6deg}75%{rotate:.6deg}}
+.tendina{background:rgba(12,15,25,.92);-webkit-backdrop-filter:var(--vetro);backdrop-filter:var(--vetro);border:1px solid rgba(240,180,136,.3);border-radius:14px;box-shadow:0 30px 60px -20px rgba(0,0,0,.95),0 0 40px -16px rgba(240,180,136,.5);animation:apri 260ms var(--ease) both;transform-origin:top center}
+@keyframes apri{from{opacity:0;transform:translateY(-6px) scale(.96)}to{opacity:1;transform:none}}
+.tendina a{color:#e9edf5;border-radius:8px}
+@media (hover:hover) and (pointer:fine){.tendina a:hover{background:rgba(240,180,136,.14)}}
+#pr-modifica[aria-pressed="true"]{background:var(--rame);color:#2a1205;border-color:var(--rame);box-shadow:0 0 24px -4px rgba(240,180,136,.8)}
+.pr-aiuto{color:#c9b29e}
+
+/* ---------- Sito (testi e foto) ---------- */
+.tabs{background:rgba(5,7,13,.6);-webkit-backdrop-filter:var(--vetro);backdrop-filter:var(--vetro);border-bottom:1px solid rgba(255,255,255,.06)}
+.tab{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1);color:#b4bccc}
+.tab[aria-selected="true"],.tabs .riga.sotto .tab[aria-selected="true"]{background:var(--acc);border-color:var(--acc);color:var(--acc-t);box-shadow:0 0 22px -6px var(--acc)}
+.tab.aperta,.tabs .riga.sotto .tab.aperta,.modo button[aria-pressed="true"],.stili input:checked+span{background:rgba(205,253,103,.14);border-color:rgba(205,253,103,.5);color:#eaffbf}
+.num,.card .n,.card .home{background:rgba(205,253,103,.16);color:#eaffbf;box-shadow:inset 0 0 0 1px rgba(205,253,103,.45)}
+.card.scelta .n{background:var(--acc);color:var(--acc-t)}
+.slot .ph,.card .ph,.anteprima,.viste .vbox,.vt-fin,.g-passo img,.requisiti{background:var(--paper)}
+@media (hover:hover) and (pointer:fine){.slot:hover,.card:hover{border-color:rgba(205,253,103,.35);box-shadow:var(--ombra),0 0 36px -14px rgba(205,253,103,.5)}}
+.spazio{border-radius:12px}
+.spazio-barra{background:rgba(255,255,255,.08)}
+.spazio-barra span{background:linear-gradient(90deg,var(--acc),var(--ciano));box-shadow:0 0 12px rgba(205,253,103,.6)}
+.aggiungi button{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.14);color:#cfd6e3}
+.aggiungi .croce{background:rgba(205,253,103,.16);color:var(--acc)}
+.anteprima .cambia,.vista-nome,.zoom-riga button{background:rgba(9,12,20,.82);color:#eef1f7;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.modo-foto label,.anteprima-testo.grande,#d-testo .aiuto code,.testi-foto .aiuto code,.g-nota,.g-tab{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.14);color:var(--ink)}
+.g-tab th{background:rgba(255,255,255,.06)}
+.anteprima-testo mark{background:rgba(205,253,103,.3);color:#fff}
+.avviso-foto{background:rgba(255,196,87,.08);color:#ffe2a8}
+#tx-link[readonly]{border-color:rgba(255,255,255,.14)}
+
+/* ---------- finestre: vetro scuro che sale ---------- */
+dialog{background:rgba(12,15,25,.9);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);color:var(--ink);border:1px solid rgba(255,255,255,.1);border-radius:20px;
+  box-shadow:0 50px 120px -30px #000,0 0 60px -30px var(--acc-a)}
+dialog::backdrop{background:rgba(2,3,8,.62);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+dialog h2{color:#fff}
+.sv .ico,.sv .barra{background:rgba(255,255,255,.08)}
+.sv .barra span{background:linear-gradient(90deg,var(--acc),var(--ciano))}
+.sv.ok .ico{background:var(--ok);color:#03160a}
+.sv.err .ico{background:var(--red);color:#1a0302}
+.stato.ok{color:var(--ok)}
+
+/* ---------- entrate: quando si apre una vista, gli elementi salgono uno dopo l'altro ---------- */
+@keyframes entra{from{opacity:0;transform:translateY(18px) scale(.985);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+.entra .pers-testa,.entra .riquadro,.entra .settimana,.entra .oggi li,.entra .giorno,.entra .elenco-a li,.entra .barra-pref>a,.entra .barra-pref>.cart,
+.entra .slot,.entra .card,.entra .pag-head,.entra .tabs{animation:entra 700ms var(--ease) both;animation-delay:calc(var(--i,0) * 45ms + 60ms)}
+@media (min-width:900px){.menu-sez:not([hidden]){animation:dalbordo 700ms var(--ease) both}}  /* sul telefono il menu entra già con transform: l'animazione lo terrebbe sempre aperto */
+@keyframes dalbordo{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+
+/* movimento ridotto: niente animazioni né inclinazioni */
+@media (prefers-reduced-motion:reduce){
+  .top::after,.pers-testa h1,.pag-head h1,.login h1,.login .eroe,.login .eroe img,.login form,.login form::before,.pers::before,#vista-lavori::before,
+  .oggi .quando.presto,.barra-pref.in-modifica>a,.barra-pref.in-modifica>.cart,.tendina,.menu-sez:not([hidden]),
+  .entra .pers-testa,.entra .riquadro,.entra .settimana,.entra .oggi li,.entra .giorno,.entra .elenco-a li,.entra .barra-pref>a,.entra .barra-pref>.cart,.entra .slot,.entra .card,.entra .pag-head,.entra .tabs{animation:none!important}
+  .barra-pref>a,.barra-pref>.cart{transform:none!important}
+  .btn.pri::after{display:none}
+}
 </style>
 </head>
 <body>
+<canvas class="cielo" id="cielo" aria-hidden="true"></canvas>
 <header class="top">
   <div class="wrap">
     <button class="btn link apri-menu" type="button" id="apri-menu" aria-label="Menu" aria-controls="menu-sez" aria-expanded="false" hidden>☰</button>
@@ -606,8 +833,9 @@ a.btn{color:inherit;text-decoration:none}
 
 <!-- accesso -->
 <main class="login" id="vista-login">
-  <canvas class="pioggia" id="pioggia" aria-hidden="true"></canvas>
+  <div class="eroe" aria-hidden="true"><img src="images/area/eroe.webp" alt="" width="1200" height="1200" decoding="async" fetchpriority="high"></div>
   <form id="f-login" novalidate>
+    <img class="logo-login" src="images/logo/icona.svg" alt="" width="72" height="72">
     <h1>Area riservata</h1>
     <p class="login-intro">Entra per:</p>
     <ul class="login-elenco">
@@ -630,10 +858,10 @@ a.btn{color:inherit;text-decoration:none}
 <!-- menu delle sezioni (dalla 3.81): il sito e le sezioni personali -->
 <nav class="menu-sez" id="menu-sez" aria-label="Sezioni dell'area" hidden>
   <h3>Sito</h3>
-  <button type="button" data-sez="sito">Testi e foto</button>
+  <button type="button" data-sez="sito"><img class="pianeta" src="images/area/nemesi.webp" alt="" width="34" height="34">Testi e foto</button>
   <h3>Personale</h3>
-  <button type="button" data-sez="anime">Anime <span class="num" id="num-anime" hidden></span></button>
-  <button type="button" data-sez="preferiti">Preferiti</button>
+  <button type="button" data-sez="anime"><img class="pianeta" src="images/area/bio.webp" alt="" width="34" height="34">Anime <span class="num" id="num-anime" hidden></span></button>
+  <button type="button" data-sez="preferiti"><img class="pianeta" src="images/area/rame.webp" alt="" width="34" height="34">Preferiti</button>
 </nav>
 
 <!-- ANIME (dati su Supabase, tabella anime) -->
@@ -2564,67 +2792,6 @@ a.btn{color:inherit;text-decoration:none}
 </script>
 
 <script src="js/area-personale.js"></script>
-<script>
-/* pioggia di codice alla Matrix: katakana a mezza larghezza specchiati, cifre e qualche simbolo */
-(function () {
-  var cv = document.getElementById('pioggia'), box = document.getElementById('vista-login');
-  if (!cv || !cv.getContext) return;
-  var ctx = cv.getContext('2d');
-  var SEGNI = 'ｦｱｳｴｵｶｷｹｺｻｼｽｾｿﾀﾂﾃﾅﾆﾇﾈﾊﾋﾎﾏﾐﾑﾒﾓﾔﾕﾗﾘﾜ0123456789Z:.\"=*+-<>¦|ç';
-  var FONT = '"Hiragino Kaku Gothic ProN","Hiragino Sans","MS Gothic","Yu Gothic","Noto Sans JP",monospace';
-  var ridotto = matchMedia('(prefers-reduced-motion: reduce)');
-  var L, H, dpr, cella, col, gocce, ultimo = 0, raf = 0;
-  function segno() { return SEGNI.charAt(Math.random() * SEGNI.length | 0); }
-  function nuova(sopra) { return { y: sopra ? -Math.random() * (H / cella) * 1.5 : Math.random() * (H / cella), v: .35 + Math.random() * .75, prima: -1 }; }
-  function misura() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    L = box.clientWidth; H = box.clientHeight;
-    cv.width = L * dpr; cv.height = H * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cella = L < 600 ? 15 : 19;
-    col = Math.ceil(L / cella);
-    gocce = []; for (var i = 0; i < col; i++) gocce.push(nuova(false));
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, L, H);
-    ctx.font = (cella - 2) + 'px ' + FONT; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
-  }
-  function scrivi(c, r, colore, luce) {
-    var x = c * cella + cella / 2, y = r * cella;
-    ctx.fillStyle = '#000'; ctx.fillRect(c * cella, y, cella, cella);
-    ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); // segni specchiati, come nel film
-    ctx.shadowColor = colore; ctx.shadowBlur = luce;
-    ctx.fillStyle = colore; ctx.fillText(segno(), 0, 1);
-    ctx.restore();
-  }
-  function passo() {
-    ctx.fillStyle = 'rgba(0,0,0,.075)'; ctx.fillRect(0, 0, L, H); // la scia si spegne piano
-    for (var c = 0; c < col; c++) {
-      var g = gocce[c], r = Math.floor(g.y);
-      if (r !== g.prima) {
-        if (g.prima >= 0) scrivi(c, g.prima, '#3dff6e', 4); // la testa lascia un segno verde
-        if (r >= 0) scrivi(c, r, '#e6ffe9', 12);            // testa quasi bianca, luminosa
-        g.prima = r;
-      }
-      // qualche segno della scia cambia mentre scende
-      if (Math.random() < .03 && r > 2) scrivi(c, r - 1 - (Math.random() * 12 | 0), '#0f9d35', 0);
-      g.y += g.v;
-      if (r * cella > H && Math.random() < .04) gocce[c] = nuova(true);
-    }
-  }
-  function giro(t) {
-    raf = requestAnimationFrame(giro);
-    if (box.hidden || document.hidden) return;
-    if (t - ultimo < 33) return; ultimo = t; // ~30 passi al secondo
-    passo();
-  }
-  function avvia() {
-    cancelAnimationFrame(raf); misura();
-    if (ridotto.matches) { for (var i = 0; i < 60; i++) passo(); return; } // con movimento ridotto: un fotogramma fermo
-    raf = requestAnimationFrame(giro);
-  }
-  var t0; window.addEventListener('resize', function () { clearTimeout(t0); t0 = setTimeout(avvia, 150); });
-  new MutationObserver(function () { if (!box.hidden) avvia(); }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
-  avvia();
-})();
-</script>
+<script src="js/area-effetti.js"></script>
 </body>
 </html>
