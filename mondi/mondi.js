@@ -177,6 +177,7 @@ var FS_PIANETA = [
   'uniform vec3 uAtmo; uniform float uAtmoF; uniform vec3 uLuceCol; uniform float uLuceF; uniform float uNuvOff;',
   'uniform vec3 uCentro; uniform vec3 uAnN; uniform vec2 uAnR; uniform float uAcc; uniform vec3 uAccP; uniform float uImp; uniform float uSel; uniform float uAlb; uniform float uPunto;',
   'uniform float uTempo; uniform float uLampo; uniform vec3 uLampoP; uniform vec3 uLampoCol;',
+  'uniform vec4 uPil; uniform vec3 uPilCol; uniform vec4 uOmb; uniform float uOmbF;',   // Game Mode (3.90): luce dei propulsori sul suolo (punto, forza), ombra del pilota (punto, raggio; forza)
   'varying vec2 vUv; varying vec3 vPw; varying vec3 vNw;',
   '#ifdef LAVA',
   'uniform vec4 uBocche[6]; uniform vec4 uEruz[6]; uniform vec4 uConi[6];',   // uConi: raggio e altezza del cono   // vulcani: bocca (sfera di raggio 1) e raggio del cratere; fronte, lava fresca, attività
@@ -341,6 +342,13 @@ var FS_PIANETA = [
   '  if (uLampo > 0.001){',
   '    float faccia = smoothstep(-0.25, 1.0, dot(Ng, uLampoP));',
   '    col += uLampoCol * uLampo * (alb * faccia * 1.1 + fr * 0.55);',
+  '  }',
+  /* Game Mode (dalla 3.90): sotto il pilota un'ombra morbida e, quando i propulsori spingono, la loro luce sul suolo (col colore che il mondo rimanda) */
+  '  if (uOmbF > 0.001){ float ds = length(vPw - uOmb.xyz); col *= 1.0 - uOmbF * (1.0 - smoothstep(uOmb.w * 0.25, uOmb.w, ds)); }',
+  '  if (uPil.w > 0.001){',
+  '    vec3 dl = uPil.xyz - vPw; float d2 = dot(dl, dl);',
+  '    float kp = uPil.w / (1.0 + d2 * 900.0) * (1.0 - smoothstep(0.012, 0.09, d2)) * (0.3 + 0.7 * max(dot(N, dl * inversesqrt(d2 + 1e-8)), 0.0));',
+  '    col += uPilCol * kp * (0.18 + alb * 2.6);',
   '  }',
   '  gl_FragColor = vec4(col, 1.0);',
   '}'
@@ -763,7 +771,8 @@ function matPianeta(o){
       uRot: U(new THREE.Matrix3()), uSole: U(SOLE), uSoleCol: U(SOLE_COL), uSoleF: U(1), uAmb: U(o.amb || new V3(0.012, 0.013, 0.016)),
       uAtmo: U(o.atmo || new V3()), uAtmoF: U(o.atmoF || 0), uLuceCol: U(o.luceCol || new V3(1, 1, 1)), uLuceF: U(o.luceF || 0), uNuvOff: U(0),
       uCentro: U(new V3()), uAnN: U(new V3(0, 1, 0)), uAnR: U(new THREE.Vector2(1, 2)), uAcc: U(1), uAccP: U(new V3(0, 0, 1)), uImp: U(-1), uSel: U(0), uAlb: U(o.alb || 1), uPunto: U(0),
-      uTempo: U(0), uLampo: U(0), uLampoP: U(new V3(0, 0, 1)), uLampoCol: U(VERDE.clone().multiplyScalar(1.6))
+      uTempo: U(0), uLampo: U(0), uLampoP: U(new V3(0, 0, 1)), uLampoCol: U(VERDE.clone().multiplyScalar(1.6)),
+      uPil: U(new THREE.Vector4()), uPilCol: U(VERDE.clone()), uOmb: U(new THREE.Vector4()), uOmbF: U(0)   // Game Mode (3.90)
     },
     vertexShader: VS_PIANETA, fragmentShader: FS_PIANETA
   });
@@ -1289,7 +1298,7 @@ function raddrizza(q, k){
   sisS.slerp(UNO, k);
   q.copy(sisS).multiply(sisT);
 }
-function sistemaFermo(){ return DOVE !== 'centro' || !!salto; }
+function sistemaFermo(){ return DOVE !== 'centro' || !!salto || GIOCO.on; }
 function aggiornaSistema(dt){
   if (!SIS.presa && !sistemaFermo() && !SIS.prova){
     /* rallenta fin quasi a fermarsi quando il puntatore è su un mondo, così si clicca bene */
@@ -1394,7 +1403,8 @@ function applicaCamera(dt){
   /* parallasse piena al centro e ridotta nelle sezioni: dalla 3.59 cambia piano durante il viaggio (META = dove si va);
      prima cambiava di colpo all'arrivo e la camera faceva un piccolo salto proprio quando si fermava */
   PAR.amp += (ampParallasse() - PAR.amp) * (1 - Math.exp(-dt * 1.1));
-  var amp = PAR.amp;
+  var amp = GIOCO.on ? 0 : PAR.amp;
+  camera.up.copy(GIOCO.on ? GIOCO.su : SU);   // in gioco l'alto lo decide il gioco (il pilota cammina anche sotto i mondi)
   camera.position.copy(CAM.pos);
   camera.lookAt(CAM.tgt);
   /* parallasse del puntatore e un respiro lento: la camera si sposta un poco nel suo piano */
@@ -1436,14 +1446,23 @@ function dimensiona(){
   stelle.material.uniforms.uPx.value = DPR;
   pulv.mesh.material.uniforms.uPx.value = 1.1 * DPR;
   /* le linee dei mondi: nastro largo 3 volte (12 px), così la luce che corre ha il suo alone */
-  MONDI_ID.forEach(function(id){ var u = MONDI[id].linea.material.uniforms; u.uPx.value = 15 * DPR; u.uLarga.value = 3; u.uLargM.value = 0.048; });
+  larghezzaLinee();
   MONDI.studio.pin.material.uniforms.uPx.value = 26 * DPR; MONDI.studio.raggio.material.uniforms.uPx.value = 1.6 * DPR;
   sistemaMondi();
+}
+
+/* le linee dei mondi: nastro largo 3 volte (12 px), così la luce che corre ha il suo alone; in gioco (3.90) la camera passa vicino
+   alle linee e la larghezza minima nello spazio scende (da vicino sembravano fasci di luce enormi) */
+function larghezzaLinee(){
+  MONDI_ID.forEach(function(id){ var u = MONDI[id].linea.material.uniforms; u.uPx.value = (GIOCO.on ? 11 : 15) * DPR; u.uLarga.value = 3; u.uLargM.value = GIOCO.on ? 0.0065 : 0.048; });
 }
 
 /* ════════════════════════════ stato e animazione ════════════════════════════ */
 var DOVE = 'centro', salto = null, prossimo = null, pronto = false, hover = null, sottoMouse = null;   // sottoMouse: il mondo sotto il mouse (ferma la giostra)
 var META = 'centro';   // dove si sta andando (= DOVE da fermi): le luci che cambiano fra centro e sezione la seguono piano
+/* Game Mode (dalla 3.90): on = si gioca (il pilota vola fra i mondi), ctrl = il gioco (mondi/gioco.js, caricato col primo clic sullo switch),
+   su = l'alto della camera deciso dal gioco */
+var GIOCO = { on: false, ctrl: null, carica: null, su: new V3(0, 1, 0) };
 function tutti(v){ return MONDI_ID.map(function(){ return v; }); }   // una voce per mondo, nell'ordine di MONDI_ID
 var INTRO = { acc: 1, sole: 1, neon: 1, linee: tutti(1), mondi: tutti(1), atmo: 1 };
 var bolognaW = new V3();
@@ -1510,12 +1529,12 @@ function aggiorna(dt){
   NEMESI.neon2.u.uDis.value = INTRO.neon; NEMESI.neon2.u.uTempo.value = tempo * 0.7;
   if (nu.uImp.value > -1){ nu.uImp.value += dt * 0.55; if (nu.uImp.value > 1.3) nu.uImp.value = -1; }
   /* al centro, ogni tanto una linea si accende e illumina il suo mondo */
-  if (pronto && DOVE === 'centro' && !salto && !RIDOTTO && !ACC.ferme){
+  if (pronto && DOVE === 'centro' && !salto && !RIDOTTO && !ACC.ferme && !GIOCO.on){
     ACC.prossima -= dt;
     if (ACC.prossima <= 0){ accendi(prossimaAccensione()); ACC.prossima = 1.7 + Math.random() * 1.1; }
   }
   /* mondi */
-  var inSez = DOVE !== 'centro' || !!salto || d.classList.contains('salto');   // (la classe c'è anche nelle prove di __mondi.prova)
+  var inSez = DOVE !== 'centro' || !!salto || d.classList.contains('salto') || GIOCO.on;   // (la classe c'è anche nelle prove di __mondi.prova; in gioco i nomi si spengono)
   MONDI_ID.forEach(function(id, i){
     var m = MONDI[id];
     m.sel += ((hover === id ? 1 : 0) - m.sel) * (1 - Math.exp(-dt * 8));
@@ -1581,7 +1600,7 @@ function aggiorna(dt){
    dell'orbita (dalla 3.68: come su una giostra, ai lati del pianeta mostrano il fianco), con un ondeggiare leggero; si accendono con il loro
    mondo all'entrata */
 var iconaE = new THREE.Euler(), iconaQ = new THREE.Quaternion(), PROVA_ICONE = {};
-var iconaV = new V3(), iconaR = new V3(), iconaSu = new V3(), iconaZero = new V3(), iconaM = new THREE.Matrix4();
+var iconaV = new V3(), iconaR = new V3(), iconaSu = new V3(), iconaZero = new V3(), iconaM = new THREE.Matrix4(), iconaG = new V3(0, 1, 0);
 function aggiornaIcone(){
   var acceso = INTRO.mondi[MONDI_ID.indexOf('tool')], C = MONDI.tool.g.position, k = RIDOTTO ? 0.3 : 1;
   ICONE.forEach(function(ic){
@@ -1593,8 +1612,10 @@ function aggiornaIcone(){
     ic.o.quaternion.setFromRotationMatrix(iconaM);
     iconaE.set(0.05 * k * Math.sin(tempo * 0.47 + ic.ph), 0.08 * k * Math.sin(tempo * 0.61 + ic.ph * 1.3), 0.03 * k * Math.sin(tempo * 0.39 + ic.ph));
     ic.o.quaternion.multiply(iconaQ.setFromEuler(iconaE));
-    ic.mat.envMapIntensity = acceso; ic.mat.emissiveIntensity = acceso; ic.logo.material.opacity = acceso;
-    var u = ic.scia.material.uniforms; u.uA.value = ic.ang; u.uLuce.value = acceso;
+    if (ic.giro) ic.o.quaternion.multiply(iconaQ.setFromAxisAngle(iconaG, ic.giro));   // Game Mode: l'icona urtata dal pilota gira su se stessa
+    var lampo = ic.lampo || 0;
+    ic.mat.envMapIntensity = acceso; ic.mat.emissiveIntensity = acceso * (1 + lampo * 5); ic.logo.material.opacity = acceso;
+    var u = ic.scia.material.uniforms; u.uA.value = ic.ang; u.uLuce.value = acceso * (1 + lampo * 2.5);
   });
 }
 
@@ -1691,7 +1712,7 @@ function aggiornaSegno(){
   segnoB.style.transform = 'translate3d(' + segnoS.x.toFixed(1) + 'px,' + segnoS.y.toFixed(1) + 'px,0)';
 }
 function colpito(x, y){
-  if (DOVE !== 'centro' || salto || !pronto) return null;
+  if (DOVE !== 'centro' || salto || !pronto || GIOCO.on) return null;
   /* fra i mondi sotto il puntatore vince il più vicino; uno nascosto dietro Nemesi non si prende */
   var best = null, bd = 1e9;
   MONDI_ID.forEach(function(id){
@@ -1737,6 +1758,7 @@ function lasciaSistema(e){
   cursore(e ? e.clientX : undefined, e ? e.clientY : undefined);
 }
 canvas.addEventListener('pointermove', function(e){
+  if (GIOCO.on) return;
   var p = SIS.presa;
   if (p && e.pointerId === p.id){
     var ora = performance.now();
@@ -1750,6 +1772,7 @@ canvas.addEventListener('pointermove', function(e){
 canvas.addEventListener('pointerleave', function(){ if (SIS.presa) return; sottoMouse = null; impostaHover(null); cursore(); PAR.tx = 0; PAR.ty = 0; });
 var giuP = null;
 canvas.addEventListener('pointerdown', function(e){
+  if (GIOCO.on){ giuP = null; return; }
   giuP = { x: e.clientX, y: e.clientY, t: performance.now() };
   if (e.button > 0 || DOVE !== 'centro' || salto || !pronto || SIS.presa) return;
   /* si prende il blocco dal mondo centrale o dallo spazio vuoto; sopra un mondo vale il clic */
@@ -1789,6 +1812,7 @@ document.addEventListener('click', function(e){
   vai(a.getAttribute('data-vai'));
 });
 document.addEventListener('keydown', function(e){
+  if (GIOCO.on) return;   // in gioco Esc lo usa il gioco
   if (e.key === 'Escape'){
     if (hdr.classList.contains('open')){ menu(false); burger.focus(); return; }
     if (DOVE !== 'centro') vai('centro');
@@ -1995,6 +2019,7 @@ function creaSalto(id, opz){
 var vpFisso = false;   // nelle prove (__mondi.prova) la camera «di un attimo prima» resta quella calcolata, per vedere le scie
 function vai(id, opz){
   opz = opz || {};
+  if (GIOCO.on && GIOCO.ctrl){ GIOCO.ctrl.vai(id, opz); return; }   // in gioco: pannelli sopra il gioco, logo e lucchetto escono dal gioco
   if (id === 'area' && (RIDOTTO || !pronto)){ location.href = AREA; return; }
   if (!pronto || entrando) return;
   if (id !== 'centro' && MONDI_ID.indexOf(id) < 0) return;
@@ -2069,6 +2094,7 @@ addEventListener('pageshow', function(e){
   vai('centro', { storia: false });
 });
 addEventListener('popstate', function(e){
+  if (GIOCO.on) return;
   var id = (e.state && e.state.mondo) || (location.hash.length > 1 ? location.hash.slice(1) : 'centro');
   if (SEZIONI.indexOf(id) < 0) id = 'centro';
   if (id !== DOVE) vai(id, { storia: false });
@@ -2114,10 +2140,12 @@ function avviaOrologio(){
 var campioni = [], abbassata = 0, tmpM = new THREE.Matrix4();
 function ciclo(dt){
   aggiorna(dt);
+  if (GIOCO.ctrl) GIOCO.ctrl.passo(dt);   // Game Mode: fisica, pilota e camera (prima di applicaCamera)
   applicaCamera(dt);
   aggiornaIcone();
   aggiornaSchermo();
   aggiornaSegno();
+  if (GIOCO.ctrl) GIOCO.ctrl.dopo(dt);    // Game Mode: segni sullo schermo (con la camera già al suo posto)
   /* sfocatura di movimento intorno al punto dello schermo verso cui va la camera */
   if (FX.sfoca > 0.0005 && salto){
     tmp.copy(motoDir).multiplyScalar(10).add(camera.position).project(camera);
@@ -2194,7 +2222,7 @@ addEventListener('resize', function(){
   aspetta = setTimeout(function(){
     dimensiona();
     MONDI_ID.forEach(function(id){ etichette[id]._w = 0; });
-    if (!salto && pronto){ camDa(DOVE === 'centro' ? posaCentro() : posaSezione(DOVE)); if (DOVE === 'studio') MONDI.studio.qBologna = quatBologna(); }
+    if (!salto && pronto && !GIOCO.on){ camDa(DOVE === 'centro' ? posaCentro() : posaSezione(DOVE)); if (DOVE === 'studio') MONDI.studio.qBologna = quatBologna(); }
   }, 140);
 });
 
@@ -2238,6 +2266,72 @@ Promise.all([caricaTexture(), caricaNomi()]).then(function(){
     else d.classList.remove('avvio');
     entrata();
   });
+});
+
+/* ════════════════════════════ Game Mode (dalla 3.90) ════════════════════════════
+   Lo switch «Game» nella barra carica mondi/gioco.js (solo la prima volta, con il pilota mondi/pilota.bin) e accende il gioco:
+   il pilota vola fra i mondi. Il gioco usa la scena attraverso apiGioco(); qui restano lo stato (GIOCO.on, la classe «gioco» su
+   <html>) e i ganci in ciclo(), applicaCamera(), aggiorna(), vai(), nel puntatore e nella tastiera. */
+var swGioco = document.getElementById('gioco');
+function modoGioco(on){
+  GIOCO.on = on;
+  d.classList.toggle('gioco', on);
+  if (swGioco){ swGioco.setAttribute('aria-checked', String(on)); swGioco.classList.remove('carica'); swGioco.removeAttribute('aria-busy'); }
+  if (on){
+    if (salto){ salto.kill(); salto = null; d.classList.remove('salto'); }
+    if (DOVE !== 'centro'){
+      chiudiPannello(DOVE); DOVE = 'centro'; d.classList.remove('in-sezione'); segnaBarra(null);
+      try { history.replaceState({ mondo: 'centro' }, '', location.pathname + location.search); } catch (e){}
+    }
+    META = 'centro'; prossimo = null; riposo(); impostaHover(null); sottoMouse = null; menu(false);
+    SIS.presa = null; SIS.w.set(0, 0, 0); canvas.style.cursor = '';
+    MONDI.studio.qBologna = null; MONDI_ID.forEach(function(id){ MONDI[id].aloneK = 1; });
+    luciLinee(null, 0); larghezzaLinee();
+    camera.near = 0.008;   // il pilota è piccolo e la camera gli sta vicino
+  } else {
+    camera.near = 0.05; camera.up.set(0, 1, 0); camera.updateProjectionMatrix(); larghezzaLinee();
+    [NEMESI].concat(MONDI_ID.map(function(id){ return MONDI[id]; })).forEach(function(m){ var u = m.mat.uniforms; u.uPil.value.w = 0; u.uOmbF.value = 0; });
+    riposo(); SIS.k = 0;
+  }
+}
+function apiGioco(){
+  return {
+    THREE: THREE, gsap: gsap, scene: scene, camera: camera, renderer: renderer, canvas: canvas,
+    CAM: CAM, FX: FX, MONDI: MONDI, MONDI_ID: MONDI_ID, SEZIONI: SEZIONI, NEMESI: NEMESI, ICONE: ICONE, COL_MONDI: COL_MONDI,
+    R0: R0, SOLE: SOLE, SOLE_COL: SOLE_COL, VERDE: VERDE, T: T, MOBILE: MOBILE, RIDOTTO: RIDOTTO,
+    VULCANI: VULCANI, ALTO_VULC: ALTO_VULC, BOCCHE: BOCCHE, attivitaBocca: attivitaBocca, bologna: bolognaW, su: GIOCO.su, lin: lin,
+    tempo: function(){ return tempo; },
+    schermo: function(){ return { W: W, H: H, DPR: DPR }; },
+    proietta: proietta, posaCentro: posaCentro, modoGioco: modoGioco, pannelli: pannelli, fuocoPannello: fuocoPannello,
+    apriPannello: function(id){ apriPannello(id); segnaBarra(id); },
+    chiudiPannello: function(id){ chiudiPannello(id); segnaBarra(null); },
+    accendi: function(id, arrivo){ var m = MONDI[id]; if (m) accendi(m, !!arrivo); },
+    riaccendiLinee: riaccendiLinee,
+    /* onda di luce nelle crepe di Nemesi, dalla direzione data (come il clic sul mondo centrale) */
+    impulso: function(dir){ NEMESI.mat.uniforms.uImp.value = 0; NEMESI.mat.uniforms.uAccP.value.copy(dir).normalize(); },
+    /* pulviscolo del viaggio seminato lungo un tratto dritto (il turbo del pilota) */
+    pulviscolo: function(a, b){ seminaPulviscolo(rotta(a, a.clone().lerp(b, 1 / 3), a.clone().lerp(b, 2 / 3), b)); },
+    vai: function(id){ vai(id); },
+    pronto: function(){ return pronto && !entrando; }
+  };
+}
+function caricaGioco(){
+  if (GIOCO.carica) return GIOCO.carica;
+  GIOCO.carica = new Promise(function(res, rej){
+    var s = document.createElement('script'); s.src = 'mondi/gioco.js?v=1'; s.async = true;
+    s.onload = function(){ try { GIOCO.ctrl = window.GiocoNemesi(apiGioco()); res(GIOCO.ctrl.pronto); } catch (e){ rej(e); } };
+    s.onerror = function(){ rej(new Error('mondi/gioco.js non si carica')); };
+    document.head.appendChild(s);
+  }).then(function(){ return GIOCO.ctrl; });
+  GIOCO.carica.catch(function(e){ GIOCO.carica = null; GIOCO.ctrl = null; try { console.warn('Game Mode: ' + (e && e.message)); } catch (er){} });
+  return GIOCO.carica;
+}
+if (swGioco) swGioco.addEventListener('click', function(){
+  if (!pronto || entrando) return;
+  if (GIOCO.ctrl && GIOCO.ctrl.attivo()){ GIOCO.ctrl.ferma(); return; }
+  if (swGioco.classList.contains('carica')) return;
+  swGioco.classList.add('carica'); swGioco.setAttribute('aria-busy', 'true');
+  caricaGioco().then(function(c){ c.avvia(); }, function(){ swGioco.classList.remove('carica'); swGioco.removeAttribute('aria-busy'); });
 });
 
 /* ════════════════════════════ prove ════════════════════════════ */

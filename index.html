@@ -118,18 +118,47 @@ button{ font:inherit; color:inherit; }
 .hdr.open .burger span:nth-child(1){ transform:translateY(6px) rotate(45deg); }
 .hdr.open .burger span:nth-child(2){ opacity:0; }
 .hdr.open .burger span:nth-child(3){ transform:translateY(-6px) rotate(-45deg); }
+/* Game Mode (dalla 3.90): interruttore nella barra; acceso, il pilota vola fra i mondi (mondi/gioco.js). In gioco la barra tiene logo,
+   interruttore e lucchetto: le voci tornano all'uscita */
+.gioco-sw{ flex:none; display:inline-flex; align-items:center; gap:9px; height:40px; padding:0 9px 0 12px; border-radius:11px; cursor:pointer; color:#DEDEE4;
+  background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.13); box-shadow:0 1px 0 rgba(255,255,255,.1) inset;
+  transition:color .25s, border-color .25s, box-shadow .3s, transform 220ms var(--ease); }
+.gioco-sw .gs-t{ font-family:var(--mono); font-size:10.5px; font-weight:600; letter-spacing:.16em; text-transform:uppercase; }
+.gioco-sw .gs-p{ position:relative; width:34px; height:20px; border-radius:10px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.22);
+  transition:background .3s, border-color .3s, box-shadow .3s; }
+.gioco-sw .gs-p::after{ content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:#EFECE6;
+  box-shadow:0 1px 3px rgba(0,0,0,.5); transition:transform .35s var(--ease), background .3s; }
+.gioco-sw:hover, .gioco-sw:focus-visible{ outline:none; color:var(--bianco); border-color:rgba(205,253,103,.5); box-shadow:0 1px 0 rgba(255,255,255,.1) inset, 0 0 14px rgba(205,253,103,.22); }
+.gioco-sw:active{ transform:translateY(1px); }
+.gioco-sw[aria-checked="true"]{ color:var(--arancio-chiaro); border-color:rgba(205,253,103,.55); box-shadow:0 1px 0 rgba(255,255,255,.1) inset, 0 0 18px rgba(205,253,103,.25); }
+.gioco-sw[aria-checked="true"] .gs-p{ background:linear-gradient(180deg, #DCFF8E 0%, #CDFD67 48%, #B4EA4A 100%); border-color:transparent; box-shadow:0 0 12px rgba(205,253,103,.65); }
+.gioco-sw[aria-checked="true"] .gs-p::after{ transform:translateX(14px); background:#0B1A02; box-shadow:none; }
+.gioco-sw.carica .gs-p::after{ animation:gsCarica .7s ease-in-out infinite alternate; }
+@keyframes gsCarica{ from{ transform:none; } to{ transform:translateX(14px); } }
+.senza-gl .gioco-sw{ display:none; }
+.gioco .links, .gioco .burger{ display:none; }
+.gioco .gioco-sw{ margin-left:auto; }
+.gioco .et, .gioco .angoli, .gioco .segno{ opacity:0 !important; pointer-events:none; }
+@media (prefers-reduced-motion: reduce){ .gioco-sw.carica .gs-p::after{ animation:none; transform:translateX(7px); } }
 /* dalla 3.66 le voci sono cinque: sugli schermi medi un poco più strette, così stanno accanto al logo */
 @media (min-width:761px) and (max-width:900px){
   .links{ gap:2px; }
   .links a{ padding:10px 9px; letter-spacing:.1em; }
   .links a::before{ left:9px; right:9px; }
 }
+@media (min-width:761px) and (max-width:1020px){
+  .slab{ gap:12px; }
+  .gioco-sw{ padding:0 9px; }
+  .gioco-sw .gs-t{ display:none; }
+}
 @media (max-width:760px){
   .hdr{ top:max(8px, env(safe-area-inset-top)); }
   .slab{ width:calc(100% - 16px); gap:8px; padding:4px 5px 4px 10px; }
   .logo{ width:150px; height:32px; }
   .logo img{ height:27px; left:0; top:-1px; }
-  .burger{ display:block; }
+  .burger{ display:block; margin-left:0; }
+  .gioco-sw{ margin-left:auto; padding:0 8px 0 10px; gap:7px; }
+  .gioco-sw .gs-t{ font-size:10px; letter-spacing:.12em; }
   .links{ position:absolute; top:calc(100% + 10px); left:0; right:0; flex-direction:column; gap:6px; padding:10px;
     border-radius:16px; background:rgba(10,11,14,.72); -webkit-backdrop-filter:blur(16px) saturate(1.25); backdrop-filter:blur(16px) saturate(1.25);
     border:1px solid rgba(255,255,255,.11); box-shadow:0 30px 60px -10px rgba(0,0,0,.8);
@@ -370,6 +399,7 @@ body:has(.pannello.on)::before{ opacity:1; }
       <li><a href="#tool" data-vai="tool">Tool</a></li>
       <li><a href="#contatti" data-vai="contatti">Contattaci</a></li>
     </ul>
+    <button class="gioco-sw" id="gioco" type="button" role="switch" aria-checked="false" aria-label="Game Mode" title="Game Mode"><span class="gs-t">Game</span><span class="gs-p" aria-hidden="true"></span></button>
     <button class="burger" type="button" aria-label="Apri il menu" aria-expanded="false" aria-controls="links"><span></span><span></span><span></span></button>
     <a class="cta" href="area-riservata.html" data-vai="area" aria-label="Area riservata" title="Area riservata"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></a>
   </nav>
@@ -464,6 +494,6 @@ body:has(.pannello.on)::before{ opacity:1; }
 <script src="vendor/three/three.min.js"></script>
 <script src="js/strumenti-icone.js"></script>
 <!-- <script src="js/apertura.js"></script>  video dell'apertura spento dalla 3.81 -->
-<script src="mondi/mondi.js?v=18"></script>
+<script src="mondi/mondi.js?v=19"></script>
 </body>
 </html>
