@@ -676,6 +676,9 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.00 — 07/12/2026
+- **Bio senza le quattro tappe** (richiesta di Mark): tolto il percorso (Gli inizi, I siti, App e giochi, Oggi); sotto la foto resta solo il pulsante «Parliamo del tuo progetto». Tolti da `index.html` (elenco e CSS `.tappe`) e da `data/testi.json` (index-t049…t056); su Supabase con la migrazione `20261207200000_bio_senza_tappe.sql`, applicata.
+
 ### 3.99 — 07/12/2026
 - **Portfolio con quattro lavori** (richiesta di Mark): tolti Word ed Excel, restano i due siti (Rain Ink, Olimp) e i due giochi (Metal Gear, Radente), numerati 01-04, in due colonne sul computer (quattro in fila sugli schermi bassi). Titolo «Siti e giochi, tutti qui.». Tolti da `data/testi.json` (index-t019…t022), `data/immagini.json` (lavoro-word, lavoro-excel), dalla scheda Portfolio dell'area e dalla guida («quattro lavori»); su Supabase con la migrazione `20261207180000_portfolio_quattro.sql`. Le foto `images/lavori/parola.jpg` e `foglio.jpg` restano per Tool.
 - **Area riservata, sezione Tool** (sotto Personale, dopo Note): due riquadri con l'anteprima, Word ed Excel, che aprono le app online (nemesimark.github.io/word/ e /excel/). Pianeta di ossidiana con i giunti accesi di verde (`images/area/ossidiana.webp`, nuovo in `mondi/blender/area.py`). Nell'elenco della pagina d'accesso «aprire Word ed Excel».
