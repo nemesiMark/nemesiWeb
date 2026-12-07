@@ -85,6 +85,17 @@
   function minuti(ora) { if (!ora) return null; var m = /^(\d\d):(\d\d)/.exec(ora); return m ? +m[1] * 60 + +m[2] : null; }
   function hhmm(ora) { return ora ? ora.slice(0, 5) : '--:--'; }
   function dataIt(d) { var x = d.split('-'); return new Date(+x[0], +x[1] - 1, +x[2]).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  // 4.08: il voto (0-100) come 5 stelle, ognuna riempita per la sua parte (20 punti a stella)
+  var STELLA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5-4.9-4.5 6.6-.8z"/></svg>';
+  function stelle(v) {
+    if (v == null) return '';
+    var h = '';
+    for (var i = 0; i < 5; i++) {
+      var f = Math.max(0, Math.min(1, (v - i * 20) / 20));
+      h += '<span class="st">' + STELLA + '<span class="pieno" style="width:' + Math.round(f * 100) + '%">' + STELLA + '</span></span>';
+    }
+    return '<span class="stelle" role="img" aria-label="Voto ' + v + ' su 100" title="' + v + '/100">' + h + '</span>';
+  }
   function episodi(a) {
     if (a.ep_visti == null && a.ep_totali == null) return '';
     return 'visti ' + (a.ep_visti || 0) + (a.ep_totali ? ' di ' + a.ep_totali : '');
@@ -171,9 +182,9 @@
     if (!l.length) { $('an-lista').innerHTML = '<li class="vuoto">' + (anime.length ? 'Nessun anime qui.' : 'Non hai ancora aggiunto anime: tocca «+ Anime».') + '</li>'; return; }
     $('an-lista').innerHTML = l.map(function (a) {
       var usc = a.uscita === 'data' ? (a.data ? dataIt(a.data) : 'data da decidere') : (a.giorno ? GIORNI[a.giorno - 1] : '');
-      var det = [a.anno, a.voto != null ? 'voto ' + a.voto : '', usc + (a.ora ? ' ' + hhmm(a.ora) : ''), a.piattaforma, episodi(a)].filter(Boolean).join(' · ');
+      var det = [a.anno, usc + (a.ora ? ' ' + hhmm(a.ora) : ''), a.piattaforma, episodi(a)].filter(Boolean).join(' · ');
       return '<li><span class="tit"><span class="etich ' + a.stato + '">' + STATI[a.stato] + '</span>' + esc(a.titolo) + '</span>' +
-        '<span class="det">' + esc(det) + '</span><span class="az">' +
+        '<span class="det">' + stelle(a.voto) + esc(det) + '</span><span class="az">' +
         '<button class="btn" type="button" data-mod="' + a.id + '">Modifica</button></span></li>';
     }).join('');
     [].forEach.call($('an-lista').querySelectorAll('[data-mod]'), function (b) { b.onclick = function () { apriAnime(b.dataset.mod); }; });
@@ -193,7 +204,7 @@
     $('an-titolo').value = a.titolo || ''; $('an-stato-s').value = a.stato; $('an-uscita').value = a.uscita;
     $('an-giorno').value = String(a.giorno || 1); $('an-data').value = a.data || ''; $('an-ora').value = a.ora ? a.ora.slice(0, 5) : '';
     $('an-visti').value = a.ep_visti == null ? '' : a.ep_visti; $('an-totali').value = a.ep_totali == null ? '' : a.ep_totali;
-    $('an-anno').value = a.anno || ''; $('an-voto').value = a.voto == null ? '' : a.voto; $('an-dove').value = a.piattaforma || ''; $('an-note').value = a.note || ''; $('an-err').textContent = '';
+    $('an-anno').value = a.anno || ''; $('an-voto').value = a.voto == null ? '' : a.voto; stelleVoto(); $('an-dove').value = a.piattaforma || ''; $('an-note').value = a.note || ''; $('an-err').textContent = '';
     campiUscita();
     $('an-elimina').hidden = !aperto;
     if (aperto) dueTocchi($('an-elimina'), function () {
@@ -203,6 +214,8 @@
     });
     dA.showModal(); if (!aperto) $('an-titolo').focus();
   }
+  function stelleVoto() { var v = String($('an-voto').value).trim(); $('an-stelle').innerHTML = v === '' ? '' : stelle(Math.max(0, Math.min(100, parseInt(v, 10) || 0))); }
+  $('an-voto').oninput = stelleVoto;
   $('an-nuovo').onclick = function () { apriAnime(null); };
   $('an-annulla').onclick = function () { dA.close(); };
   function numero(v) { v = String(v).trim(); return v === '' ? null : Math.max(0, Math.min(9999, parseInt(v, 10) || 0)); }
