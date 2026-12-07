@@ -467,8 +467,14 @@ var cool = {}, visto = {}, tlEntrata = null, tlUscita = null, ultimoPulv = 0;
    gambe che si allungano verso il suolo, accelerazione e rotazione del verso (per gambe e braccia in ritardo e per i passetti) */
 var carica = -1, stacco = -1, caricaK = 0, ikW = 0, eroeK = 0, raggiungi = 0, accS = new V3(), velPrima = new V3(), Hprima = new V3(0, 0, -1), omH = 0;
 var ONDA = { c: null, p: new V3(), t: 0, dur: 0.5, F: 0, R: 0.1 };   // onda di luce sul suolo (decollo, atterraggio)
+/* volo automatico (dalla 4.04): on = modalità scelta con lo switch «Manuale / Auto» (resta salvata), mira = il mondo che il pilota
+   guarda dritto (si accende), volo = viaggio in corso verso un mondo (decolla, vola evitando gli altri mondi, atterra da solo) */
+var AUTO = { on: !!SALVA.auto, mira: null, volo: null, luce: 0, spazio: 0 };
+var V_AUTO = 1.9;                      // velocità di crociera del volo automatico
+var av1 = new V3(), av2 = new V3(), av3 = new V3(), av4 = new V3(), av5 = new V3(), av6 = new V3();
 
 function comandi(){
+  if (AUTO.volo) return { gira: 0, ix: 0, iz: 0, iy: 0, turbo: 0 };   // in volo automatico guida il pilota automatico
   /* dalla 3.91 A D, frecce e leva del telefono girano il pilota (e la visuale con lui); di lato si va solo con la levetta sinistra del gamepad */
   var gira = clamp(IN.dx - IN.sx + IN.levaX, -1, 1), ix = clamp(IN.padX, -1, 1), iz = clamp(IN.ava - IN.ind + IN.levaY + IN.padY, -1, 1);
   var iy = clamp(IN.su + IN.tSu - IN.giu - IN.tGiu, -1, 1);
@@ -493,6 +499,11 @@ function vicino(){
 }
 
 function fisica(dt){
+  /* volo automatico: Spazio (o il tasto dei propulsori) con un mondo nel mirino parte; S, C, giù o la leva indietro lo annullano */
+  var spazio = IN.su || IN.tSu ? 1 : 0;
+  if (AUTO.on && !AUTO.volo && spazio && !AUTO.spazio && AUTO.mira) partiAuto(AUTO.mira);
+  AUTO.spazio = spazio;
+  if (AUTO.volo && (IN.ind || IN.giu || IN.tGiu || IN.levaY < -0.5 || IN.padY < -0.5)) annullaAuto();
   var k = comandi(), muove = Math.abs(k.ix) + Math.abs(k.iz) > 0.05;
   if (muove || k.iy !== 0) sospeso = 0;
   var c = gravita(P, gVec); if (c) corpo = c;
@@ -515,9 +526,10 @@ function fisica(dt){
   tmp.copy(guarda).multiplyScalar(k.iz).addScaledVector(dx, k.ix);
   dir.lerp(tmp, 1 - wP);
   var dl = dir.length(); if (dl > 1) dir.multiplyScalar(1 / dl);
-  var tk = k.turbo && energia > 0.02 && muove ? 1 : 0;
+  var tk = AUTO.volo ? (AUTO.volo.crociera && VEL.length() > 1.1 ? 1 : 0) : k.turbo && energia > 0.02 && muove ? 1 : 0;
   turboK += (tk - turboK) * smorza(tk ? 5 : 3, dt);
-  energia = tk ? Math.max(0, energia - dt * (terra ? 0.08 : 0.2)) : Math.min(1, energia + dt * (terra ? 0.2 : 0.1));   // a terra la corsa consuma meno (dalla 3.92)
+  if (AUTO.volo) energia = Math.min(1, energia + dt * 0.1);
+  else energia = tk ? Math.max(0, energia - dt * (terra ? 0.08 : 0.2)) : Math.min(1, energia + dt * (terra ? 0.2 : 0.1));   // a terra la corsa consuma meno (dalla 3.92)
   if (terra){
     /* a terra si cammina (col turbo si corre); Spazio: si piega sulle gambe con i propulsori accesi (CARICA), poi stacca da terra */
     var vn = VEL.dot(terraN);
@@ -531,6 +543,8 @@ function fisica(dt){
       carica += dt;
       if (carica >= CARICA){ carica = -1; VEL.addScaledVector(terraN, 0.42); terra = false; stacca(); }
     }
+  } else if (AUTO.volo){
+    pilotaAuto(dt);
   } else {
     var acc = tmp5.copy(gVec);
     if (sospeso > 0) acc.set(0, 0, 0);
@@ -557,7 +571,7 @@ function fisica(dt){
   P.addScaledVector(VEL, dt);
   /* vicino a un mondo il moto segue la curva della superficie: velocità, verso e camera girano con l'alto locale
      (senza, sui mondi piccoli si andava dritti per la tangente e si scappava nello spazio) */
-  if (!terra && wP > 0.02 && gl > 1e-4){
+  if (!terra && !AUTO.volo && wP > 0.02 && gl > 1e-4){
     gravita(P, gNuova); var gl2 = gNuova.length();
     if (gl2 > 1e-4){
       tmp.copy(gVec).multiplyScalar(-1 / gl); tmp2.copy(gNuova).multiplyScalar(-1 / gl2);
@@ -567,6 +581,113 @@ function fisica(dt){
   }
   collisioni();
   if (terra && terraC && terraC.vel) trasporta(terraC, dt);
+  if (AUTO.volo){
+    AUTO.volo.t += dt;
+    if (terra && carica < 0 && AUTO.volo.t > 0.3) fineAuto(terraC);
+    else if (AUTO.volo.t > 30) annullaAuto();
+  }
+}
+/* ════════════════════════════ volo automatico (dalla 4.04) ════════════════════════════
+   Con lo switch su «Auto» il pilota cammina e vola come sempre, ma il mondo che guarda dritto davanti a sé (a terra conta il verso
+   del pilota, nello spazio lo sguardo della camera) diventa il bersaglio: si accende e ha il segno sullo schermo. Spazio: decolla
+   (la carica sulle gambe, se è a terra), sale, punta il mondo girando intorno a quelli in mezzo, rallenta e atterra in piedi. */
+function cercaMira(){
+  if (!AUTO.on || stato !== 'gioco' || pannello) return null;
+  if (AUTO.volo) return AUTO.volo.c;
+  var vc = vicino(), qui = terra ? terraC : vc.alt < vc.c.r * 0.6 ? vc.c : null;
+  var spazio = !terra && wP < 0.5, fw = av5;
+  if (spazio) fw.copy(CAMT).sub(CAMP).normalize();
+  var best = null, bv = 1;
+  for (var i = 0; i < CORPI.length; i++){
+    var c = CORPI[i]; if (c === qui) continue;
+    var d = av6.copy(c.c).sub(P), dist = d.length(); if (dist < 1e-4) continue; d.multiplyScalar(1 / dist);
+    var ang;
+    if (spazio) ang = Math.acos(clamp(d.dot(fw), -1, 1));
+    else {
+      d.addScaledVector(SU, -d.dot(SU)); var l = d.length(); if (l < 0.15) continue;   // quasi sopra la testa o sotto i piedi: non si guarda «dritto»
+      ang = Math.acos(clamp(d.dot(H) / l, -1, 1));
+    }
+    var tol = Math.max(0.18, Math.asin(Math.min(1, c.r / dist)) * 1.4) * (c === AUTO.mira ? 1.8 : 1);   // più largo per chi è già nel mirino (girando non scappa subito)
+    if (ang / tol < bv){ bv = ang / tol; best = c; }
+  }
+  return best;
+}
+function illumina(c){
+  if (c.id === 'centro') api.impulso(av6.copy(P).sub(NEMESI.g.position));
+  else api.accendi(c.id, true);
+}
+function aggiornaMira(dt){
+  var m = cercaMira();
+  if (m !== AUTO.mira){
+    AUTO.mira = m; AUTO.luce = 0;
+    if (m && !AUTO.volo){ illumina(m); suono('bip'); }
+  } else if (m && !AUTO.volo){
+    AUTO.luce += dt;
+    if (AUTO.luce > 1.9 && m.id !== 'centro'){ AUTO.luce = 0; illumina(m); }   // finché resta nel mirino si riaccende
+  }
+}
+function partiAuto(c){
+  if (!c || AUTO.volo || stato !== 'gioco' || pannello) return false;
+  AUTO.volo = { c: c, t: 0, da: terra ? terraC : null, crociera: false, giu: false };
+  AUTO.mira = c; illumina(c);
+  if (terra){ if (carica < 0) avviaCarica(); }
+  else { suono('decollo'); sospeso = 0; }
+  messaggio('Rotta su ' + c.nome, c.hex);
+  return true;
+}
+function annullaAuto(){
+  if (!AUTO.volo) return;
+  AUTO.volo = null; AUTO.mira = null; sospeso = 1.2;   // resta sospeso un attimo dov'è
+  messaggio('Volo annullato', '#A4A4AE', 1600);
+}
+function fineAuto(c){
+  var v = AUTO.volo; AUTO.volo = null; AUTO.mira = null;
+  if (v && c === v.c){ messaggio('Sei su ' + c.nome, c.hex, 2000); api.accendi(c.id, true); }
+}
+function pilotaAuto(dt){
+  var A = AUTO.volo, T = A.c;
+  var to = av1.copy(T.c).sub(P), dT = to.length(), nT = av2.copy(to).multiplyScalar(-1 / dT);   // nT: dal centro del bersaglio verso il pilota
+  var alt = dT - suoloDi(T, nT) - PIEDI, des = av3, vel;
+  A.crociera = false; A.giu = false;
+  if (A.da && A.t < 0.55){
+    /* salita: si stacca dal mondo di partenza, già un poco verso il bersaglio */
+    des.copy(SU).addScaledVector(to, 0.4 / dT).normalize(); vel = 0.8;
+  } else if (alt > T.r * 0.7 + 0.12){
+    /* crociera: dritti verso il bersaglio, girando intorno ai mondi in mezzo; rallenta avvicinandosi */
+    des.copy(to).multiplyScalar(1 / dT); evita(des, T, dT);
+    vel = Math.min(V_AUTO, 0.5 + alt * 1.3, 0.6 + A.t * 1.5);
+    A.crociera = true;
+  } else {
+    /* discesa: in piedi, verso il suolo, sempre più piano (tocca terra a circa 0,3) */
+    des.copy(nT).negate(); vel = clamp(0.3 + alt * 1.4, 0.3, 1.2);
+    A.giu = true;
+  }
+  VEL.lerp(av4.copy(des).multiplyScalar(vel), smorza(A.crociera ? 2.6 : 4, dt));
+  /* in crociera nello spazio l'alto del pilota si mette di traverso al moto: la camera resta dietro e lui vola disteso */
+  var vl = VEL.length();
+  if (A.crociera && vl > 0.2){
+    av5.copy(VEL).multiplyScalar(1 / vl); av6.copy(SU).addScaledVector(av5, -SU.dot(av5));
+    if (av6.lengthSq() > 1e-4) SU.lerp(av6.normalize(), smorza(2.5 * (1 - wP), dt)).normalize();
+  }
+}
+/* gira intorno ai mondi che stanno sulla rotta (e si allontana da quelli troppo vicini) */
+function evita(des, T, dT){
+  for (var giro = 0; giro < 2; giro++){
+    for (var i = 0; i < CORPI.length; i++){
+      var c = CORPI[i]; if (c === T) continue;
+      var lib = c.r * 1.35 + 0.12;
+      var w = tmp.copy(c.c).sub(P), d = w.length(), s = w.dot(des);
+      if (s > -c.r && s < dT){
+        var off = tmp2.copy(P).addScaledVector(des, s).sub(c.c), od = off.length();
+        if (od < lib){
+          if (od < 1e-4){ off.copy(SU).addScaledVector(des, -SU.dot(des)); od = off.length() || 1; }
+          des.addScaledVector(off, (lib - od) / lib * 1.6 / od);
+        }
+      }
+      if (d < lib) des.addScaledVector(w, -(lib - d) / lib * 1.5 / d);
+      des.normalize();
+    }
+  }
 }
 function collisioni(){
   var era = terra; terra = false;
@@ -648,7 +769,7 @@ function orienta(dt){
   }
   H.addScaledVector(SU, -H.dot(SU)); if (H.lengthSq() < 1e-8) H.copy(CF); H.normalize();
   var v = VEL.length();
-  var vt = terra || stato !== 'gioco' ? 0 : ss(0.2, 0.62, v);
+  var vt = terra || stato !== 'gioco' || AUTO.volo && AUTO.volo.giu ? 0 : ss(0.2, 0.62, v);   // in discesa del volo automatico resta in piedi
   voloK += (vt - voloK) * smorza(vt > voloK ? 2.6 : 3.4, dt);
   axX.crossVectors(SU, H);
   mB.makeBasis(axX, SU, H); QT.setFromRotationMatrix(mB);
@@ -975,7 +1096,7 @@ function propulsori(dt){
   else if (pannello) kt = terra ? 0 : 0.55;
   else if (carica >= 0) kt = 1;
   else if (terra) kt = ATT.A > 0.12 && ATT.t < 0.16 ? 0.7 : 0;   // atterraggio forte: un colpo dagli stivali che attutisce
-  else kt = Math.max(k.iy > 0 ? 1 : 0, muove ? 0.72 : 0, sospeso > 0 ? 0.6 : 0, k.iy < 0 ? 0.4 : 0, 0.08);
+  else kt = Math.max(k.iy > 0 ? 1 : 0, muove ? 0.72 : 0, sospeso > 0 ? 0.6 : 0, k.iy < 0 ? 0.4 : 0, AUTO.volo ? (AUTO.volo.giu ? 0.75 : 0.9) : 0, 0.08);
   spintaK += (kt - spintaK) * smorza(kt > spintaK ? 16 : 6, dt);
   var v = VEL.length(), lung = 1 + turboK * 0.85 + Math.min(1, v / 1.5) * 0.35, t = orologio;
   uPil.uSpinta.value = spintaK;
@@ -1045,6 +1166,13 @@ function telecamera(dt){
     hv.multiplyScalar(1 / lh);
     var ang = Math.atan2(tmp2.crossVectors(CF, hv).dot(SU), CF.dot(hv));
     if (Math.abs(ang) < 2.3) CF.applyAxisAngle(SU, ang * smorza(1.3 * Math.min(1, lh / 0.35), dt));
+  }
+  /* volo automatico: la camera si mette piano dietro al moto */
+  var hA = tmp4.copy(VEL).addScaledVector(SU, -VEL.dot(SU)), lA = hA.length();
+  if (AUTO.volo && lA > 0.15 && !trascina && orologio - ultimoTrascina > 1.2){
+    hA.multiplyScalar(1 / lA);
+    var angA = Math.atan2(tmp2.crossVectors(CF, hA).dot(SU), CF.dot(hA));
+    CF.applyAxisAngle(SU, angA * smorza(2.2, dt));
   }
   posaCamera(POSA);
   if (!camPronta){ CAMP.copy(POSA.pos); CAMT.copy(POSA.tgt); camPronta = true; }
@@ -1302,6 +1430,23 @@ var CSS = [
   '.gm-azione.su{ opacity:1; transform:translate(-50%, 0); pointer-events:auto; }',
   '.gm.tocco .gm-azione kbd{ display:none; } .gm.tocco .gm-azione{ padding:11px 20px; }',
   '.gm-azione kbd{ color:#030B1F; background:linear-gradient(180deg, #DCFF8E 0%, #CDFD67 48%, #B4EA4A 100%); border:0; box-shadow:0 2px 0 #537903; min-width:28px; height:28px; font-size:12px; }',
+  /* volo automatico (dalla 4.04): switch «Manuale / Auto» sotto il nome del mondo, invito a volare sul mondo nel mirino */
+  '.gm-modo{ position:absolute; top:calc(var(--hb) + 46px); left:var(--lb); gap:10px; padding:0 12px; }',
+  '.gm-modo .mt{ color:var(--fumo); transition:color .3s; } .gm-modo[aria-checked="false"] .mt.ma, .gm-modo[aria-checked="true"] .mt.au{ color:var(--arancio-chiaro); }',
+  '.gm-modo .mp{ position:relative; width:30px; height:18px; border-radius:9px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.22); transition:background .3s, box-shadow .3s; }',
+  '.gm-modo .mp::after{ content:""; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:#EFECE6; transition:transform .35s var(--ease), background .3s; }',
+  '.gm-modo[aria-checked="true"] .mp{ background:linear-gradient(180deg, #DCFF8E 0%, #CDFD67 48%, #B4EA4A 100%); border-color:transparent; box-shadow:0 0 12px rgba(205,253,103,.6); }',
+  '.gm-modo[aria-checked="true"] .mp::after{ transform:translateX(12px); background:#0B1A02; }',
+  '.gm-modo:hover, .gm-modo:focus-visible{ outline:none; border-color:rgba(205,253,103,.5); box-shadow:0 0 14px rgba(205,253,103,.25); }',
+  '.gm-mira{ position:absolute; left:50%; bottom:calc(clamp(64px, 11vh, 110px) + 58px); display:flex; align-items:center; gap:11px; padding:8px 18px 8px 8px; border-radius:13px;',
+  '  background:rgba(9,10,13,.62); border:1px solid var(--c, rgba(205,253,103,.45)); box-shadow:0 0 26px -4px var(--c, rgba(205,253,103,.4)), 0 1px 0 rgba(255,255,255,.08) inset;',
+  '  -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); font-size:14.5px; font-weight:500; white-space:nowrap;',
+  '  opacity:0; transform:translate(-50%, 10px); transition:opacity .25s, transform .3s var(--ease); pointer-events:none; }',
+  '.gm-mira.su{ opacity:1; transform:translate(-50%, 0); pointer-events:auto; } .gm-mira b{ color:var(--c); font-weight:700; }',
+  '.gm-mira kbd{ min-width:28px; height:28px; font-size:11px; } .gm.tocco .gm-mira kbd{ display:none; } .gm.tocco .gm-mira{ padding:11px 20px; }',
+  '.gm-segno.mira i{ width:13px; height:13px; border-width:2px; animation:gmMira .9s ease-in-out infinite alternate; }',
+  '.gm-segno.mira b{ color:var(--c); }',
+  '@keyframes gmMira{ from{ box-shadow:0 0 6px var(--c); } to{ box-shadow:0 0 18px var(--c), 0 0 0 5px rgba(255,255,255,.08); } }',
   '.gm-tasti{ position:absolute; right:var(--lb); bottom:24px; display:flex; flex-direction:column; align-items:flex-end; gap:7px; font-size:12.5px; color:#DEDEE4;',
   '  transition:opacity .6s var(--ease), transform .6s var(--ease); }',
   '.gm-tasti span{ display:flex; align-items:center; gap:6px; } .gm-tasti span em{ font-style:normal; margin-left:4px; }',
@@ -1341,9 +1486,10 @@ var CSS = [
   '.gm-b.grande{ width:82px; height:82px; grid-row:span 2; } .gm-b.grande svg{ width:30px; height:30px; }',
   '.gm-b.on{ background:linear-gradient(180deg, #DCFF8E 0%, #CDFD67 48%, #B4EA4A 100%); color:#030B1F; border-color:transparent; box-shadow:0 0 22px rgba(205,253,103,.55); }',
   '@media (max-width:760px){ .gm{ --hb:66px; --lb:8px; } .gm-msg{ font-size:14px; top:calc(var(--hb) + 48px); } .gm-chip{ height:32px; padding:0 10px; }',
-  '  .gm-en{ width:58px; } .gm-azione{ bottom:calc(176px + env(safe-area-inset-bottom)); } }',
-  '@media (max-height:520px) and (orientation:landscape){ .gm{ --hb:72px; } .gm-azione{ bottom:24px; } .gm-leva{ width:108px; height:108px; } }',
-  '@media (prefers-reduced-motion: reduce){ .gm-msg.su{ animation-duration:.01s; opacity:1; transform:translate(-50%, 0); } .gm-fr.pop b{ animation:none; } }'
+  '  .gm-en{ width:58px; } .gm-azione{ bottom:calc(176px + env(safe-area-inset-bottom)); } .gm-mira{ bottom:calc(238px + env(safe-area-inset-bottom)); }',
+  '  .gm-modo{ top:calc(var(--hb) + 40px); padding:0 10px; gap:8px; } .gm-msg{ top:calc(var(--hb) + 84px); } }',
+  '@media (max-height:520px) and (orientation:landscape){ .gm{ --hb:72px; } .gm-azione{ bottom:24px; } .gm-mira{ bottom:78px; } .gm-leva{ width:108px; height:108px; } }',
+  '@media (prefers-reduced-motion: reduce){ .gm-msg.su{ animation-duration:.01s; opacity:1; transform:translate(-50%, 0); } .gm-fr.pop b{ animation:none; } .gm-segno.mira i{ animation:none; } }'
 ].join('\n');
 var hud = (function(){
   var st = document.createElement('style'); st.id = 'gioco-css'; st.textContent = CSS; document.head.appendChild(st);
@@ -1357,10 +1503,13 @@ var hud = (function(){
       '<button class="gm-chip gm-rico mono" type="button">Ricomincia</button>' +
       '<button class="gm-chip gm-audio" type="button" aria-pressed="true" aria-label="Audio">' +
         SU_ + '<path d="M11 5 6 9H3v6h3l5 4V5Z"/><path class="on" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="off" d="m16 9 6 6M22 9l-6 6"/></svg></button></div>' +
+    '<button class="gm-chip gm-modo mono" type="button" role="switch" aria-checked="false" aria-label="Volo automatico" title="Volo automatico (V)">' +
+      '<span class="mt ma">Manuale</span><span class="mp" aria-hidden="true"></span><span class="mt au">Auto</span></button>' +
     '<button class="gm-azione" type="button"><kbd>E</kbd><span></span></button>' +
+    '<button class="gm-mira" type="button"><kbd>Spazio</kbd><span></span></button>' +
     '<div class="gm-msg" role="status" aria-live="polite"></div>' +
     '<div class="gm-tasti"><span><kbd>Spazio</kbd><em>Propulsori</em></span><span><kbd>W</kbd><kbd>S</kbd><em>Avanti, indietro</em></span><span><kbd>A</kbd><kbd>D</kbd><em>Gira</em></span>' +
-      '<span><kbd>⇧</kbd><em>Turbo</em></span><span><kbd>C</kbd><em>Scendi</em></span><span><kbd>E</kbd><em>Interagisci</em></span>' +
+      '<span><kbd>⇧</kbd><em>Turbo</em></span><span><kbd>C</kbd><em>Scendi</em></span><span><kbd>E</kbd><em>Interagisci</em></span><span><kbd>V</kbd><em>Volo manuale o automatico</em></span>' +
       '<span><kbd>Mouse</kbd><em>Visuale</em></span><span><kbd>Esc</kbd><em>Esci</em></span></div>' +
     '<div class="gm-aiuto"><kbd>H</kbd></div>' +
     '<div class="gm-tocco"><div class="gm-leva" aria-label="Direzioni"><i></i></div>' +
@@ -1371,6 +1520,10 @@ var hud = (function(){
   document.body.appendChild(el);
   var q = function(s){ return el.querySelector(s); };
   var dove = q('.gm-dove'), doveB = dove.querySelector('b'), en = q('.gm-en'), fr = q('.gm-fr'), frB = fr.querySelector('b'), az = q('.gm-azione'), azT = az.querySelector('span');
+  var modo = q('.gm-modo'), mira = q('.gm-mira'), miraT = mira.querySelector('span'), miraK = mira.querySelector('kbd');
+  modo.setAttribute('aria-checked', String(AUTO.on)); mira.tabIndex = -1; mira.setAttribute('aria-hidden', 'true');
+  modo.addEventListener('click', function(){ modoAuto(!AUTO.on); });
+  mira.addEventListener('click', function(){ if (AUTO.volo) annullaAuto(); else partiAuto(AUTO.mira); });
   var msg = q('.gm-msg'), tasti = q('.gm-tasti'), audio = q('.gm-audio'), rico = q('.gm-rico'), segniEl = q('.gm-segni'), nomeEl = q('.gm-nome');
   audio.setAttribute('aria-pressed', String(!!SALVA.audio)); az.tabIndex = -1; az.setAttribute('aria-hidden', 'true');
   /* dopo un clic col mouse i pulsanti dell'HUD lasciano il fuoco: Spazio deve restare ai propulsori */
@@ -1384,7 +1537,7 @@ var hud = (function(){
     s.innerHTML = '<i></i><b>' + c.nome + '</b><span class="pt"><span></span><span></span><span></span></span>';
     segniEl.appendChild(s); return { el: s, c: c, pt: s.querySelectorAll('.pt span'), x: -1, y: -1, fuori: null, su: null };
   });
-  var miniT = null, ultimoDove = '', ultimoE = -1, ultimoAz = null, nomeT = null, nomeIc = null;
+  var miniT = null, ultimoDove = '', ultimoE = -1, ultimoAz = null, nomeT = null, nomeIc = null, ultimaMira = '';
   return {
     el: el,
     su: function(on){ el.classList.toggle('su', on); if (on){ clearTimeout(miniT); tasti.classList.remove('mini'); miniT = setTimeout(function(){ tasti.classList.add('mini'); }, 14000); } },
@@ -1397,6 +1550,7 @@ var hud = (function(){
     },
     ricomincia: function(on){ rico.classList.toggle('su', on); },
     audio: function(on){ audio.setAttribute('aria-pressed', String(on)); },
+    modo: function(on){ modo.setAttribute('aria-checked', String(on)); },
     nome: function(ic, t){ nomeIc = ic; nomeEl.textContent = t; nomeEl.classList.add('su'); clearTimeout(nomeT); nomeT = setTimeout(function(){ nomeEl.classList.remove('su'); nomeIc = null; }, 1700); },
     messaggio: function(t, col, dur){
       msg.textContent = t; msg.style.setProperty('--c', col || '#CDFD67'); msg.style.setProperty('--dur', ((dur || 2600) / 1000) + 's');
@@ -1411,6 +1565,18 @@ var hud = (function(){
       if (e !== ultimoE){ ultimoE = e; en.style.setProperty('--e', String(e)); en.classList.toggle('basso', e < 0.25); }
       var a = stato === 'gioco' && !pannello ? azione : null;
       if (a !== ultimoAz){ ultimoAz = a; if (a) azT.textContent = testoAzione(a); az.classList.toggle('su', !!a); az.tabIndex = a ? 0 : -1; az.setAttribute('aria-hidden', String(!a)); }
+      /* volo automatico: invito a partire verso il mondo nel mirino (o ad annullare il volo) */
+      var gioca = stato === 'gioco' && !pannello, mc = gioca && AUTO.on ? AUTO.mira : null;
+      var chiave = mc ? (AUTO.volo ? 'v' : 'm') + mc.id : '';
+      if (chiave !== ultimaMira){
+        ultimaMira = chiave;
+        if (mc){
+          miraK.textContent = AUTO.volo ? 'S' : 'Spazio';
+          miraT.innerHTML = (AUTO.volo ? (TOCCO ? 'Annulla il volo su ' : 'Annulla · verso ') : 'Vola su ') + '<b>' + mc.nome + '</b>';
+          mira.style.setProperty('--c', mc.hex);
+        }
+        mira.classList.toggle('su', !!mc); mira.tabIndex = mc ? 0 : -1; mira.setAttribute('aria-hidden', String(!mc));
+      }
       /* segni dei mondi */
       var fpx = (H / 2) / Math.tan(camera.fov * Math.PI / 360), m = 46, top = TOCCO ? 112 : 128, bot = TOCCO ? 190 : 70;
       var messi = [];
@@ -1428,6 +1594,7 @@ var hud = (function(){
           x = W / 2 + dx * k; y = cy + dy * k; ang = Math.atan2(dy, dx) * 180 / Math.PI + 90;
         }
         if (sg.su !== vis){ sg.su = vis; sg.el.classList.toggle('su', vis); }
+        var mi = c === mc; if (sg.mira !== mi){ sg.mira = mi; sg.el.classList.toggle('mira', mi); }
         if (!vis) return;
         for (var it = 0; it < 6; it++){
           var urta = messi.some(function(o){ return Math.abs(o.x - x) < 96 && Math.abs(o.y - y) < 34; });
@@ -1445,6 +1612,11 @@ var hud = (function(){
   };
 })();
 function messaggio(t, col, dur){ hud.messaggio(t, col, dur); }
+function modoAuto(on){
+  AUTO.on = !!on; SALVA.auto = AUTO.on; salva(); hud.modo(AUTO.on); suono('bip');
+  if (!AUTO.on){ if (AUTO.volo) annullaAuto(); AUTO.mira = null; }
+  messaggio(AUTO.on ? 'Volo automatico: punta un mondo' : 'Volo manuale', '#CDFD67', AUTO.on ? 3200 : 1600);
+}
 
 /* ════════════════════════════ comandi: tastiera, mouse, tocco ════════════════════════════ */
 var TASTI = { KeyW: 'ava', ArrowUp: 'ava', KeyS: 'ind', ArrowDown: 'ind', KeyA: 'sx', ArrowLeft: 'sx', KeyD: 'dx', ArrowRight: 'dx',
@@ -1460,6 +1632,7 @@ function tastoGiu(e){
   if (e.code === 'Enter' && suTasto) return;   // Invio su un pulsante (switch, audio…) fa il suo lavoro
   if (e.code === 'KeyE' || e.code === 'Enter'){ e.preventDefault(); if (!e.repeat) interagisci(); }
   else if (e.code === 'KeyM'){ attivaAudio(!SALVA.audio); }
+  else if (e.code === 'KeyV'){ if (!e.repeat) modoAuto(!AUTO.on); }
   else if (e.code === 'KeyH'){ hud.tasti(); }
 }
 function tastoSu(e){ var k = TASTI[e.code]; if (k){ IN[k] = 0; if (stato === 'gioco') e.preventDefault(); } }
@@ -1604,7 +1777,7 @@ function aggiornaScan(){ uPil.uScanO.value.copy(P).addScaledVector(tmp.set(0, 1,
 function avvia(){
   if (stato !== 'spento' || !api.pronto() || !PIL.pronto) return false;
   api.modoGioco(true);
-  stato = 'entrata'; pannello = null; rilascia(); visto = {}; cool = {}; camPronta = false;
+  stato = 'entrata'; pannello = null; rilascia(); visto = {}; cool = {}; camPronta = false; AUTO.volo = null; AUTO.mira = null;
   avviaAudio(); if (AU.ctx && SALVA.audio && AU.ctx.state !== 'running') AU.ctx.resume();
   try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e){}
   leggiAnelli();
@@ -1652,7 +1825,7 @@ function ferma(poi){
   if (stato === 'spento' || stato === 'uscita') return;
   if (tlEntrata){ tlEntrata.kill(); tlEntrata = null; }
   if (pannello){ api.chiudiPannello(pannello); pannello = null; }
-  stato = 'uscita'; rilascia(); hud.su(false); hud.pausa(false); hud.segniVia(); canvas.style.cursor = '';
+  stato = 'uscita'; rilascia(); hud.su(false); hud.pausa(false); hud.segniVia(); canvas.style.cursor = ''; AUTO.volo = null; AUTO.mira = null;
   suono('spegni'); FX.sfoca = 0; FX.pulv = 0;
   var da = { pos: CAM.pos.clone(), tgt: CAM.tgt.clone(), fov: CAM.fov, oy: CAM.oy, cu: CU.clone() }, fin = api.posaCentro();
   aggiornaScan();
@@ -1678,7 +1851,7 @@ function ferma(poi){
 /* uscita verso un'altra pagina (l'area riservata): il pilota si spegne, la camera si raddrizza dov'è, poi il viaggio di mondi.js */
 function esciVerso(id){
   if (stato !== 'gioco') return;
-  stato = 'uscita'; rilascia(); hud.su(false); hud.segniVia(); canvas.style.cursor = ''; suono('spegni');
+  stato = 'uscita'; rilascia(); hud.su(false); hud.segniVia(); canvas.style.cursor = ''; AUTO.volo = null; AUTO.mira = null; suono('spegni');
   aggiornaScan();
   var cu = CU.clone(), T = { k: 0 };
   tlUscita = gsap.timeline({ onComplete: function(){
@@ -1697,6 +1870,7 @@ function passo(dt){
   leggiPad(dt);
   if (stato === 'gioco' && !pannello) fisica(dt);
   if (stato === 'gioco' && !pannello) azione = cercaAzione(); else azione = null;
+  if (stato === 'gioco') aggiornaMira(dt);
   orienta(dt);
   posa(dt);
   PIL.root.position.copy(P); PIL.root.quaternion.copy(QB); PIL.root.updateMatrixWorld(true);
@@ -1759,7 +1933,12 @@ window.__gioco = {
   ricomincia: ricomincia,
   frammenti: function(){ return FRAMMENTI.map(function(f){ return [f.id, f.preso, f.w.toArray().map(function(x){ return +x.toFixed(3); })]; }); },
   vicino: function(){ return cercaAzione() && cercaAzione().id; },
-  interagisci: interagisci
+  interagisci: interagisci,
+  /* volo automatico: auto(true|false), mira() = il mondo nel mirino, volaSu(id) parte verso un mondo, volo() = viaggio in corso */
+  auto: function(on){ modoAuto(on); return AUTO.on; },
+  mira: function(){ return AUTO.mira && AUTO.mira.id; },
+  volaSu: function(id){ return partiAuto(PER_ID[id]); },
+  volo: function(){ return AUTO.volo ? { verso: AUTO.volo.c.id, t: +AUTO.volo.t.toFixed(2), crociera: AUTO.volo.crociera, giu: AUTO.volo.giu } : null; }
 };
 
 return {
