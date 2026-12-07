@@ -13,6 +13,8 @@
     // un solo account (Mark), creato a mano: nessuno può iscriversi da solo
     "enable_signup": false,
     "email": {
+      // link delle mail (password dimenticata) validi 15 minuti (3.94; prima un'ora)
+      "otp_expiry": 900,
       // dalla 3.93 le mail (password dimenticata) partono da Resend (mittente provvisorio onboarding@resend.dev
       // finché nemesiweb.it non è verificato su Resend, poi noreply@nemesiweb.it); la chiave dal Portachiavi:
       //   RESEND_SMTP_PASS="$(security find-generic-password -s resend-nemesiweb -w)" supabase config push --yes

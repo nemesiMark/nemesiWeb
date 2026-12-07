@@ -668,6 +668,9 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Area riservata: il Worker accetta solo le richieste da `https://nemesiweb.it` e `https://www.nemesiweb.it`; tolto `https://nemesimark.github.io`, il vecchio indirizzo del sito che non serviva più (lì ci sono anche gli altri siti e le app di Mark).
 - Worker pubblicato su Cloudflare prima del sito; controllato online: dal sito risponde, da nemesimark.github.io rifiuta con «Origine non ammessa».
 
+### 3.94 — 07/12/2026
+- **Password dimenticata, link valido 15 minuti** (richiesta di Mark; prima un'ora): `otp_expiry` 900 in `supabase/config.jsonc`, mandato su Supabase con `supabase config push`; la mail ora dice «Il link vale 15 minuti e si usa una volta sola». Dopo i 15 minuti il link porta all'area con l'avviso del link scaduto.
+
 ### 3.93 — 07/12/2026
 - **Resend per le mail del sito** (richiesta di Mark): account Resend di Mark, chiave di solo invio nel Portachiavi (`resend-nemesiweb`) e su Vercel (`RESEND_API_KEY`, `MITTENTE`). Mittente provvisorio `onboarding@resend.dev` (Resend lo lascia usare solo verso l'email dell'account, che è quella di Mark: basta per tutte e due le cose); quando `nemesiweb.it` sarà verificato su Resend (record DNS su Aruba) diventerà `noreply@nemesiweb.it` / `sito@nemesiweb.it`.
 - **Area riservata, password dimenticata**: sotto «Entra» il link «Password dimenticata?»; il servizio (`POST /api/area/recupera`) chiede a Supabase di mandare la mail all'account (Supabase ora spedisce con l'SMTP di Resend, mail in italiano nello stile di Nemesi: `supabase/templates/recupero.html`, impostazioni in `supabase/config.jsonc`). Il link della mail riapre l'area con il riquadro «Scegli la password nuova» (`POST /api/area/reimposta`, accettato solo con l'accesso che arriva dal link); dopo il cambio si entra subito, gli altri dispositivi devono entrare di nuovo. Link scaduto o già usato: avviso sotto «Entra». Un'altra mail solo dopo un minuto.
