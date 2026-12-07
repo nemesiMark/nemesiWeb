@@ -529,7 +529,20 @@ body.con-menu main:not(.login){margin-left:220px}
 .speciali{margin-top:10px;font-size:14px;color:var(--mute)}
 .speciali b{color:var(--ink)}
 .filtri{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.filtri input{max-width:240px;min-height:38px!important;margin-left:auto}
+.filtri input{max-width:240px;min-height:38px!important}
+.cerca-f{display:flex;gap:6px;align-items:center;margin-left:auto}
+.btn-filtro{position:relative;flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;border:0;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);color:#aeb6c7;cursor:pointer;transition:color 200ms ease,box-shadow 200ms ease,background-color 200ms ease}
+.btn-filtro svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.btn-filtro[aria-expanded="true"],.btn-filtro.attivo{color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc),0 0 18px -6px var(--acc)}
+@media (hover:hover) and (pointer:fine){.btn-filtro:hover{color:#fff;background:rgba(255,255,255,.09)}}
+.btn-filtro .pallino{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.pannello-f{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end;margin:0 0 12px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.pannello-f[hidden]{display:none}
+.gruppo-f{display:flex;flex-direction:column;gap:6px}
+.et-f{font:600 11px/1 var(--head);letter-spacing:.08em;text-transform:uppercase;color:#8a93a6}
+.riga-f{display:flex;gap:6px;align-items:center}
+.verso{min-height:38px;padding:0 12px;border-radius:10px;border:0;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);color:#d7dce6;font:500 13px/1 var(--head);cursor:pointer;white-space:nowrap}
+.azzera-f{margin-left:auto}
 .elenco-a li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 16px;border-top:1px solid var(--line);list-style:none;align-items:center}
 .elenco-a li:first-child{border-top:0}
 .elenco-a .tit{font-weight:600;overflow-wrap:anywhere}
@@ -608,7 +621,7 @@ a.btn{color:inherit;text-decoration:none}
   .tutti li{grid-template-columns:26px 22px 1fr}
   .tutti .az{grid-column:2/-1}
 }
-@media (max-width:560px){.oggi li{grid-template-columns:54px 1fr}.oggi .quando{grid-row:auto;grid-column:2;text-align:left;justify-self:start}.filtri input{max-width:none;margin-left:0}.elenco-a li{grid-template-columns:1fr}.elenco-a .az{grid-row:auto;grid-column:1}}
+@media (max-width:560px){.oggi li{grid-template-columns:54px 1fr}.oggi .quando{grid-row:auto;grid-column:2;text-align:left;justify-self:start}.filtri input{max-width:none}.cerca-f{margin-left:0;width:100%}.cerca-f input{flex:1}.pannello-f{padding:12px}.azzera-f{margin-left:0}.elenco-a li{grid-template-columns:1fr}.elenco-a .az{grid-row:auto;grid-column:1}}
 
 /* ================= NEMESI SPAZIO (dalla 3.88) =================
    L'area prende il mondo del sito: spazio nero-blu con stelle (canvas #cielo, js/area-effetti.js) e nebulose,
@@ -986,7 +999,16 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
     <section id="an-elenco" hidden>
       <div class="filtri">
         <div class="schede" id="an-filtri"></div>
-        <input type="search" id="an-cerca" placeholder="Cerca un titolo" aria-label="Cerca un titolo" autocomplete="off">
+        <div class="cerca-f">
+          <input type="search" id="an-cerca" placeholder="Cerca un titolo" aria-label="Cerca un titolo" autocomplete="off">
+          <button type="button" class="btn-filtro" id="an-fbtn" aria-expanded="false" aria-controls="an-fpan" aria-label="Filtra e ordina" title="Filtra e ordina"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg><span class="pallino" hidden></span></button>
+        </div>
+      </div>
+      <div class="pannello-f" id="an-fpan" hidden>
+        <div class="gruppo-f"><span class="et-f">Ordina per</span><div class="riga-f"><div class="schede" id="an-ordina"></div><button type="button" class="verso" id="an-verso"></button></div></div>
+        <div class="gruppo-f"><span class="et-f">Voto</span><div class="schede" id="an-fvoto"></div></div>
+        <div class="gruppo-f"><span class="et-f">Anno</span><div class="schede" id="an-fanno"></div></div>
+        <button type="button" class="btn azzera-f" id="an-azzera">Azzera</button>
       </div>
       <ul class="riquadro elenco-a" id="an-lista"></ul>
     </section>
@@ -1365,7 +1387,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <script src="js/vendor/sortable/Sortable.min.js"></script>
 <script src="js/area-riservata.js?v=1"></script>
 
-<script src="js/area-personale.js?v=8"></script>
+<script src="js/area-personale.js?v=9"></script>
 <script src="js/area-effetti.js"></script>
 </body>
 </html>

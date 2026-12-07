@@ -175,6 +175,58 @@
   $('an-filtri').innerHTML = FILTRI.map(function (f) { return '<button type="button" data-f="' + f[0] + '">' + f[1] + '</button>'; }).join('');
   [].forEach.call($('an-filtri').querySelectorAll('button'), function (b) { b.onclick = function () { filtroA = b.dataset.f; disegnaElenco(); }; });
   $('an-cerca').oninput = function () { disegnaElenco(); };
+  // 4.14: filtro (fascia di voto, anno) e ordine (nome, voto, anno, ultimo modificato), ricordati sul dispositivo
+  var ORDINI = [['nome', 'Nome'], ['voto', 'Voto'], ['anno', 'Anno'], ['agg', 'Ultimo modificato']];
+  var VERSO0 = { nome: 1, voto: -1, anno: -1, agg: -1 };
+  var FVOTO = [['', 'Tutti'], ['oro', '90+'], ['verde', '80-89'], ['giallo', '70-79'], ['basso', 'Sotto 70'], ['senza', 'Senza voto']];
+  var FANNO = [['', 'Tutti'], ['p2000', 'Prima del 2000'], ['2000', '2000-2009'], ['2010', '2010-2019'], ['2020', 'Dal 2020'], ['senza', 'Senza anno']];
+  var fo = mem.get('anime-filtro') || {};
+  var ordA = VERSO0[fo.ord] ? fo.ord : 'nome', versoA = fo.verso === 1 || fo.verso === -1 ? fo.verso : VERSO0[ordA], fVoto = fo.voto || '', fAnno = fo.anno || '';
+  function schede(id, voci, attivo, scegli) {
+    var el = $(id);
+    el.innerHTML = voci.map(function (v) { return '<button type="button" data-k="' + v[0] + '" aria-pressed="' + (v[0] === attivo) + '" aria-selected="' + (v[0] === attivo) + '">' + v[1] + '</button>'; }).join('');
+    [].forEach.call(el.querySelectorAll('button'), function (b) { b.onclick = function () { scegli(b.dataset.k); aggiornaFiltro(); }; });
+  }
+  function aggiornaFiltro() {
+    mem.set('anime-filtro', { ord: ordA, verso: versoA, voto: fVoto, anno: fAnno });
+    schede('an-ordina', ORDINI, ordA, function (k) { if (k === ordA) versoA = -versoA; else { ordA = k; versoA = VERSO0[k]; } });
+    schede('an-fvoto', FVOTO, fVoto, function (k) { fVoto = k; });
+    schede('an-fanno', FANNO, fAnno, function (k) { fAnno = k; });
+    $('an-verso').textContent = ordA === 'nome' ? (versoA > 0 ? 'A → Z' : 'Z → A') : ordA === 'agg' ? (versoA < 0 ? '↓ Più recenti' : '↑ Meno recenti') : (versoA < 0 ? '↓ Dal più alto' : '↑ Dal più basso');
+    var attivo = fVoto || fAnno || ordA !== 'nome' || versoA !== 1;
+    $('an-fbtn').classList.toggle('attivo', !!attivo);
+    $('an-fbtn').querySelector('.pallino').hidden = !attivo;
+    disegnaElenco();
+  }
+  function passaFiltro(a) {
+    var v = a.voto, n = a.anno;
+    if (fVoto && (fVoto === 'senza' ? v != null : v == null || fVoto !== (v >= 90 ? 'oro' : v >= 80 ? 'verde' : v >= 70 ? 'giallo' : 'basso'))) return false;
+    if (fAnno && (fAnno === 'senza' ? n : !n || fAnno !== (n < 2000 ? 'p2000' : n < 2010 ? '2000' : n < 2020 ? '2010' : '2020'))) return false;
+    return true;
+  }
+  function chiave(x) { // valore per l'ordine; per le serie: media dei voti, prima uscita, ultima modifica
+    var st = x.a ? [x.a] : x.st;
+    if (ordA === 'voto') { var vv = st.filter(function (a) { return a.voto != null; }); return vv.length ? vv.reduce(function (t, a) { return t + a.voto; }, 0) / vv.length : null; }
+    if (ordA === 'anno') { var aa = st.map(function (a) { return a.anno; }).filter(Boolean); return aa.length ? Math.min.apply(null, aa) : null; }
+    if (ordA === 'agg') { var tt = st.map(function (a) { return Date.parse(a.aggiornato || a.creato) || 0; }); return Math.max.apply(null, tt) || null; }
+    return null;
+  }
+  function ordina(voci) {
+    voci.forEach(function (x) { x.k = chiave(x); });
+    voci.sort(function (x, y) {
+      if (ordA !== 'nome') {
+        if (x.k == null && y.k != null) return 1;
+        if (y.k == null && x.k != null) return -1;
+        if (x.k !== y.k) return (x.k - y.k) * versoA;
+        return x.nome.localeCompare(y.nome, 'it');
+      }
+      return x.nome.localeCompare(y.nome, 'it') * versoA;
+    });
+  }
+  $('an-verso').onclick = function () { versoA = -versoA; aggiornaFiltro(); };
+  $('an-azzera').onclick = function () { ordA = 'nome'; versoA = 1; fVoto = ''; fAnno = ''; aggiornaFiltro(); };
+  $('an-fbtn').onclick = function () { var ap = $('an-fpan').hidden; $('an-fpan').hidden = !ap; this.setAttribute('aria-expanded', String(ap)); };
+  aggiornaFiltro();
   // 4.09: le stagioni con la stessa «serie» stanno in una riga sola che si apre al clic
   var serieAperte = {};
   function rigaAnime(a, cl, nascosta) {
@@ -203,7 +255,7 @@
   function disegnaElenco() {
     [].forEach.call($('an-filtri').querySelectorAll('button'), function (b) { b.setAttribute('aria-selected', String(b.dataset.f === filtroA)); });
     var q = $('an-cerca').value.trim().toLowerCase();
-    var l = anime.filter(function (a) { return (filtroA === 'tutti' || a.stato === filtroA) && (!q || a.titolo.toLowerCase().indexOf(q) >= 0 || (a.serie || '').toLowerCase().indexOf(q) >= 0); });
+    var l = anime.filter(function (a) { return (filtroA === 'tutti' || a.stato === filtroA) && passaFiltro(a) && (!q || a.titolo.toLowerCase().indexOf(q) >= 0 || (a.serie || '').toLowerCase().indexOf(q) >= 0); });
     if (!l.length) { $('an-lista').innerHTML = '<li class="vuoto">' + (anime.length ? 'Nessun anime qui.' : 'Non hai ancora aggiunto anime: tocca «+ Anime».') + '</li>'; return; }
     // raggruppa: una serie con almeno due stagioni nell'elenco diventa una riga sola
     var gruppi = {}, voci = [];
@@ -213,7 +265,7 @@
       if (k && gruppi[k].length > 1) { if (gruppi[k].vista) return; gruppi[k].vista = true; voci.push({ nome: k, st: gruppi[k].sort(perAnno) }); }
       else voci.push({ nome: a.titolo, a: a });
     });
-    voci.sort(function (x, y) { return x.nome.localeCompare(y.nome, 'it'); });
+    ordina(voci);
     $('an-lista').innerHTML = voci.map(function (x) {
       if (x.a) return rigaAnime(x.a);
       var ap = !!(q || serieAperte[x.nome]);
