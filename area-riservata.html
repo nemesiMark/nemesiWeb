@@ -554,6 +554,11 @@ dialog select:focus,dialog input:focus,dialog textarea:focus{outline:none;border
 .barra-pref.in-modifica>a,.barra-pref.in-modifica>.cart{border-style:dashed;border-color:var(--ink);cursor:grab}
 .barra-pref.in-modifica>a::after,.barra-pref.in-modifica>.cart::after{content:"✎";position:absolute;top:8px;right:10px;font-size:15px;color:var(--mute)}
 .barra-pref .sortable-ghost{opacity:.35}
+#pr-barra .sposta{display:none;position:absolute;z-index:2;bottom:6px;width:30px;height:30px;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;line-height:1;cursor:pointer}
+#pr-barra .sposta.prima{left:6px}#pr-barra .sposta.dopo{right:6px}
+#pr-barra.in-modifica .sposta{display:flex}
+#pr-barra .sposta.fine{visibility:hidden}
+#pr-barra .sposta:hover{border-color:var(--ink)}
 .pr-aiuto{margin:0 0 10px;color:var(--mute);font-size:14px}
 #pr-modifica[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 @media (prefers-reduced-motion:reduce){.barra-pref>a,.barra-pref>.cart{transition:none}.barra-pref>a:hover,.barra-pref>.cart:hover{transform:none}}
@@ -785,6 +790,8 @@ label{color:#c9d0de}
 @media (hover:hover) and (pointer:fine){.tendina a:hover{background:rgba(240,180,136,.14)}}
 #pr-modifica[aria-pressed="true"]{background:var(--rame);color:#2a1205;border-color:var(--rame);box-shadow:0 0 24px -4px rgba(240,180,136,.8)}
 .pr-aiuto{color:#c9b29e}
+#pr-barra .sposta{background:rgba(10,12,18,.85);border-color:rgba(240,180,136,.45);color:#f0b488}
+#pr-barra .sposta:hover{background:rgba(240,180,136,.2);border-color:#f0b488}
 
 /* ---------- Note (3.95): fogli di vetro con il filo turchese, le fissate in cima ---------- */
 #no-cerca{max-width:260px;min-height:40px;margin-left:auto}
@@ -993,7 +1000,7 @@ input.codice{letter-spacing:.3em;font:600 20px/1 ui-monospace,Menlo,monospace;te
       <button class="btn pri" type="button" id="pr-nuovo">+ Link</button>
     </div>
     <p class="stato" id="pr-stato" aria-live="polite"></p>
-    <p class="pr-aiuto" id="pr-aiuto" hidden>Tocca un quadrato per cambiarlo o eliminarlo, trascinalo per spostarlo. Dentro una cartella, tocca un link per cambiarlo.</p>
+    <p class="pr-aiuto" id="pr-aiuto" hidden>Tocca un quadrato per cambiarlo o eliminarlo. Per cambiare l'ordine usa le frecce ‹ › (prima, dopo) oppure trascinalo. Dentro una cartella, tocca un link per cambiarlo.</p>
     <div class="barra-pref" id="pr-barra" aria-label="Barra dei preferiti"></div>
   </div>
 </main>
