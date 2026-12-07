@@ -45,7 +45,7 @@ Verifiche (server sempre in background e poi chiuso; Node in `~/.local/lib/node/
 - Area riservata: dalla 3.81 non segue più alla lettera il modello **ar 1.0** (stesse regole e stessa pagina, ma servizio su Vercel + Supabase invece del Worker con GitHub, e in più le sezioni personali). Prima seguiva il modello ar 1.0 della skill `area-ris` (`~/.claude/skills/area-ris/modello`, siti in `SITI.md`). Ogni correzione o miglioria all'area va prima nel modello, poi qui; verifica con `bash ~/.claude/skills/area-ris/strumenti/verifica.sh .` e, se cambia il Worker, `npx wrangler deploy` da `worker/` prima del push.
 
 ## In sospeso
-- **Game Mode (3.90)**: Mark lo prova e dice come gli sembrano pilota, comandi, velocità, camera e suoni (tutto si regola dalle costanti in testa a `mondi/gioco.js`).
+- **Game Mode (3.90, guida rifatta nella 3.91: A D girano)**: Mark lo prova e dice come gli sembrano pilota, comandi, velocità di rotazione, camera e suoni (tutto si regola dalle costanti in testa a `mondi/gioco.js`).
 - **Dopo il passaggio a Vercel (3.87)**: con l'ok di Mark spegnere GitHub Pages e il Worker di Cloudflare, togliere `worker/` e `pubblica.yml`, aggiornare `SITI.md` della skill area-ris (Nemesi non segue più alla lettera ar 1.0).
 - Bio (3.66): testi e foto sono provvisori (la foto è una sagoma), Mark li cambia dall'area riservata (pianeta, posizione e pannello gli piacciono).
 - Vulcani della lava (3.69): chiedere a Mark come gli sembrano dal vero (eruzioni più alte o più frequenti, colate più o meno accese).

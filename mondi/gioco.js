@@ -1,7 +1,7 @@
 /* Game Mode di Nemesi (dalla 3.90): si carica solo quando si accende lo switch «Game» nella barra (mondi/mondi.js, caricaGioco()).
    Il pilota, personaggio originale di Nemesi (mondi/pilota.bin, fatto in Blender da mondi/blender/pilota.py: armatura grafite e
    bianco perla, visiera a fascia, luci verdi), vola fra i mondi con i propulsori nei palmi e sotto gli stivali.
-   Comandi: Spazio propulsori (sale), W A S D o frecce direzioni, Maiuscole turbo, C scende, E interagisce, Esc esce, M audio;
+   Comandi: Spazio propulsori (sale), W S (o frecce) avanti e indietro, A D (o frecce) gira, Maiuscole turbo, C scende, E interagisce, Esc esce, M audio;
    trascinando sullo schermo si gira la visuale, con la rotella la si avvicina. Sul telefono: leva a sinistra, tasti a destra.
    Fisica: gravità dei mondi (forte vicino alla superficie, sparisce lontano), atterraggio e camminata sulla superficie, i mondi che
    girano si portano dietro il pilota; nello spazio aperto si va dove guarda la camera.
@@ -24,6 +24,8 @@ var HP = 0.07;                         // altezza del pilota nella scena (i mond
 var A_ARIA = 1.25, A_SPAZIO = 1.5;     // accelerazione con le direzioni: vicino ai mondi, nello spazio aperto
 var A_SU = 1.05, A_GIU = 0.95;         // propulsori: in su (oltre la gravità), in giù
 var V_ARIA = 0.55, V_SPAZIO = 1.6, V_CAMMINA = 0.13, V_SU = 0.8, TURBO = 2.3;
+var GIRO = 2.1, GIRO_TERRA = 2.6;      // A D (frecce, leva): quanto si gira, in radianti al secondo (dalla 3.91)
+var PRESA = 3.2;                       // in volo, quanto si frena lo scivolare di lato quando si va in una direzione (dalla 3.91)
 var PIEDI = 0;                         // dal bacino alle suole (si calcola dal modello)
 var OY = 0.05;                         // il pilota un poco sotto il centro dello schermo
 var PITCH0 = -0.3;                     // inclinazione normale della camera (guarda un poco in giù sul pilota)
@@ -414,14 +416,16 @@ var QB = new Q4(), QT = new Q4(), mB = new THREE.Matrix4(), axX = new V3();
 var terra = false, terraC = null, terraN = new V3(0, 1, 0), terraK = 0, voloK = 0, rollK = 0, virata = 0;
 var spintaK = 0, turboK = 0, energia = 1, sospeso = 0, atterraK = 0, passoF = 0, caldo = 0, orologio = 0;
 var corpo = CORPI[0], gVec = new V3(), gNuova = new V3(), wP = 1;
-var IN = { su: 0, giu: 0, ava: 0, ind: 0, sx: 0, dx: 0, turbo: 0, levaX: 0, levaY: 0, tSu: 0, tGiu: 0, tTurbo: 0 };
+var IN = { su: 0, giu: 0, ava: 0, ind: 0, sx: 0, dx: 0, turbo: 0, levaX: 0, levaY: 0, padX: 0, padY: 0, tSu: 0, tGiu: 0, tTurbo: 0 };
 var CF = new V3(0, 0, -1), PITCH = -0.32, DIST = 0.33, trascina = null, ultimoTrascina = -10, CAMP = new V3(), CAMT = new V3(), camPronta = false;
+var giroK = 0;
 var cool = {}, visto = {}, tlEntrata = null, tlUscita = null, ultimoPulv = 0;
 
 function comandi(){
-  var ix = clamp(IN.dx - IN.sx + IN.levaX, -1, 1), iz = clamp(IN.ava - IN.ind + IN.levaY, -1, 1);
+  /* dalla 3.91 A D, frecce e leva del telefono girano il pilota (e la visuale con lui); di lato si va solo con la levetta sinistra del gamepad */
+  var gira = clamp(IN.dx - IN.sx + IN.levaX, -1, 1), ix = clamp(IN.padX, -1, 1), iz = clamp(IN.ava - IN.ind + IN.levaY + IN.padY, -1, 1);
   var iy = clamp(IN.su + IN.tSu - IN.giu - IN.tGiu, -1, 1);
-  return { ix: ix, iz: iz, iy: iy, turbo: IN.turbo || IN.tTurbo };
+  return { gira: gira, ix: ix, iz: iz, iy: iy, turbo: IN.turbo || IN.tTurbo };
 }
 function gravita(p, out){
   out.set(0, 0, 0); var best = CORPI[0], bestG = -1;
@@ -448,6 +452,13 @@ function fisica(dt){
   var gl = gVec.length();
   wP = ss(0.03, 0.2, gl);   // 1 = vicino a un mondo (si vola sul piano locale), 0 = spazio aperto (si va dove guarda la camera)
   if (gl > 1e-4){ tmp.copy(gVec).multiplyScalar(-1 / gl); SU.lerp(tmp, smorza(0.4 + 4 * wP, dt)).normalize(); }
+  /* girare: visuale e pilota insieme, con un attimo di avvio e di arresto (niente scatti) */
+  giroK += (k.gira - giroK) * smorza(9, dt);
+  if (Math.abs(giroK) > 1e-4){
+    var ga = -giroK * (terra ? GIRO_TERRA : GIRO) * dt;
+    CF.applyAxisAngle(SU, ga); H.applyAxisAngle(SU, ga);
+    if (!terra){ var vs = VEL.dot(SU); tmp.copy(VEL).addScaledVector(SU, -vs).applyAxisAngle(SU, ga * 0.85); VEL.copy(tmp).addScaledVector(SU, vs); }   // in volo anche la velocità curva
+  }
   /* direzione voluta: sul piano locale (relativa alla camera) o, nello spazio, lungo lo sguardo */
   CF.addScaledVector(SU, -CF.dot(SU)); if (CF.lengthSq() < 1e-8) CF.copy(H); CF.normalize();
   var dx = tmp2.crossVectors(CF, SU).normalize();
@@ -477,6 +488,12 @@ function fisica(dt){
     VEL.addScaledVector(acc, dt);
     var vv = VEL.dot(SU), hv = tmp.copy(VEL).addScaledVector(SU, -vv);
     hv.multiplyScalar(Math.exp(-(muove ? 0.35 : mix(0.4, 1.0, wP)) * dt));
+    /* presa: quando si va in una direzione, la parte di velocità di lato si spegne in fretta (le curve tengono) */
+    if (muove && dl > 0.05){
+      tmp2.copy(dir).addScaledVector(SU, -dir.dot(SU)); var l2 = tmp2.length();
+      if (l2 > 1e-4){ tmp2.multiplyScalar(1 / l2); var avanti = hv.dot(tmp2); tmp3.copy(hv).addScaledVector(tmp2, -avanti);
+        hv.addScaledVector(tmp3, -smorza(PRESA * mix(0.6, 1, wP), dt)); if (avanti < 0) hv.addScaledVector(tmp2, -avanti * smorza(PRESA * 0.6, dt)); }
+    }
     vv *= Math.exp(-(sospeso > 0 ? 3 : k.iy !== 0 ? 0.5 : 0.12 + 0.3 * (1 - wP)) * dt);
     var vmaxH = mix(V_SPAZIO, V_ARIA, wP) * (1 + tk * (TURBO - 1));
     var lh = hv.length(); if (lh > vmaxH) hv.multiplyScalar(mix(1, vmaxH / lh, smorza(5, dt)));
@@ -674,9 +691,10 @@ function posaCamera(out){
 var POSA = { pos: new V3(), tgt: new V3() };
 function telecamera(dt){
   CF.addScaledVector(SU, -CF.dot(SU)); if (CF.lengthSq() < 1e-8) CF.copy(H); CF.normalize();
-  /* la camera torna piano dietro al pilota quando si muove (se non la si sta girando a mano) */
+  /* la camera torna piano dietro al pilota quando va di lato con la levetta del gamepad (con A D gira già con lui: dalla 3.91
+     niente più inseguimento, che si metteva contro le curve) */
   var hv = tmp.copy(VEL).addScaledVector(SU, -VEL.dot(SU)), lh = hv.length();
-  if (!trascina && orologio - ultimoTrascina > 1.2 && lh > 0.06 && wP > 0.3 && !pannello){
+  if (Math.abs(IN.padX) > 0.05 && !trascina && orologio - ultimoTrascina > 1.2 && lh > 0.06 && wP > 0.3 && !pannello){
     hv.multiplyScalar(1 / lh);
     var ang = Math.atan2(tmp2.crossVectors(CF, hv).dot(SU), CF.dot(hv));
     if (Math.abs(ang) < 2.3) CF.applyAxisAngle(SU, ang * smorza(1.3 * Math.min(1, lh / 0.35), dt));
@@ -987,7 +1005,7 @@ var hud = (function(){
         SU_ + '<path d="M11 5 6 9H3v6h3l5 4V5Z"/><path class="on" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="off" d="m16 9 6 6M22 9l-6 6"/></svg></button></div>' +
     '<button class="gm-azione" type="button"><kbd>E</kbd><span></span></button>' +
     '<div class="gm-msg" role="status" aria-live="polite"></div>' +
-    '<div class="gm-tasti"><span><kbd>Spazio</kbd><em>Propulsori</em></span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><em>Direzioni</em></span>' +
+    '<div class="gm-tasti"><span><kbd>Spazio</kbd><em>Propulsori</em></span><span><kbd>W</kbd><kbd>S</kbd><em>Avanti, indietro</em></span><span><kbd>A</kbd><kbd>D</kbd><em>Gira</em></span>' +
       '<span><kbd>⇧</kbd><em>Turbo</em></span><span><kbd>C</kbd><em>Scendi</em></span><span><kbd>E</kbd><em>Interagisci</em></span>' +
       '<span><kbd>Mouse</kbd><em>Visuale</em></span><span><kbd>Esc</kbd><em>Esci</em></span></div>' +
     '<div class="gm-aiuto"><kbd>H</kbd></div>' +
@@ -1136,7 +1154,7 @@ var PAD = { attivo: false, x: 0, s: 0 };
 function leggiPad(dt){
   var pads = null; try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (e){}
   var gp = null; if (pads) for (var i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected){ gp = pads[i]; break; }
-  if (!gp){ if (PAD.attivo){ PAD.attivo = false; IN.levaX = IN.levaY = IN.tSu = IN.tGiu = IN.tTurbo = 0; } return; }
+  if (!gp){ if (PAD.attivo){ PAD.attivo = false; IN.levaX = IN.levaY = IN.padX = IN.padY = IN.tSu = IN.tGiu = IN.tTurbo = 0; } return; }
   function z(v){ v = v || 0; return Math.abs(v) < 0.16 ? 0 : (v - (v > 0 ? 0.16 : -0.16)) / 0.84; }
   function b(k){ return gp.buttons[k] && gp.buttons[k].pressed ? 1 : 0; }
   var lx = z(gp.axes[0]), ly = z(gp.axes[1]), rx = z(gp.axes[2]), ry = z(gp.axes[3]);
@@ -1144,7 +1162,7 @@ function leggiPad(dt){
   if (!usa && !PAD.attivo) return;
   PAD.attivo = true;
   if (stato !== 'gioco' || pannello){ if (b(9) && !PAD.s && stato === 'gioco') chiudiPannello(); PAD.s = b(9); return; }
-  if (levaId === null){ IN.levaX = lx; IN.levaY = -ly; }
+  IN.padX = lx; IN.padY = -ly;
   IN.tSu = Math.max(b(0), b(7)); IN.tGiu = Math.max(b(1), b(6)); IN.tTurbo = Math.max(b(4), b(5));
   if (rx || ry){ CF.applyAxisAngle(SU, -rx * 2.4 * dt); PITCH = clamp(PITCH - ry * 1.7 * dt, -1.3, 0.75); ultimoTrascina = orologio; }
   var x = Math.max(b(2), b(3)); if (x && !PAD.x) interagisci(); PAD.x = x;
