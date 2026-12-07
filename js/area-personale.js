@@ -158,24 +158,11 @@
     $('an-lista').innerHTML = l.map(function (a) {
       var usc = a.uscita === 'data' ? (a.data ? dataIt(a.data) : 'data da decidere') : (a.giorno ? GIORNI[a.giorno - 1] : '');
       var det = [usc + (a.ora ? ' ' + hhmm(a.ora) : ''), a.piattaforma, episodi(a)].filter(Boolean).join(' · ');
-      var piu = a.stato !== 'finito' && (a.ep_totali == null || (a.ep_visti || 0) < a.ep_totali);
       return '<li><span class="tit"><span class="etich ' + a.stato + '">' + STATI[a.stato] + '</span>' + esc(a.titolo) + '</span>' +
         '<span class="det">' + esc(det) + '</span><span class="az">' +
-        (piu ? '<button class="btn" type="button" data-piu="' + a.id + '" title="Ho visto un episodio in più">+1 ep.</button>' : '') +
         '<button class="btn" type="button" data-mod="' + a.id + '">Modifica</button></span></li>';
     }).join('');
     [].forEach.call($('an-lista').querySelectorAll('[data-mod]'), function (b) { b.onclick = function () { apriAnime(b.dataset.mod); }; });
-    [].forEach.call($('an-lista').querySelectorAll('[data-piu]'), function (b) {
-      b.onclick = function () {
-        var a = anime.filter(function (x) { return x.id === b.dataset.piu; })[0]; if (!a) return;
-        b.disabled = true;
-        var v = (a.ep_visti || 0) + 1, cambi = { ep_visti: v, aggiornato: new Date().toISOString() };
-        if (a.ep_totali && v >= a.ep_totali) cambi.stato = 'finito';
-        sb('/rest/v1/anime?id=eq.' + a.id, 'PATCH', cambi, { Prefer: 'return=minimal' })
-          .then(function () { Object.assign(a, cambi); disegnaAnime(); stato($('an-stato'), 'ok', cambi.stato ? '«' + a.titolo + '» finito!' : '«' + a.titolo + '»: visti ' + v); })
-          .catch(function (e) { b.disabled = false; stato($('an-stato'), 'err', e.message); });
-      };
-    });
   }
   // il conto alla rovescia si aggiorna da solo
   setInterval(function () { if (dentro && caricati.anime) disegnaAnimeSeServe(); }, 30000);

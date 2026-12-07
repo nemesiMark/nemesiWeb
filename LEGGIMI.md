@@ -676,6 +676,9 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.01 — 07/12/2026
+- **Area riservata, Anime**: tolto il pulsante «+1 ep.» dall'elenco (richiesta di Mark); accanto a ogni anime resta solo «Modifica», dove si cambiano anche gli episodi visti. Tolto da `js/area-personale.js` insieme al suo codice.
+
 ### 4.00 — 07/12/2026
 - **Bio senza le quattro tappe** (richiesta di Mark): tolto il percorso (Gli inizi, I siti, App e giochi, Oggi); sotto la foto resta solo il pulsante «Parliamo del tuo progetto». Tolti da `index.html` (elenco e CSS `.tappe`) e da `data/testi.json` (index-t049…t056); su Supabase con la migrazione `20261207200000_bio_senza_tappe.sql`, applicata.
 
