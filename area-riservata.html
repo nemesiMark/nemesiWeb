@@ -846,6 +846,14 @@ dialog h2{color:#fff}
 @media (hover:hover) and (pointer:fine){.login .dimenticata:hover{color:var(--acc)}}
 .login .info{color:var(--acc);font-size:14px;line-height:1.45;margin:12px 0 0;min-height:0}
 .login .info:empty{display:none}
+/* 3.98: codice di Google Authenticator */
+.riga-codice{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.1);font-size:14px;color:#a7b0c2}
+.riga-codice b{color:#fff;font-weight:600}
+.riga-codice .btn{margin-left:auto}
+#d-codice p{font-size:14px;line-height:1.5;margin-bottom:12px;color:#c9cfdb}
+#cod-qr{display:block;width:210px;height:210px;margin:6px auto 14px;padding:10px;background:#fff;border-radius:6px}
+#cod-segreto{display:block;margin-top:4px;font:600 14px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.06em;word-break:break-all;user-select:all;color:var(--acc)}
+input.codice{letter-spacing:.3em;font:600 20px/1 ui-monospace,Menlo,monospace;text-align:center}
 </style>
 </head>
 <body>
@@ -880,6 +888,10 @@ dialog h2{color:#fff}
       <label for="pw">Password</label>
       <input type="password" id="pw" autocomplete="current-password" required>
       <button class="mostra" type="button" id="mostra" aria-pressed="false">Mostra</button>
+    </div>
+    <div class="campo" id="campo-codice" hidden>
+      <label for="codice">Codice di Google Authenticator</label>
+      <input type="text" class="codice" id="codice" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
     </div>
     <p class="errore" id="err-login" role="alert"></p>
     <button class="btn pri" type="submit" id="entra">Entra</button>
@@ -1189,6 +1201,31 @@ dialog h2{color:#fff}
       <button class="btn" type="button" id="pw-annulla">Annulla</button>
       <button class="btn pri" type="submit" id="pw-ok">Cambia password</button>
     </div>
+    <p class="riga-codice">Codice di Google Authenticator: <b id="cod-stato">…</b><button class="btn" type="button" id="apri-codice" hidden>Attiva</button></p>
+  </form>
+</dialog>
+
+<dialog id="d-codice" aria-labelledby="cod-t">
+  <form id="f-codice" method="dialog" novalidate>
+    <h2 id="cod-t">Google Authenticator</h2>
+    <div id="cod-nuovo">
+      <p>Apri Google Authenticator, tocca «+» e inquadra il QR. Poi scrivi qui sotto il codice di 6 cifre che compare nell'app.</p>
+      <img id="cod-qr" alt="QR da inquadrare con Google Authenticator" width="210" height="210">
+      <p>Se non puoi inquadrarlo, nell'app scegli «Inserisci una chiave di configurazione» e scrivi questa chiave. Conservala anche nel Portachiavi: serve se cambi telefono.<span id="cod-segreto"></span></p>
+    </div>
+    <div id="cod-attivo" hidden>
+      <p>Il codice è attivo: per entrare servono la password e il codice che vedi in Google Authenticator.</p>
+      <p>Per toglierlo scrivi il codice che vedi adesso.</p>
+    </div>
+    <div class="campo">
+      <label for="cod-in">Codice di 6 cifre</label>
+      <input type="text" class="codice" id="cod-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+    </div>
+    <p class="errore" id="err-codice" role="alert"></p>
+    <div class="azioni">
+      <button class="btn" type="button" id="cod-annulla">Annulla</button>
+      <button class="btn pri" type="submit" id="cod-ok">Attiva</button>
+    </div>
   </form>
 </dialog>
 
@@ -1303,7 +1340,7 @@ dialog h2{color:#fff}
     }); }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
         if (r.status === 401 && percorso !== '/login') { esci(); throw new Error('Accesso scaduto, entra di nuovo'); }
-        if (!r.ok) { var e = new Error(d.errore || 'Errore ' + r.status); e.conflitto = !!d.conflitto; throw e; }
+        if (!r.ok) { var e = new Error(d.errore || 'Errore ' + r.status); e.conflitto = !!d.conflitto; e.serveCodice = !!d.serveCodice; throw e; }
         return d;
       });
     }, function () { throw new Error('Nessuna connessione, riprova'); });
@@ -1344,11 +1381,26 @@ dialog h2{color:#fff}
   $('f-login').onsubmit = function (e) {
     e.preventDefault();
     var pw = $('pw').value; if (!pw) { $('err-login').textContent = 'Scrivi la password'; $('pw').focus(); return; }
-    $('entra').disabled = true; $('entra').textContent = 'Controllo…'; $('err-login').textContent = '';
-    chiama('/login', { password: pw }).then(function (d) {
-      ricorda(d); carica();
-    }).catch(function (err) { $('err-login').textContent = err.message; $('pw').select(); })
-      .then(function () { $('entra').disabled = false; $('entra').textContent = 'Entra'; });
+    var cod = $('campo-codice').hidden ? '' : $('codice').value.replace(/\s/g, '');
+    if (!$('campo-codice').hidden && !cod) { $('err-login').textContent = 'Scrivi il codice di Google Authenticator'; $('codice').focus(); return; }
+    $('entra').disabled = true; $('entra').textContent = 'Controllo…'; $('err-login').textContent = ''; $('info-login').textContent = '';
+    chiama('/login', cod ? { password: pw, codice: cod } : { password: pw }).then(function (d) {
+      $('codice').value = ''; mem.set('ar-codice', !!cod); ricorda(d); carica();
+    }).catch(function (err) {
+      if (err.serveCodice) { // 3.98: la password è giusta, serve anche il codice
+        mem.set('ar-codice', true); $('campo-codice').hidden = false; $('codice').value = '';
+        if (cod) $('err-login').textContent = err.message; else $('info-login').textContent = 'Scrivi il codice di 6 cifre che vedi in Google Authenticator';
+        $('codice').focus(); return;
+      }
+      $('err-login').textContent = err.message;
+      if (cod && /[Cc]odice/.test(err.message)) $('codice').select(); else $('pw').select();
+    }).then(function () { $('entra').disabled = false; $('entra').textContent = 'Entra'; });
+  };
+  // con il codice attivo il campo c'è già; alla sesta cifra si entra da soli
+  $('campo-codice').hidden = !mem.get('ar-codice');
+  $('codice').oninput = function () {
+    this.value = this.value.replace(/\D/g, '').slice(0, 6);
+    if (this.value.length === 6 && $('pw').value && !$('entra').disabled) $('f-login').requestSubmit();
   };
 
   /* testi e foto che si vedono davvero in ogni pagina (letti dalle pagine del sito): così una pagina che ripete
@@ -2841,7 +2893,7 @@ dialog h2{color:#fff}
   var dpw = $('d-pw');
   $('apri-pw').onclick = function () {
     $('f-pw').reset(); $('err-pw').textContent = ''; mostraPw(false);
-    dpw.showModal(); $('pw-att').focus();
+    dpw.showModal(); $('pw-att').focus(); statoCodice();
   };
   $('pw-annulla').onclick = function () { dpw.close(); };
   function mostraPw(v) { ['pw-att', 'pw-nuova', 'pw-ripeti'].forEach(function (id) { $(id).type = v ? 'text' : 'password'; }); }
@@ -2857,7 +2909,7 @@ dialog h2{color:#fff}
     var T = { ok: 'Password cambiata correttamente', okP: 'Da ora entra con la password nuova. Su questo dispositivo resti dentro; sugli altri bisogna entrare di nuovo.', no: 'Password non cambiata' };
     var minimo = new Promise(function (r) { setTimeout(r, 1500); }); // la barra si vede scorrere anche se il servizio risponde subito
     Promise.all([chiama('/password', { attuale: att, nuova: nuova }), minimo]).then(function (a) {
-      ricorda(a[0]);
+      if (!a[0].resta) ricorda(a[0]); // con il codice attivo si resta con l'accesso di adesso
       $('f-pw').reset(); fineSalva(true, '', null, T);
     }).catch(function (er) {
       minimo.then(function () { // si torna alla finestra della password con quello che era scritto
@@ -2865,6 +2917,50 @@ dialog h2{color:#fff}
         $('sv-riprova').textContent = 'Correggi';
       });
     });
+  };
+
+  /* ---------- codice di Google Authenticator (3.98) ----------
+     Si attiva dalla finestra della password: il servizio prepara il QR (Supabase, MFA TOTP), Mark lo inquadra
+     con l'app e conferma con il primo codice. Da lì per entrare servono password e codice. */
+  var dcod = $('d-codice'), codAttivo = false, codId = null;
+  function statoCodice() {
+    $('cod-stato').textContent = '…'; $('apri-codice').hidden = true;
+    chiama('/mfa').then(function (d) {
+      codAttivo = !!d.attivo; mem.set('ar-codice', codAttivo);
+      $('cod-stato').textContent = codAttivo ? 'attivo' : 'non attivo';
+      $('apri-codice').textContent = codAttivo ? 'Togli' : 'Attiva'; $('apri-codice').hidden = false;
+    }).catch(function () { $('cod-stato').textContent = 'non disponibile'; });
+  }
+  $('apri-codice').onclick = function () {
+    var b = this; $('f-codice').reset(); $('err-codice').textContent = '';
+    $('cod-nuovo').hidden = codAttivo; $('cod-attivo').hidden = !codAttivo;
+    $('cod-ok').textContent = codAttivo ? 'Togli il codice' : 'Attiva'; $('cod-ok').disabled = false;
+    if (codAttivo) { dpw.close(); dcod.showModal(); $('cod-in').focus(); return; }
+    b.disabled = true; b.textContent = 'Preparo il QR…';
+    chiama('/mfa-nuova', {}).then(function (d) {
+      codId = d.id; var q = String(d.qr || ''), i = q.indexOf(',');
+      $('cod-qr').src = q.indexOf('<svg') > 0 ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(q.slice(i + 1)) : q; $('cod-segreto').textContent = d.segreto;
+      dpw.close(); dcod.showModal(); $('cod-in').focus();
+    }).catch(function (er) { $('err-pw').textContent = er.message; })
+      .then(function () { b.disabled = false; b.textContent = 'Attiva'; });
+  };
+  $('cod-annulla').onclick = function () { dcod.close(); };
+  dcod.addEventListener('close', function () { $('cod-qr').removeAttribute('src'); $('cod-segreto').textContent = ''; });
+  $('cod-in').oninput = function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); };
+  $('f-codice').onsubmit = function (e) {
+    e.preventDefault();
+    var c = $('cod-in').value;
+    if (c.length !== 6) { $('err-codice').textContent = 'Il codice ha 6 cifre'; $('cod-in').focus(); return; }
+    var ok = $('cod-ok'), testo = ok.textContent; ok.disabled = true; ok.textContent = 'Controllo…'; $('err-codice').textContent = '';
+    var togli = codAttivo;
+    chiama(togli ? '/mfa-togli' : '/mfa-conferma', togli ? { codice: c } : { id: codId, codice: c }).then(function (d) {
+      if (d.token) ricorda(d); // accesso nuovo, fatto anche con il codice
+      codAttivo = !togli; mem.set('ar-codice', codAttivo); dcod.close();
+      fineSalva(true, '', null, togli
+        ? { ok: 'Codice tolto', okP: 'Da ora per entrare basta la password.', no: '' }
+        : { ok: 'Codice attivo', okP: 'Da ora per entrare servono la password e il codice di Google Authenticator. Sugli altri dispositivi bisogna entrare di nuovo.', no: '' });
+    }).catch(function (er) { $('err-codice').textContent = er.message; $('cod-in').select(); })
+      .then(function () { ok.disabled = false; ok.textContent = testo; });
   };
 
   /* ---------- password dimenticata (3.93) ----------
@@ -2889,7 +2985,12 @@ dialog h2{color:#fff}
     if (err) { $('err-nuova').textContent = err[0]; $(err[1]).focus(); return; }
     $('nu-ok').disabled = true; $('nu-ok').textContent = 'Salvataggio…'; $('err-nuova').textContent = '';
     chiama('/reimposta', { nuova: nuova }).then(function (d) {
-      ricorda(d); $('f-nuova').reset(); dnu.close(); carica();
+      $('f-nuova').reset(); dnu.close();
+      if (d.serveCodice) { // 3.98: con il codice attivo si entra con password nuova e codice
+        esci(); mem.set('ar-codice', true); $('campo-codice').hidden = false;
+        $('info-login').textContent = 'Password cambiata: entra con la password nuova e il codice di Google Authenticator'; $('pw').focus(); return;
+      }
+      ricorda(d); carica();
     }).catch(function (er) {
       if (!token) { dnu.close(); $('err-login').textContent = 'Il link della mail è scaduto: chiedine uno nuovo con «Password dimenticata?»'; return; }
       $('err-nuova').textContent = er.message;

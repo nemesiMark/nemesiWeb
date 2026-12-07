@@ -11,6 +11,10 @@
  * di Supabase Storage. Dopo un salvataggio si chiede a Vercel di ripubblicare il sito (DEPLOY_HOOK):
  * scripts/build_vercel.py legge i contenuti da Supabase e li scrive nella pagina.
  *
+ * Dalla 3.98 il codice di Google Authenticator (MFA TOTP di Supabase): se l'account ha un codice attivo, per entrare
+ * servono password e codice (POST /api/area/login con «codice»), e tutto il resto vuole un accesso «aal2»
+ * (anche le regole RLS: migrazione 20261207150000_codice.sql). GET /api/area/mfa · POST /mfa-nuova · /mfa-conferma · /mfa-togli.
+ *
  * Variabili su Vercel:  AREA_EMAIL (email dell'account)   DEPLOY_HOOK (indirizzo del Deploy Hook)
  * Nessuna chiave segreta: le scritture passano con il token di Mark e le regole RLS di Supabase.
  */
@@ -41,17 +45,24 @@ export default async function handler(req, res) {
     if (req.method === "POST" && azione === "rinnova") return manda(res, 200, await rinnova(req.body || {}));
     if (req.method === "POST" && azione === "recupera") return manda(res, 200, await recupera(req));
     const token = (req.headers.authorization || "").replace(/^Bearer /, "");
-    if (!token || !(await utente(token))) return manda(res, 401, { errore: "Accesso scaduto, entra di nuovo" });
+    const u = token ? await utente(token) : null;
+    if (!u) return manda(res, 401, { errore: "Accesso scaduto, entra di nuovo" });
+    // con il codice attivo serve un accesso fatto anche con il codice (tranne per la password nuova dal link della mail)
+    if (fattore(u) && livello(token) !== "aal2" && azione !== "reimposta") return manda(res, 401, { errore: "Accesso scaduto, entra di nuovo" });
     if (req.method === "GET" && azione === "contenuti") return manda(res, 200, await statoAttuale(token));
     if (req.method === "GET" && azione === "spazio") return manda(res, 200, await spazio(token));
     if (req.method === "POST" && azione === "salva") return manda(res, 200, await salva(req.body || {}, token));
     if (req.method === "POST" && azione === "password") return manda(res, 200, await cambiaPassword(req.body || {}, token));
-    if (req.method === "POST" && azione === "reimposta") return manda(res, 200, await reimposta(req.body || {}, token));
+    if (req.method === "POST" && azione === "reimposta") return manda(res, 200, await reimposta(req.body || {}, token, u));
+    if (req.method === "GET" && azione === "mfa") return manda(res, 200, { attivo: !!fattore(u) });
+    if (req.method === "POST" && azione === "mfa-nuova") return manda(res, 200, await mfaNuova(token, u));
+    if (req.method === "POST" && azione === "mfa-conferma") return manda(res, 200, await mfaConferma(req.body || {}, token, u));
+    if (req.method === "POST" && azione === "mfa-togli") return manda(res, 200, await mfaTogli(req.body || {}, token, u));
     return manda(res, 404, { errore: "Indirizzo non valido" });
   } catch (e) {
     const stato = (e && e.stato) || 500; // 401 = password sbagliata o accesso scaduto (la pagina lo distingue)
     if (!(e && e.utente)) console.error(e);
-    return manda(res, stato, { errore: e && e.utente ? e.message : "Errore del servizio, riprova tra poco", ...(e && e.conflitto ? { conflitto: true } : {}) });
+    return manda(res, stato, { errore: e && e.utente ? e.message : "Errore del servizio, riprova tra poco", ...(e && e.conflitto ? { conflitto: true } : {}), ...(e && e.serveCodice ? { serveCodice: true } : {}) });
   }
 }
 
@@ -77,7 +88,16 @@ async function login(corpo) {
   if (typeof corpo.password !== "string" || !corpo.password) throw errore("Scrivi la password", 400);
   const d = await entra(corpo.password);
   if (!d) { await new Promise((r) => setTimeout(r, 1200)); throw errore("Password non corretta", 401); }
-  return sessione(d);
+  const f = fattore(d.user);
+  if (!f) return sessione(d);
+  // codice di Google Authenticator: l'accesso con la sola password non esce mai da qui
+  try {
+    if (!corpo.codice) { const e = errore("Scrivi il codice di Google Authenticator", 401); e.serveCodice = true; throw e; }
+    return sessione(await verificaCodice(d.access_token, f.id, corpo.codice));
+  } catch (e) {
+    await chiudi(d.access_token);
+    throw e;
+  }
 }
 
 async function rinnova(corpo) {
@@ -96,9 +116,12 @@ async function utente(token) {
 }
 
 async function cambiaPassword(corpo, token) {
-  if (!(await entra(corpo.attuale))) { await new Promise((r) => setTimeout(r, 1200)); throw errore("La password attuale non è corretta", 403); }
+  const prova = await entra(corpo.attuale);
+  if (!prova) { await new Promise((r) => setTimeout(r, 1200)); throw errore("La password attuale non è corretta", 403); }
+  await chiudi(prova.access_token); // l'accesso servito solo per controllare la password
   if (corpo.nuova === corpo.attuale) throw errore("La password nuova è uguale a quella attuale", 400);
-  return impostaPassword(corpo.nuova, token);
+  // con il codice attivo si resta dentro con l'accesso di adesso (uno nuovo con la sola password non basterebbe)
+  return impostaPassword(corpo.nuova, token, !!fattore(prova.user) && "resta");
 }
 
 /* ---------- password dimenticata (3.93) ----------
@@ -123,12 +146,13 @@ function metodi(token) {
   try { return (JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).amr || []).map((a) => a.method); } catch (e) { return []; }
 }
 
-async function reimposta(corpo, token) {
+async function reimposta(corpo, token, u) {
   if (!metodi(token).some((m) => m === "recovery" || m === "otp")) throw errore("Per scegliere una password nuova apri il link della mail", 403);
-  return impostaPassword(corpo.nuova, token);
+  // con il codice attivo, dopo la password nuova si entra dal modulo con password e codice
+  return impostaPassword(corpo.nuova, token, !!fattore(u) && "codice");
 }
 
-async function impostaPassword(nuova, token) {
+async function impostaPassword(nuova, token, mfa) {
   if (typeof nuova !== "string" || nuova.length < PW_MIN) throw errore(`La password nuova deve avere almeno ${PW_MIN} caratteri`, 400);
   if (nuova.length > PW_MAX) throw errore("La password nuova è troppo lunga", 400);
   const r = await fetch(`${SB}/auth/v1/user`, {
@@ -138,8 +162,64 @@ async function impostaPassword(nuova, token) {
   if (!r.ok) { const d = await r.json().catch(() => ({})); throw errore(d.msg === "New password should be different from the old password." ? "La password nuova è uguale a quella attuale" : "Password non cambiata, riprova", 400); }
   // gli altri dispositivi devono entrare di nuovo; qui si entra subito con la password nuova
   await fetch(`${SB}/auth/v1/logout?scope=others`, { method: "POST", headers: { apikey: CHIAVE, Authorization: `Bearer ${token}` } }).catch(() => {});
+  if (mfa === "resta") return { ok: true, resta: true };
+  if (mfa === "codice") { await chiudi(token); return { ok: true, serveCodice: true }; }
   const d = await entra(nuova);
   if (!d) throw errore("Password cambiata: entra di nuovo con quella nuova", 401);
+  return sessione(d);
+}
+
+/* ---------- codice di Google Authenticator (3.98, MFA TOTP di Supabase) ---------- */
+
+const CODICE = /^\d{6}$/;
+// il codice attivo dell'account (uno solo), se c'è
+function fattore(u) { return ((u && u.factors) || []).find((f) => f.factor_type === "totp" && f.status === "verified") || null; }
+// livello dell'accesso scritto nel token: «aal1» solo password, «aal2» password e codice
+function livello(token) {
+  try { return JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).aal || ""; } catch (e) { return ""; }
+}
+async function chiudi(token) {
+  await fetch(`${SB}/auth/v1/logout?scope=local`, { method: "POST", headers: { apikey: CHIAVE, Authorization: `Bearer ${token}` } }).catch(() => {});
+}
+async function auth(token, percorso, metodo, corpo) {
+  const r = await fetch(`${SB}/auth/v1${percorso}`, {
+    method: metodo, headers: { apikey: CHIAVE, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
+  });
+  const d = await r.json().catch(() => ({}));
+  return { ok: r.ok, stato: r.status, d };
+}
+// controlla il codice di 6 cifre: se è giusto Supabase dà un accesso nuovo «aal2»
+async function verificaCodice(token, id, codice) {
+  codice = String(codice || "").replace(/\s/g, "");
+  if (!CODICE.test(codice)) { await new Promise((r) => setTimeout(r, 800)); throw errore("Il codice ha 6 cifre", 401); }
+  const c = await auth(token, `/factors/${id}/challenge`, "POST", {});
+  if (c.stato === 429) throw errore("Troppi tentativi: per sicurezza riprova tra qualche minuto", 429);
+  if (!c.ok || !c.d.id) { console.error("challenge", c.stato, c.d); throw errore("Codice non controllato, riprova", 502); }
+  const v = await auth(token, `/factors/${id}/verify`, "POST", { challenge_id: c.d.id, code: codice });
+  if (v.stato === 429) throw errore("Troppi tentativi: per sicurezza riprova tra qualche minuto", 429);
+  if (!v.ok || !v.d.access_token) { await new Promise((r) => setTimeout(r, 1200)); throw errore("Codice non corretto o scaduto: scrivi quello che vedi adesso", 401); }
+  return v.d;
+}
+async function mfaNuova(token, u) {
+  if (fattore(u)) throw errore("Il codice è già attivo", 409);
+  // i tentativi lasciati a metà (QR mai confermato) si tolgono
+  for (const f of (u.factors || []).filter((x) => x.status !== "verified")) await auth(token, `/factors/${f.id}`, "DELETE");
+  const r = await auth(token, "/factors", "POST", { factor_type: "totp", issuer: "Nemesi Web", friendly_name: `Google Authenticator ${new Date().toISOString().slice(0, 16)}` });
+  if (!r.ok || !r.d.totp) { console.error("enroll", r.stato, r.d); throw errore("Codice non preparato, riprova tra poco", 502); }
+  return { id: r.d.id, qr: r.d.totp.qr_code, segreto: r.d.totp.secret };
+}
+async function mfaConferma(corpo, token, u) {
+  const f = (u.factors || []).find((x) => x.id === corpo.id && x.status !== "verified");
+  if (!f) throw errore("Il QR è scaduto: aprine uno nuovo", 400);
+  return sessione(await verificaCodice(token, f.id, corpo.codice));
+}
+async function mfaTogli(corpo, token, u) {
+  const f = fattore(u);
+  if (!f) return { ok: true };
+  const d = await verificaCodice(token, f.id, corpo.codice); // per toglierlo serve un codice di adesso
+  const r = await auth(d.access_token, `/factors/${f.id}`, "DELETE");
+  if (!r.ok) { console.error("unenroll", r.stato, r.d); throw errore("Codice non tolto, riprova", 502); }
   return sessione(d);
 }
 

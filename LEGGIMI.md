@@ -668,6 +668,12 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Area riservata: il Worker accetta solo le richieste da `https://nemesiweb.it` e `https://www.nemesiweb.it`; tolto `https://nemesimark.github.io`, il vecchio indirizzo del sito che non serviva più (lì ci sono anche gli altri siti e le app di Mark).
 - Worker pubblicato su Cloudflare prima del sito; controllato online: dal sito risponde, da nemesimark.github.io rifiuta con «Origine non ammessa».
 
+### 3.98 — 07/12/2026
+- **Codice di Google Authenticator per entrare nell'area riservata** (richiesta di Mark; MFA TOTP di Supabase). Si attiva da «Password» → «Codice di Google Authenticator: Attiva»: compare il QR da inquadrare (e la chiave da scrivere a mano, da conservare nel Portachiavi), si conferma con il primo codice. Da lì al login, dopo la password, compare il campo «Codice» (alla sesta cifra si entra da soli); dallo stesso punto si toglie, con un codice di adesso.
+- Servizio (`api/area/[azione].mjs`): `login` con `codice` (l'accesso con la sola password non esce mai dal servizio e si chiude), `GET /mfa`, `POST /mfa-nuova`, `/mfa-conferma`, `/mfa-togli`; con il codice attivo ogni altra richiesta vuole un accesso «aal2». Cambio password: si resta dentro con l'accesso di adesso; password dimenticata: dopo la password nuova si entra con password e codice.
+- Database (`supabase/migrations/20261207150000_codice.sql`): regole «serve il codice» su tutte le tabelle e sulle foto; con il codice attivo, con la sola password non si legge e non si scrive niente nemmeno chiamando Supabase direttamente. Finché il codice non è attivo non cambia nulla.
+- Provato in Chrome (1440×900 e 390×844) con risposte simulate: campo del codice, codice sbagliato, entrata, finestra con il QR, attivazione.
+
 ### 3.97 — 07/12/2026
 - **Sicurezza** (dal report di sicurezza del 07/12/2026, in sola lettura su nemesiweb.it e Supabase):
   - «Esci» nell'area riservata chiude anche la sessione su Supabase (`/auth/v1/logout`): il rinnovo rimasto in memoria non vale più.
