@@ -149,7 +149,7 @@
     "sezione": "Portfolio",
     "descrizione": "Titolo, prima parte (chiara)",
     "tipo": "semplice",
-    "testo": "Siti, app e giochi,"
+    "testo": "Siti e giochi,"
   },
   {
     "id": "index-t014",
@@ -190,38 +190,6 @@
     "descrizione": "Descrizione di Olimp",
     "tipo": "semplice",
     "testo": "Album fotografici su misura, dal 1969"
-  },
-  {
-    "id": "index-t019",
-    "pagina": "index.html",
-    "sezione": "Portfolio",
-    "descrizione": "Nome del lavoro Word",
-    "tipo": "semplice",
-    "testo": "Word"
-  },
-  {
-    "id": "index-t020",
-    "pagina": "index.html",
-    "sezione": "Portfolio",
-    "descrizione": "Descrizione di Word",
-    "tipo": "semplice",
-    "testo": "Editor di testi, salva in .docx"
-  },
-  {
-    "id": "index-t021",
-    "pagina": "index.html",
-    "sezione": "Portfolio",
-    "descrizione": "Nome del lavoro Excel",
-    "tipo": "semplice",
-    "testo": "Excel"
-  },
-  {
-    "id": "index-t022",
-    "pagina": "index.html",
-    "sezione": "Portfolio",
-    "descrizione": "Descrizione di Excel",
-    "tipo": "semplice",
-    "testo": "Formule in italiano, file .xlsx"
   },
   {
     "id": "index-t023",

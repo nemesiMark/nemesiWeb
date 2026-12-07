@@ -1,8 +1,8 @@
 # Area riservata (dalla 3.88): i pianeti del sito resi in 3D come immagini, per il menu e per la pagina d'accesso.
 # Usa le stesse texture dei mondi (mondi/tex/m, cotte da pianeti.py) su una sfera con le UV di Three.js.
 # Uso:
-#   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python area.py -- out=/tmp/area-png [quali=nemesi,bio,rame,ghiaccio,eroe] [campioni=96]
-# Escono PNG trasparenti: nemesi.png, bio.png, rame.png, ghiaccio.png (512 px, dalla 3.95 per le Note) ed eroe.png (1600 px, Nemesi grande con gli anelli al neon).
+#   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python area.py -- out=/tmp/area-png [quali=nemesi,bio,rame,ghiaccio,ossidiana,eroe] [campioni=96]
+# Escono PNG trasparenti: nemesi.png, bio.png, rame.png, ghiaccio.png (512 px, dalla 3.95 per le Note), ossidiana.png (512 px, dalla 3.99 per Tool) ed eroe.png (1600 px, Nemesi grande con gli anelli al neon).
 # Poi: cwebp -resize 256 256 per le icone, cwebp -q 82 per l'eroe → images/area/*.webp
 import bpy, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -235,6 +235,12 @@ def emissione_ghiaccio(m):
     return m.mixc(1.0, e, hex_lin('#4FF0E4', 1.0), 'MULTIPLY')
 
 
+def emissione_ossidiana(m):
+    # giunti fra le faccette di Tool accesi del verde del marchio (3.99)
+    e = m.tex('ossidiana-luce', False).outputs['Color']
+    return m.mixc(1.0, e, hex_lin('#CDFD67', 1.0), 'MULTIPLY')
+
+
 def _grigio(m, x):
     c = m.n('ShaderNodeCombineColor')
     for i in range(3):
@@ -337,6 +343,12 @@ for q in QUALI:
         ob.rotation_euler = (math.radians(20), 0, math.radians(40))
         atmosfera(1.03, hex_lin('#9EF0F2', 1.0), forza=1.2, esp=5.0)
         rendi('ghiaccio')
+    elif q == 'ossidiana':
+        scena(512, 2.62, sole_forza=4.5)
+        ob = pianeta('ossidiana', 'ossidiana-colore', normale='ossidiana-normale', emissione=emissione_ossidiana, forza=8.0, ruvido=0.3)
+        ob.rotation_euler = (math.radians(16), 0, math.radians(-20))
+        atmosfera(1.03, hex_lin('#CDFD67', 1.0), forza=0.8, esp=6.0)
+        rendi('ossidiana')
     elif q == 'eroe':
         scena(1600, 3.75, sole_forza=5.0)
         ob = pianeta('nemesi', 'nemesi-colore', normale='nemesi-normale', emissione=emissione_nemesi, forza=11.0, segmenti=(512, 256))

@@ -13,7 +13,7 @@
   function stato(el, tipo, testo) { el.className = 'stato' + (tipo ? ' ' + tipo : ''); el.textContent = testo || ''; }
 
   /* ---------- menu delle sezioni ---------- */
-  var SEZ = { sito: 'vista-lavori', anime: 'vista-anime', preferiti: 'vista-preferiti', note: 'vista-note' };
+  var SEZ = { sito: 'vista-lavori', anime: 'vista-anime', preferiti: 'vista-preferiti', note: 'vista-note', tool: 'vista-tool' };
   var dentro = false, sezione = mem.get('sezione') || 'sito', caricati = {};
   if (!SEZ[sezione]) sezione = 'sito';
 
@@ -21,7 +21,7 @@
     dentro = nome === 'lavori';
     $('menu-sez').hidden = !dentro; $('apri-menu').hidden = !dentro;
     document.body.classList.toggle('con-menu', dentro);
-    if (!dentro) { chiudiMenu(); $('vista-anime').hidden = $('vista-preferiti').hidden = $('vista-note').hidden = true; return; }
+    if (!dentro) { chiudiMenu(); $('vista-anime').hidden = $('vista-preferiti').hidden = $('vista-note').hidden = $('vista-tool').hidden = true; return; }
     vai(sezione, true);
   }
   function vai(s, subito) {

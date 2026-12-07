@@ -270,7 +270,7 @@ button{ font:inherit; color:inherit; }
 
 /* Portfolio */
 .p-portfolio{ --larg:820px; }
-.lavori{ display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; margin-top:28px; }
+.lavori{ display:grid; grid-template-columns:repeat(2, 1fr); gap:14px; margin-top:28px; }
 .lavoro a{ position:relative; display:block; padding:8px 8px 12px; border-radius:14px; transition:transform .45s var(--ease), border-color .3s; }
 .lavoro img{ width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; background:#15161a; }
 .lavoro .r{ display:flex; align-items:baseline; gap:10px; margin-top:10px; padding:0 4px; }
@@ -384,7 +384,7 @@ body:has(.pannello.on)::before{ opacity:1; }
   .angoli{ display:none; }
   .et .t{ font-size:15px; } .et{ padding:4px 8px 6px; }
   .pannello{ top:76px; max-height:calc(100% - 90px); }
-  .lavori{ grid-template-columns:repeat(3, 1fr); }
+  .lavori{ grid-template-columns:repeat(4, 1fr); }
   .lavoro .desc{ display:none; }
 }
 
@@ -463,14 +463,12 @@ body:has(.pannello.on)::before{ opacity:1; }
   <section class="pannello p-portfolio" id="p-portfolio" aria-labelledby="t-portfolio" hidden>
     <button class="indietro" type="button" data-vai="centro" style="--i:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Indietro</button>
     <p class="kicker mono" style="--i:1" data-testo="index-t012"><b data-testo="index-t011">Portfolio</b> Lavori 2026</p>
-    <h2 class="titolo" id="t-portfolio" tabindex="-1" style="--i:2"><span data-testo="index-t013">Siti, app e giochi,</span> <em data-testo="index-t014">tutti qui.</em></h2>
+    <h2 class="titolo" id="t-portfolio" tabindex="-1" style="--i:2"><span data-testo="index-t013">Siti e giochi,</span> <em data-testo="index-t014">tutti qui.</em></h2>
     <ul class="lavori" style="--i:3">
       <li class="lavoro"><a class="vetro" href="https://nemesimark.github.io/rainInk/" target="_blank" rel="noopener"><img data-slot="lavoro-rainink" src="images/lavori/rainink.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"><span class="r"><span class="num">01</span><span class="nome" data-testo="index-t015">Rain Ink Tattoo</span></span><span class="desc" data-testo="index-t016">Studio di tatuaggi a Montelupone</span></a></li>
       <li class="lavoro"><a class="vetro" href="https://nemesimark.github.io/olimp/" target="_blank" rel="noopener"><img data-slot="lavoro-olimp" src="images/lavori/olimp.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"><span class="r"><span class="num">02</span><span class="nome" data-testo="index-t017">Olimp</span></span><span class="desc" data-testo="index-t018">Album fotografici su misura, dal 1969</span></a></li>
-      <li class="lavoro"><a class="vetro" href="https://nemesimark.github.io/word/" target="_blank" rel="noopener"><img data-slot="lavoro-word" src="images/lavori/parola.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"><span class="r"><span class="num">03</span><span class="nome" data-testo="index-t019">Word</span></span><span class="desc" data-testo="index-t020">Editor di testi, salva in .docx</span></a></li>
-      <li class="lavoro"><a class="vetro" href="https://nemesimark.github.io/excel/" target="_blank" rel="noopener"><img data-slot="lavoro-excel" src="images/lavori/foglio.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"><span class="r"><span class="num">04</span><span class="nome" data-testo="index-t021">Excel</span></span><span class="desc" data-testo="index-t022">Formule in italiano, file .xlsx</span></a></li>
-      <li class="lavoro"><a class="vetro" href="https://nemesimark.github.io/metalGear/" target="_blank" rel="noopener"><img data-slot="lavoro-metalgear" src="images/lavori/metalgear.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"><span class="r"><span class="num">05</span><span class="nome" data-testo="index-t023">Metal Gear</span></span><span class="desc" data-testo="index-t024">Operazione Omega, azione in sei livelli</span></a></li>
-      <li class="lavoro"><a class="vetro" href="https://nemesimark.github.io/radente/" target="_blank" rel="noopener"><img data-slot="lavoro-radente" src="images/lavori/radente.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"><span class="r"><span class="num">06</span><span class="nome" data-testo="index-t025">Radente</span></span><span class="desc" data-testo="index-t026">Volo 3D in cinque mondi</span></a></li>
+      <li class="lavoro"><a class="vetro" href="https://nemesimark.github.io/metalGear/" target="_blank" rel="noopener"><img data-slot="lavoro-metalgear" src="images/lavori/metalgear.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"><span class="r"><span class="num">03</span><span class="nome" data-testo="index-t023">Metal Gear</span></span><span class="desc" data-testo="index-t024">Operazione Omega, azione in sei livelli</span></a></li>
+      <li class="lavoro"><a class="vetro" href="https://nemesimark.github.io/radente/" target="_blank" rel="noopener"><img data-slot="lavoro-radente" src="images/lavori/radente.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"><span class="r"><span class="num">04</span><span class="nome" data-testo="index-t025">Radente</span></span><span class="desc" data-testo="index-t026">Volo 3D in cinque mondi</span></a></li>
     </ul>
   </section>
 

@@ -38,36 +38,10 @@
     "decorativa": true
   },
   {
-    "id": "lavoro-word",
-    "pagina": "index.html",
-    "sezione": "Word",
-    "descrizione": "Lavoro 03 · App",
-    "foto": "images/lavori/parola.jpg",
-    "alt": "",
-    "testi": [
-      "index-t019",
-      "index-t020"
-    ],
-    "decorativa": true
-  },
-  {
-    "id": "lavoro-excel",
-    "pagina": "index.html",
-    "sezione": "Excel",
-    "descrizione": "Lavoro 04 · App",
-    "foto": "images/lavori/foglio.jpg",
-    "alt": "",
-    "testi": [
-      "index-t021",
-      "index-t022"
-    ],
-    "decorativa": true
-  },
-  {
     "id": "lavoro-metalgear",
     "pagina": "index.html",
     "sezione": "Metal Gear",
-    "descrizione": "Lavoro 05 · Giochi",
+    "descrizione": "Lavoro 03 · Giochi",
     "foto": "images/lavori/metalgear.jpg",
     "alt": "",
     "testi": [
@@ -80,7 +54,7 @@
     "id": "lavoro-radente",
     "pagina": "index.html",
     "sezione": "Radente",
-    "descrizione": "Lavoro 06 · Giochi",
+    "descrizione": "Lavoro 04 · Giochi",
     "foto": "images/lavori/radente.jpg",
     "alt": "",
     "testi": [
