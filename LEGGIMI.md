@@ -676,6 +676,9 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.10 — 08/12/2026
+- **Area riservata, Anime: numero delle stagioni in verde** (richiesta di Mark). Il tondino accanto al nome della serie (es. «Attack on Titan 7») ora è verde acceso con bordo verde, intonato all'etichetta «Finito», invece che grigio poco leggibile (`.elenco-a .quante` nello strato «NEMESI SPAZIO» di `area-riservata.html`).
+
 ### 4.09 — 08/12/2026
 - **Area riservata, Anime: stagioni raggruppate per serie** (richiesta di Mark). Nell'Elenco (e in ogni filtro) le stagioni della stessa serie stanno in una riga sola: etichetta di stato, freccia, nome della serie e quante sono, sotto gli anni (es. «2013-2023»), quante finite e da iniziare se sono miste, episodi visti in tutto e la media dei voti a stelle. Clic sulla riga → sotto si aprono le stagioni in ordine d'anno, rientrate, ognuna col suo «Modifica»; altro clic → si chiudono. Cercando un titolo le serie trovate sono già aperte (si cerca anche nel nome della serie). Una serie con una sola stagione nell'elenco resta una riga normale.
 - Colonna nuova `serie` nella tabella `anime` su Supabase (migrazione `20261208000000_anime_serie.sql`, già online), compilata per le 29 serie con più stagioni (112 voci). Nella finestra dell'anime il campo «Serie» sotto il titolo, con i nomi già usati da scegliere. In `js/area-personale.js` (`rigaSerie()`, `disegnaElenco()`) e nel CSS (`.gruppo`, `.apri-s`, `.stag`); `area-personale.js?v=6`.
