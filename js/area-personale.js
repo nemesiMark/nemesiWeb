@@ -235,8 +235,10 @@
   // 4.09: le stagioni con la stessa «serie» stanno in una riga sola che si apre al clic
   var serieAperte = {};
   function rigaAnime(a, cl, nascosta) {
-    var usc = a.uscita === 'data' ? (a.data ? dataIt(a.data) : 'data da decidere') : (a.giorno ? GIORNI[a.giorno - 1] : '');
-    var det = [a.anno, usc + (a.ora ? ' ' + hhmm(a.ora) : ''), a.piattaforma, episodi(a)].filter(Boolean).join(' · ');
+    // 4.16: giorno e ora solo per quelli in corso (e la data per quelli da iniziare); per i finiti e in pausa non servono
+    var usc = a.stato === 'in_corso' ? (a.uscita === 'data' ? (a.data ? dataIt(a.data) : 'data da decidere') : (a.giorno ? GIORNI[a.giorno - 1] : '')) + (a.ora ? ' ' + hhmm(a.ora) : '')
+      : a.stato === 'da_iniziare' && a.uscita === 'data' && a.data ? 'dal ' + dataIt(a.data) : '';
+    var det = [a.anno, usc, a.piattaforma, episodi(a)].filter(Boolean).join(' · ');
     return '<li' + (cl ? ' class="' + cl + '"' : '') + (nascosta ? ' hidden' : '') + '><span class="tit"><span class="etich ' + a.stato + '">' + STATI[a.stato] + '</span>' + esc(a.titolo) + '</span>' +
       '<span class="det">' + stelle(a.voto) + esc(det) + '</span><span class="az">' +
       '<button class="btn" type="button" data-mod="' + a.id + '">Modifica</button></span></li>';
