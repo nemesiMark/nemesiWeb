@@ -676,6 +676,11 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.11 — 08/12/2026
+- **Area riservata, Anime: primi voti** (richiesta di Mark), solo su Supabase e solo alle voci già viste (quelle «Da iniziare» restano senza voto): Attack on Titan 95 (7 stagioni), Bleach 80 (5), Blue Lock 80 (3), Chainsaw Man 80 (2), Dandadan 70 (2), Dark Gathering 85 (1). 21 voci.
+- Altri voti (stessa regola): Demon Slayer 95 (6), Dr. Stone 70 (8), Gachiakuta 75 (1), Hell's Paradise 75 (2), Jujutsu Kaisen 90 (3), Kaiju No. 8 75 (2), Made in Abyss 85 (3), Mashle: Magic and Muscles 85 (2), Mob Psycho 100 75 (3). 30 voci.
+- Altri voti: Mushoku Tensei 85 (5), My Hero Academia 75 (8), Naruto 90 (Naruto e Shippuden), One-Punch Man 90 (3), Ragna Crimson 75 (1), Undead Unluck 80 (2). 21 voci.
+
 ### 4.10 — 08/12/2026
 - **Area riservata, Anime: numero delle stagioni in verde** (richiesta di Mark). Il tondino accanto al nome della serie (es. «Attack on Titan 7») ora è verde acceso con bordo verde, intonato all'etichetta «Finito», invece che grigio poco leggibile (`.elenco-a .quante` nello strato «NEMESI SPAZIO» di `area-riservata.html`).
 
