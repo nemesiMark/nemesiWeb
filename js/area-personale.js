@@ -58,6 +58,20 @@
   }
 
   /* ==================== ANIME ==================== */
+  // 4.06: «−» e «+» grandi ai lati dei numeri degli episodi (al posto delle freccette piccole del browser)
+  [].forEach.call(document.querySelectorAll('#an-visti,#an-totali'), function (inp) {
+    var box = document.createElement('div'); box.className = 'passi';
+    inp.parentNode.insertBefore(box, inp); box.appendChild(inp);
+    [['meno', -1, 'Uno in meno', 'M5 12h14'], ['piu', 1, 'Uno in più', 'M12 5v14M5 12h14']].forEach(function (b) {
+      var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'passo ' + b[0]; bt.setAttribute('aria-label', b[2]);
+      bt.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="' + b[3] + '"/></svg>';
+      bt.onclick = function () {
+        var v = Math.min(9999, Math.max(0, (parseInt(inp.value, 10) || 0) + b[1]));
+        inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      b[1] < 0 ? box.insertBefore(bt, inp) : box.appendChild(bt);
+    });
+  });
   var anime = [], vistaA = mem.get('anime-vista') || 'oggi', filtroA = 'in_corso';
   var GIORNI = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
   var STATI = { in_corso: 'In corso', da_iniziare: 'Da iniziare', pausa: 'In pausa', finito: 'Finito' };

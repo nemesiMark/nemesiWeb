@@ -676,6 +676,10 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.06 — 07/12/2026
+- **Area riservata, campi più comodi** (richiesta di Mark): in tutti i campi (anche «Cerca un titolo» e «Cerca nelle note») più spazio fra il testo e il bordo, così il cursore non lo tocca; menu a tendina con una freccia propria, grande e centrata (sul telefono più stretta; «Ogni settimana» diventa «Settimanale», che ci sta intera); negli Anime «Episodi visti» ed «Episodi totali» hanno ai lati due pulsanti grandi «−» e «+» (40 px) al posto delle freccette del browser, numero al centro.
+- Provato in Chrome a 1440×900 e 390×844 con dati simulati: i pulsanti cambiano il numero, nessun errore in console.
+
 ### 4.05 — 07/12/2026
 - **Sicurezza** (richiesta di Mark, dopo il rapporto del controllo esterno: punti 1, 2, 3 e 4 della proposta).
   1. **Supabase, niente permessi ai visitatori senza accesso** (migrazione `20261207220000_niente_anon.sql`, già online): il ruolo `anon` non arriva più ad anime, cartelle, preferiti, note, impostazioni e amministratori (prima lo fermavano solo le regole RLS) e su `contenuti` può solo leggere; nessun permesso automatico alle tabelle future. Provato da fuori: 401 su tutte, `contenuti` si legge, la scrittura è rifiutata.
