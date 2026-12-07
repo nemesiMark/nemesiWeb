@@ -1,8 +1,8 @@
 # Area riservata (dalla 3.88): i pianeti del sito resi in 3D come immagini, per il menu e per la pagina d'accesso.
 # Usa le stesse texture dei mondi (mondi/tex/m, cotte da pianeti.py) su una sfera con le UV di Three.js.
 # Uso:
-#   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python area.py -- out=/tmp/area-png [quali=nemesi,bio,rame,eroe] [campioni=96]
-# Escono PNG trasparenti: nemesi.png, bio.png, rame.png (512 px) ed eroe.png (1600 px, Nemesi grande con gli anelli al neon).
+#   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python area.py -- out=/tmp/area-png [quali=nemesi,bio,rame,ghiaccio,eroe] [campioni=96]
+# Escono PNG trasparenti: nemesi.png, bio.png, rame.png, ghiaccio.png (512 px, dalla 3.95 per le Note) ed eroe.png (1600 px, Nemesi grande con gli anelli al neon).
 # Poi: cwebp -resize 256 256 per le icone, cwebp -q 82 per l'eroe → images/area/*.webp
 import bpy, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -10,7 +10,7 @@ from comune import argomenti, svuota, cycles, sfera_three, hex_lin  # noqa
 
 A = argomenti()
 OUT = os.path.abspath(A.get('out', '/tmp/area-png'))
-QUALI = A.get('quali', 'nemesi,bio,rame,eroe').split(',')
+QUALI = A.get('quali', 'nemesi,bio,rame,ghiaccio,eroe').split(',')
 CAMPIONI = int(A.get('campioni', '96'))
 TEX = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tex'))
 os.makedirs(OUT, exist_ok=True)
@@ -229,6 +229,12 @@ def emissione_bio(m):
     return m.mixc(1.0, tinta, m.n('ShaderNodeCombineColor').outputs[0] if False else _grigio(m, k), 'MULTIPLY')
 
 
+def emissione_ghiaccio(m):
+    # crepe di Contatti accese di turchese, quasi bianche dove sono più larghe (come nel sito)
+    e = m.tex('crepe-luce', False).outputs['Color']
+    return m.mixc(1.0, e, hex_lin('#4FF0E4', 1.0), 'MULTIPLY')
+
+
 def _grigio(m, x):
     c = m.n('ShaderNodeCombineColor')
     for i in range(3):
@@ -325,6 +331,12 @@ for q in QUALI:
         atmosfera(1.03, hex_lin('#F0B488', 1.0), forza=1.1, esp=5.0)
         anelli_rame(1.28, 2.35, (16, 14, 20))
         rendi('rame')
+    elif q == 'ghiaccio':
+        scena(512, 2.62, sole_forza=4.0)
+        ob = pianeta('ghiaccio', 'crepe-colore', emissione=emissione_ghiaccio, forza=7.0, ruvido=0.35)
+        ob.rotation_euler = (math.radians(20), 0, math.radians(40))
+        atmosfera(1.03, hex_lin('#9EF0F2', 1.0), forza=1.2, esp=5.0)
+        rendi('ghiaccio')
     elif q == 'eroe':
         scena(1600, 3.75, sole_forza=5.0)
         ob = pianeta('nemesi', 'nemesi-colore', normale='nemesi-normale', emissione=emissione_nemesi, forza=11.0, segmenti=(512, 256))

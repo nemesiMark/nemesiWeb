@@ -1,6 +1,7 @@
 /* Area riservata di Nemesi: sezioni personali (dalla 3.81).
-   Menu a sinistra (Sito / Personale), Anime (oggi, settimana, elenco) e Preferiti (barra stile Chrome con cartelle).
-   I dati stanno su Supabase (tabelle anime, cartelle, preferiti): li legge e li cambia solo l'account di Mark
+   Menu a sinistra (Sito / Personale), Anime (oggi, settimana, elenco), Preferiti (barra stile Chrome con cartelle)
+   e, dalla 3.95, Note (fogli con titolo e testo, le fissate in cima).
+   I dati stanno su Supabase (tabelle anime, cartelle, preferiti, note): li legge e li cambia solo l'account di Mark
    (regole RLS). Le chiamate passano da window.__area.sb, che aggiunge il token e lo rinnova. */
 (function () {
   'use strict';
@@ -12,7 +13,7 @@
   function stato(el, tipo, testo) { el.className = 'stato' + (tipo ? ' ' + tipo : ''); el.textContent = testo || ''; }
 
   /* ---------- menu delle sezioni ---------- */
-  var SEZ = { sito: 'vista-lavori', anime: 'vista-anime', preferiti: 'vista-preferiti' };
+  var SEZ = { sito: 'vista-lavori', anime: 'vista-anime', preferiti: 'vista-preferiti', note: 'vista-note' };
   var dentro = false, sezione = mem.get('sezione') || 'sito', caricati = {};
   if (!SEZ[sezione]) sezione = 'sito';
 
@@ -20,7 +21,7 @@
     dentro = nome === 'lavori';
     $('menu-sez').hidden = !dentro; $('apri-menu').hidden = !dentro;
     document.body.classList.toggle('con-menu', dentro);
-    if (!dentro) { chiudiMenu(); $('vista-anime').hidden = $('vista-preferiti').hidden = true; return; }
+    if (!dentro) { chiudiMenu(); $('vista-anime').hidden = $('vista-preferiti').hidden = $('vista-note').hidden = true; return; }
     vai(sezione, true);
   }
   function vai(s, subito) {
@@ -34,6 +35,7 @@
     if (!subito) window.scrollTo(0, 0);
     if (s === 'anime') caricaAnime();
     if (s === 'preferiti') caricaPreferiti();
+    if (s === 'note') caricaNote();
     if (!caricati.anime && s !== 'anime') caricaAnime(true); // per il numero di oggi accanto ad «Anime»
   }
   [].forEach.call(document.querySelectorAll('#menu-sez [data-sez]'), function (b) { b.onclick = function () { vai(b.dataset.sez); }; });
@@ -392,10 +394,82 @@
     }).catch(function (er) { $('ca-err').textContent = er.message; });
   };
 
+  /* ==================== NOTE (3.95) ==================== */
+  var note = [], apertaN = null;
+  function ordinaNote() { note.sort(function (a, b) { return (b.fissata - a.fissata) || (a.aggiornato < b.aggiornato ? 1 : a.aggiornato > b.aggiornato ? -1 : 0); }); }
+  function caricaNote(silenzioso) {
+    if (!silenzioso && !caricati.note) stato($('no-stato'), 'lav', 'Caricamento…');
+    return sb('/rest/v1/note?select=*&order=aggiornato.desc').then(function (d) {
+      note = d || []; ordinaNote(); caricati.note = true; stato($('no-stato'), '', ''); disegnaNote();
+    }).catch(function (e) { if (!silenzioso) stato($('no-stato'), 'err', e.message); });
+  }
+  function quandoN(t) {
+    var d = new Date(t), oggi = new Date(), ieri = new Date(Date.now() - 864e5), z = { timeZone: 'Europe/Rome' };
+    function g(x) { return x.toLocaleDateString('it-IT', z); }
+    var ora = d.toLocaleTimeString('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' });
+    if (g(d) === g(oggi)) return 'oggi alle ' + ora;
+    if (g(d) === g(ieri)) return 'ieri alle ' + ora;
+    return d.toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', day: 'numeric', month: 'short', year: d.getFullYear() === oggi.getFullYear() ? undefined : 'numeric' });
+  }
+  function evidenzia(t, q) { // parola cercata evidenziata (si cerca nel testo vero, poi si mette in sicurezza a pezzi)
+    if (!q) return esc(t);
+    var tl = t.toLowerCase(), ql = q.toLowerCase(), h = '', i = 0, j;
+    while ((j = tl.indexOf(ql, i)) >= 0) { h += esc(t.slice(i, j)) + '<mark>' + esc(t.slice(j, j + q.length)) + '</mark>'; i = j + q.length; }
+    return h + esc(t.slice(i));
+  }
+  function disegnaNote() {
+    var q = $('no-cerca').value.trim(), ql = q.toLowerCase();
+    var l = note.filter(function (n) { return !ql || ((n.titolo || '') + '\n' + n.testo).toLowerCase().indexOf(ql) >= 0; });
+    if (!l.length) { $('no-lista').innerHTML = '<div class="vuoto">' + (note.length ? 'Nessuna nota con «' + esc(q) + '».' : 'Non hai ancora note: tocca «+ Nota» per scrivere la prima.') + '</div>'; return; }
+    $('no-lista').innerHTML = l.map(function (n) {
+      return '<button type="button" class="nota' + (n.fissata ? ' fissata' : '') + '" data-id="' + n.id + '">' +
+        (n.titolo ? '<b>' + evidenzia(n.titolo, q) + '</b>' : '') + (n.testo ? '<span class="tx">' + evidenzia(n.testo, q) + '</span>' : '') +
+        '<small>' + (n.fissata ? 'In cima · ' : '') + esc(quandoN(n.aggiornato)) + '</small></button>';
+    }).join('');
+    [].forEach.call($('no-lista').querySelectorAll('.nota'), function (b) { b.onclick = function () { apriNota(b.dataset.id); }; });
+  }
+  $('no-cerca').oninput = disegnaNote;
+
+  var dN = $('d-nota');
+  function apriNota(id) {
+    apertaN = id ? note.filter(function (n) { return n.id === id; })[0] : null;
+    $('no-t').textContent = apertaN ? (apertaN.titolo || 'Nota') : 'Nuova nota';
+    $('no-titolo').value = apertaN && apertaN.titolo || ''; $('no-testo').value = apertaN ? apertaN.testo : '';
+    $('no-fissa').checked = !!(apertaN && apertaN.fissata); $('no-err').textContent = '';
+    $('no-quando').hidden = !apertaN;
+    if (apertaN) $('no-quando').textContent = 'Scritta ' + quandoN(apertaN.creato) + (apertaN.aggiornato !== apertaN.creato ? ', cambiata ' + quandoN(apertaN.aggiornato) : '');
+    $('no-elimina').hidden = !apertaN;
+    if (apertaN) dueTocchi($('no-elimina'), function () {
+      sb('/rest/v1/note?id=eq.' + apertaN.id, 'DELETE').then(function () {
+        note = note.filter(function (n) { return n !== apertaN; }); dN.close(); disegnaNote(); stato($('no-stato'), 'ok', 'Nota eliminata');
+      }).catch(function (e) { $('no-err').textContent = e.message; });
+    });
+    dN.showModal(); (apertaN ? $('no-testo') : $('no-titolo')).focus();
+  }
+  $('no-nuova').onclick = function () { apriNota(null); };
+  $('no-annulla').onclick = function () { dN.close(); };
+  $('no-testo').addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('f-nota').requestSubmit(); } });
+  $('f-nota').onsubmit = function (e) {
+    e.preventDefault();
+    var o = { titolo: $('no-titolo').value.trim() || null, testo: $('no-testo').value.replace(/\s+$/, ''), fissata: $('no-fissa').checked };
+    if (!o.titolo && !o.testo.trim()) { $('no-err').textContent = 'Scrivi qualcosa nella nota'; $('no-testo').focus(); return; }
+    if (apertaN && o.titolo === apertaN.titolo && o.testo === apertaN.testo && o.fissata === apertaN.fissata) { dN.close(); return; }
+    $('no-salva').disabled = true;
+    var fatto = apertaN
+      ? sb('/rest/v1/note?id=eq.' + apertaN.id, 'PATCH', Object.assign(o, { aggiornato: new Date().toISOString() }), { Prefer: 'return=representation' })
+      : sb('/rest/v1/note', 'POST', o, { Prefer: 'return=representation' });
+    fatto.then(function (d) {
+      var r = d && d[0]; if (!r) throw new Error('Non salvata, riprova');
+      if (apertaN) Object.assign(apertaN, r); else note.push(r);
+      ordinaNote(); dN.close(); disegnaNote(); stato($('no-stato'), 'ok', 'Salvata');
+    }).catch(function (er) { $('no-err').textContent = er.message; })
+      .then(function () { $('no-salva').disabled = false; });
+  };
+
   /* ---------- collegamento con l'area ---------- */
   window.__personale = {
     vista: vista,
-    esci: function () { anime = []; pref = []; cartelle = []; caricati = {}; chiudiTendina(); }
+    esci: function () { anime = []; pref = []; cartelle = []; note = []; caricati = {}; chiudiTendina(); }
   };
   // l'area può essere già entrata prima che questo file arrivasse
   if (!$('vista-lavori').hidden || !$('esci').hidden) vista('lavori');
@@ -404,5 +478,6 @@
     if (document.hidden || !dentro) return;
     if (sezione === 'anime' && !document.querySelector('dialog[open]')) caricaAnime(true);
     if (sezione === 'preferiti' && !document.querySelector('dialog[open]')) caricaPreferiti();
+    if (sezione === 'note' && !document.querySelector('dialog[open]')) caricaNote(true);
   });
 })();

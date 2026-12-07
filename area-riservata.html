@@ -609,6 +609,7 @@ a.btn{color:inherit;text-decoration:none}
 }
 #vista-anime{--tema:var(--viola);--tema-a:rgba(166,139,255,.22)}
 #vista-preferiti{--tema:var(--rame);--tema-a:rgba(240,180,136,.2)}
+#vista-note{--tema:var(--ciano);--tema-a:rgba(79,240,228,.18)}
 html{background:var(--bg)}
 body{color:var(--ink);background:transparent}  /* trasparente: se no copre stelle, nebulose e pianeti (z-index negativo) */
 body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
@@ -692,7 +693,7 @@ label{color:#c9d0de}
 .menu-sez button[aria-current="page"]{background:linear-gradient(90deg,rgba(255,255,255,.09),rgba(255,255,255,.02));color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 .menu-sez button[aria-current="page"]::before{content:"";position:absolute;left:-12px;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--c,var(--acc));box-shadow:0 0 14px var(--c,var(--acc))}
 .menu-sez button[aria-current="page"] .pianeta{transform:scale(1.12);filter:drop-shadow(0 0 10px var(--c,var(--acc)))}
-.menu-sez button[data-sez="sito"]{--c:var(--acc)} .menu-sez button[data-sez="anime"]{--c:var(--viola)} .menu-sez button[data-sez="preferiti"]{--c:var(--rame)}
+.menu-sez button[data-sez="sito"]{--c:var(--acc)} .menu-sez button[data-sez="anime"]{--c:var(--viola)} .menu-sez button[data-sez="preferiti"]{--c:var(--rame)} .menu-sez button[data-sez="note"]{--c:var(--ciano)}
 @media (hover:hover) and (pointer:fine){
   .menu-sez button:not([aria-current="page"]):hover{background:rgba(255,255,255,.05);color:#fff}
   .menu-sez button:hover .pianeta{transform:scale(1.14) rotate(-8deg);filter:drop-shadow(0 0 10px var(--c,var(--acc)))}
@@ -706,6 +707,7 @@ label{color:#c9d0de}
   filter:drop-shadow(0 0 40px var(--tema-a));-webkit-mask:radial-gradient(closest-side,#000 70%,transparent);mask:radial-gradient(closest-side,#000 70%,transparent);animation:galleggia 16s ease-in-out infinite}
 #vista-anime .pers{--pianeta:url(images/area/bio.webp)}
 #vista-preferiti .pers{--pianeta:url(images/area/rame.webp)}
+#vista-note .pers{--pianeta:url(images/area/ghiaccio.webp)}
 #vista-lavori::before{content:"";position:fixed;z-index:-1;right:-90px;bottom:-110px;width:min(420px,50vw);aspect-ratio:1;background:url(images/area/nemesi.webp) center/contain no-repeat;opacity:.28;pointer-events:none;filter:drop-shadow(0 0 50px rgba(205,253,103,.25));animation:galleggia 18s ease-in-out infinite}
 .pers-testa h1{font-size:clamp(28px,4.6vw,44px);letter-spacing:.01em}
 
@@ -769,6 +771,29 @@ label{color:#c9d0de}
 #pr-modifica[aria-pressed="true"]{background:var(--rame);color:#2a1205;border-color:var(--rame);box-shadow:0 0 24px -4px rgba(240,180,136,.8)}
 .pr-aiuto{color:#c9b29e}
 
+/* ---------- Note (3.95): fogli di vetro con il filo turchese, le fissate in cima ---------- */
+#no-cerca{max-width:260px;min-height:40px;margin-left:auto}
+.note{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:start}
+.note>.vuoto{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.nota{position:relative;isolation:isolate;display:flex;flex-direction:column;gap:8px;width:100%;min-height:120px;padding:16px 18px 14px;border:1px solid rgba(255,255,255,.08);border-radius:16px;text-align:left;color:var(--ink);
+  background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015));-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);box-shadow:var(--ombra);
+  transition:border-color 250ms ease,box-shadow 300ms ease,transform 250ms var(--ease)}
+.nota::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;opacity:0;transition:opacity 300ms ease;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),var(--tema-a),transparent 70%)}
+.nota>*{position:relative;z-index:1}
+.nota b{font:600 17px/1.3 var(--head);color:#fff;overflow-wrap:anywhere}
+.nota .tx{font-size:15px;line-height:1.5;color:#c9d0de;white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical;overflow:hidden}
+.nota small{margin-top:auto;font-size:12.5px;color:#8c95a9}
+.nota.fissata{border-color:rgba(79,240,228,.45);box-shadow:var(--ombra),0 0 34px -14px rgba(79,240,228,.7)}
+.nota.fissata small::before{content:"● ";color:var(--ciano)}
+.nota mark{background:rgba(79,240,228,.3);color:#fff;border-radius:2px}
+@media (hover:hover) and (pointer:fine){.nota:hover{border-color:rgba(79,240,228,.4);transform:translateY(-3px);box-shadow:0 18px 40px -18px rgba(0,0,0,.9),0 0 40px -14px rgba(79,240,228,.55)}.nota:hover::before{opacity:1}}
+.d-nota{width:min(680px,calc(100% - 24px))}
+.d-nota textarea{min-height:260px!important;line-height:1.5}
+.fissa{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.fissa input{width:20px;height:20px;accent-color:var(--ciano)}
+@media (max-width:560px){.pers-testa #no-cerca{order:3;max-width:none;margin-left:0;flex-basis:100%}.note{grid-template-columns:1fr}.d-nota textarea{min-height:200px!important}}
+@media (prefers-reduced-motion:reduce){.nota{transition:none}.nota:hover{transform:none}}
+
 /* ---------- Sito (testi e foto) ---------- */
 .tabs{background:rgba(5,7,13,.6);-webkit-backdrop-filter:var(--vetro);backdrop-filter:var(--vetro);border-bottom:1px solid rgba(255,255,255,.06)}
 .tab{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1);color:#b4bccc}
@@ -803,7 +828,7 @@ dialog h2{color:#fff}
 
 /* ---------- entrate: quando si apre una vista, gli elementi salgono uno dopo l'altro ---------- */
 @keyframes entra{from{opacity:0;transform:translateY(18px) scale(.985);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
-.entra .pers-testa,.entra .riquadro,.entra .settimana,.entra .oggi li,.entra .giorno,.entra .elenco-a li,.entra .barra-pref>a,.entra .barra-pref>.cart,
+.entra .pers-testa,.entra .riquadro,.entra .settimana,.entra .oggi li,.entra .giorno,.entra .elenco-a li,.entra .barra-pref>a,.entra .barra-pref>.cart,.entra .nota,
 .entra .slot,.entra .card,.entra .pag-head,.entra .tabs{animation:entra 700ms var(--ease) both;animation-delay:calc(var(--i,0) * 45ms + 60ms)}
 @media (min-width:900px){.menu-sez:not([hidden]){animation:dalbordo 700ms var(--ease) both}}  /* sul telefono il menu entra già con transform: l'animazione lo terrebbe sempre aperto */
 @keyframes dalbordo{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
@@ -812,7 +837,7 @@ dialog h2{color:#fff}
 @media (prefers-reduced-motion:reduce){
   .top::after,.pers-testa h1,.pag-head h1,.login h1,.login .eroe,.login .eroe img,.login form,.login form::before,.pers::before,#vista-lavori::before,
   .oggi .quando.presto,.barra-pref.in-modifica>a,.barra-pref.in-modifica>.cart,.tendina,.menu-sez:not([hidden]),
-  .entra .pers-testa,.entra .riquadro,.entra .settimana,.entra .oggi li,.entra .giorno,.entra .elenco-a li,.entra .barra-pref>a,.entra .barra-pref>.cart,.entra .slot,.entra .card,.entra .pag-head,.entra .tabs{animation:none!important}
+  .entra .pers-testa,.entra .riquadro,.entra .settimana,.entra .oggi li,.entra .giorno,.entra .elenco-a li,.entra .barra-pref>a,.entra .barra-pref>.cart,.entra .nota,.entra .slot,.entra .card,.entra .pag-head,.entra .tabs{animation:none!important}
   .barra-pref>a,.barra-pref>.cart{transform:none!important}
   .btn.pri::after{display:none}
 }
@@ -848,6 +873,7 @@ dialog h2{color:#fff}
       <li>modificare i testi</li>
       <li>seguire gli anime della settimana</li>
       <li>aprire i tuoi link preferiti</li>
+      <li>scrivere le tue note</li>
       <li>cambiare la password</li>
     </ul>
     <div class="campo">
@@ -869,6 +895,7 @@ dialog h2{color:#fff}
   <h3>Personale</h3>
   <button type="button" data-sez="anime"><img class="pianeta" src="images/area/bio.webp" alt="" width="34" height="34">Anime <span class="num" id="num-anime" hidden></span></button>
   <button type="button" data-sez="preferiti"><img class="pianeta" src="images/area/rame.webp" alt="" width="34" height="34">Preferiti</button>
+  <button type="button" data-sez="note"><img class="pianeta" src="images/area/ghiaccio.webp" alt="" width="34" height="34">Note</button>
 </nav>
 
 <!-- ANIME (dati su Supabase, tabella anime) -->
@@ -967,6 +994,35 @@ dialog h2{color:#fff}
       <button class="btn del" type="button" id="ca-elimina" hidden>Elimina</button>
       <button class="btn" type="button" id="ca-annulla">Annulla</button>
       <button class="btn pri" type="submit">Salva</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- NOTE (dalla 3.95, dati su Supabase, tabella note) -->
+<main id="vista-note" hidden>
+  <div class="wrap pers">
+    <div class="pers-testa">
+      <h1>Note</h1>
+      <input type="search" id="no-cerca" placeholder="Cerca nelle note" aria-label="Cerca nelle note" autocomplete="off">
+      <button class="btn pri" type="button" id="no-nuova">+ Nota</button>
+    </div>
+    <p class="stato" id="no-stato" aria-live="polite"></p>
+    <div class="note" id="no-lista"></div>
+  </div>
+</main>
+
+<dialog id="d-nota" class="d-nota" aria-labelledby="no-t">
+  <form id="f-nota" method="dialog" novalidate>
+    <h2 id="no-t">Nuova nota</h2>
+    <div class="campo"><label for="no-titolo">Titolo <span class="facolt">(facoltativo)</span></label><input type="text" id="no-titolo" maxlength="200" autocomplete="off"></div>
+    <div class="campo"><label for="no-testo">Nota</label><textarea id="no-testo" maxlength="20000" rows="10"></textarea></div>
+    <label class="fissa"><input type="checkbox" id="no-fissa"> Tienila in cima</label>
+    <p class="nota-pw" id="no-quando" hidden></p>
+    <p class="errore" id="no-err" role="alert"></p>
+    <div class="azioni">
+      <button class="btn del" type="button" id="no-elimina" hidden>Elimina</button>
+      <button class="btn" type="button" id="no-annulla">Annulla</button>
+      <button class="btn pri" type="submit" id="no-salva">Salva</button>
     </div>
   </form>
 </dialog>

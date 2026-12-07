@@ -74,7 +74,7 @@
   }
 
   /* ---------- luce che segue il puntatore e quadrati che si inclinano ---------- */
-  var LUCE = '.barra-pref>a,.barra-pref>.cart,.giorno:not(.intest),.oggi li,.elenco-a li';
+  var LUCE = '.barra-pref>a,.barra-pref>.cart,.giorno:not(.intest),.oggi li,.elenco-a li,.nota';
   var TILT = '.barra-pref>a,.barra-pref>.cart';
   var sotto = null;
   function lascia(el) { if (el) { el.style.removeProperty('--rx'); el.style.removeProperty('--ry'); } }
@@ -93,11 +93,11 @@
   document.addEventListener('pointerleave', function () { lascia(sotto); sotto = null; });
 
   /* ---------- entrate ---------- */
-  var ELEMENTI = '.pers-testa,.riquadro,.settimana,.oggi li,.giorno,.elenco-a li,.barra-pref>a,.barra-pref>.cart,.slot,.card,.pag-head,.tabs';
+  var ELEMENTI = '.pers-testa,.riquadro,.settimana,.oggi li,.giorno,.elenco-a li,.barra-pref>a,.barra-pref>.cart,.nota,.slot,.card,.pag-head,.tabs';
   function numera(box) { // ordine d'entrata: dall'alto in basso, al massimo 24 passi
     [].forEach.call(box.querySelectorAll(ELEMENTI), function (el, i) { el.style.setProperty('--i', Math.min(i, 24)); });
   }
-  ['vista-anime', 'vista-preferiti', 'vista-lavori'].forEach(function (id) {
+  ['vista-anime', 'vista-preferiti', 'vista-note', 'vista-lavori'].forEach(function (id) {
     var box = document.getElementById(id); if (!box) return;
     var fine_ = 0, obs = null;
     function entra() {
