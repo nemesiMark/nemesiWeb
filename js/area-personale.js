@@ -33,11 +33,15 @@
     $('apri-guida').hidden = s !== 'sito';
     chiudiMenu();
     if (!subito) window.scrollTo(0, 0);
-    if (s === 'anime') caricaAnime();
-    if (s === 'preferiti') caricaPreferiti();
-    if (s === 'note') caricaNote();
+    // 4.15: i dati già letti si mostrano subito; si rileggono in silenzio solo se sono di più di un minuto fa
+    if (s === 'anime' && vecchio('anime')) caricaAnime(caricati.anime);
+    if (s === 'preferiti' && vecchio('pref')) caricaPreferiti();
+    if (s === 'note' && vecchio('note')) caricaNote(caricati.note);
     if (!caricati.anime && s !== 'anime') caricaAnime(true); // per il numero di oggi accanto ad «Anime»
   }
+  var letti = {}, impronta = {};
+  function vecchio(k) { return !caricati[k] || Date.now() - (letti[k] || 0) > 60000; }
+  function cambiati(k, d) { letti[k] = Date.now(); var j = JSON.stringify(d); if (caricati[k] && impronta[k] === j) return false; impronta[k] = j; return true; }
   [].forEach.call(document.querySelectorAll('#menu-sez [data-sez]'), function (b) { b.onclick = function () { vai(b.dataset.sez); }; });
   function chiudiMenu() { document.body.classList.remove('menu-aperto'); $('apri-menu').setAttribute('aria-expanded', 'false'); }
   $('apri-menu').onclick = function () {
@@ -112,7 +116,8 @@
   function caricaAnime(silenzioso) {
     if (!silenzioso && !caricati.anime) stato($('an-stato'), 'lav', 'Caricamento…');
     return sb('/rest/v1/anime?select=*&order=titolo.asc').then(function (d) {
-      anime = d || []; caricati.anime = true; stato($('an-stato'), '', ''); disegnaAnime();
+      stato($('an-stato'), '', ''); if (!cambiati('anime', d)) return;
+      anime = d || []; caricati.anime = true; disegnaAnime();
     }).catch(function (e) { if (!silenzioso) stato($('an-stato'), 'err', e.message); });
   }
 
@@ -180,20 +185,20 @@
   var VERSO0 = { nome: 1, voto: -1, anno: -1, agg: -1 };
   var FVOTO = [['', 'Tutti'], ['oro', '90+'], ['verde', '80-89'], ['giallo', '70-79'], ['basso', 'Sotto 70'], ['senza', 'Senza voto']];
   var FANNO = [['', 'Tutti'], ['p2000', 'Prima del 2000'], ['2000', '2000-2009'], ['2010', '2010-2019'], ['2020', 'Dal 2020'], ['senza', 'Senza anno']];
-  var fo = mem.get('anime-filtro') || {};
-  var ordA = VERSO0[fo.ord] ? fo.ord : 'nome', versoA = fo.verso === 1 || fo.verso === -1 ? fo.verso : VERSO0[ordA], fVoto = fo.voto || '', fAnno = fo.anno || '';
+  var fo = mem.get('anime-filtro2') || {}; // 4.15: chiave nuova, così l'ordine di base torna il voto
+  var ordA = VERSO0[fo.ord] ? fo.ord : 'voto', versoA = fo.verso === 1 || fo.verso === -1 ? fo.verso : VERSO0[ordA], fVoto = fo.voto || '', fAnno = fo.anno || '';
   function schede(id, voci, attivo, scegli) {
     var el = $(id);
     el.innerHTML = voci.map(function (v) { return '<button type="button" data-k="' + v[0] + '" aria-pressed="' + (v[0] === attivo) + '" aria-selected="' + (v[0] === attivo) + '">' + v[1] + '</button>'; }).join('');
     [].forEach.call(el.querySelectorAll('button'), function (b) { b.onclick = function () { scegli(b.dataset.k); aggiornaFiltro(); }; });
   }
   function aggiornaFiltro() {
-    mem.set('anime-filtro', { ord: ordA, verso: versoA, voto: fVoto, anno: fAnno });
+    mem.set('anime-filtro2', { ord: ordA, verso: versoA, voto: fVoto, anno: fAnno });
     schede('an-ordina', ORDINI, ordA, function (k) { if (k === ordA) versoA = -versoA; else { ordA = k; versoA = VERSO0[k]; } });
     schede('an-fvoto', FVOTO, fVoto, function (k) { fVoto = k; });
     schede('an-fanno', FANNO, fAnno, function (k) { fAnno = k; });
     $('an-verso').textContent = ordA === 'nome' ? (versoA > 0 ? 'A → Z' : 'Z → A') : ordA === 'agg' ? (versoA < 0 ? '↓ Più recenti' : '↑ Meno recenti') : (versoA < 0 ? '↓ Dal più alto' : '↑ Dal più basso');
-    var attivo = fVoto || fAnno || ordA !== 'nome' || versoA !== 1;
+    var attivo = fVoto || fAnno || ordA !== 'voto' || versoA !== -1;
     $('an-fbtn').classList.toggle('attivo', !!attivo);
     $('an-fbtn').querySelector('.pallino').hidden = !attivo;
     disegnaElenco();
@@ -224,7 +229,7 @@
     });
   }
   $('an-verso').onclick = function () { versoA = -versoA; aggiornaFiltro(); };
-  $('an-azzera').onclick = function () { ordA = 'nome'; versoA = 1; fVoto = ''; fAnno = ''; aggiornaFiltro(); };
+  $('an-azzera').onclick = function () { ordA = 'voto'; versoA = -1; fVoto = ''; fAnno = ''; aggiornaFiltro(); };
   $('an-fbtn').onclick = function () { var ap = $('an-fpan').hidden; $('an-fpan').hidden = !ap; this.setAttribute('aria-expanded', String(ap)); };
   aggiornaFiltro();
   // 4.09: le stagioni con la stessa «serie» stanno in una riga sola che si apre al clic
@@ -343,7 +348,7 @@
   function caricaPreferiti() {
     if (!caricati.pref) stato($('pr-stato'), 'lav', 'Caricamento…');
     return Promise.all([sb('/rest/v1/preferiti?select=*&order=ordine.asc,nome.asc'), sb('/rest/v1/cartelle?select=*&order=ordine.asc,nome.asc')])
-      .then(function (r) { pref = r[0] || []; cartelle = r[1] || []; caricati.pref = true; stato($('pr-stato'), '', ''); disegnaPref(); })
+      .then(function (r) { stato($('pr-stato'), '', ''); if (!cambiati('pref', r)) return; pref = r[0] || []; cartelle = r[1] || []; caricati.pref = true; disegnaPref(); })
       .catch(function (e) { stato($('pr-stato'), 'err', e.message); });
   }
   function host(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
@@ -521,7 +526,8 @@
   function caricaNote(silenzioso) {
     if (!silenzioso && !caricati.note) stato($('no-stato'), 'lav', 'Caricamento…');
     return sb('/rest/v1/note?select=*&order=aggiornato.desc').then(function (d) {
-      note = d || []; ordinaNote(); caricati.note = true; stato($('no-stato'), '', ''); disegnaNote();
+      stato($('no-stato'), '', ''); if (!cambiati('note', d)) return;
+      note = d || []; ordinaNote(); caricati.note = true; disegnaNote();
     }).catch(function (e) { if (!silenzioso) stato($('no-stato'), 'err', e.message); });
   }
   function quandoN(t) {
@@ -590,7 +596,7 @@
   /* ---------- collegamento con l'area ---------- */
   window.__personale = {
     vista: vista,
-    esci: function () { anime = []; pref = []; cartelle = []; note = []; caricati = {}; chiudiTendina(); }
+    esci: function () { anime = []; pref = []; cartelle = []; note = []; caricati = {}; letti = {}; impronta = {}; chiudiTendina(); }
   };
   // l'area può essere già entrata prima che questo file arrivasse
   if (!$('vista-lavori').hidden || !$('esci').hidden) vista('lavori');

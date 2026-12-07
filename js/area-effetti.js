@@ -99,9 +99,10 @@
   }
   ['vista-anime', 'vista-preferiti', 'vista-note', 'vista-lavori'].forEach(function (id) {
     var box = document.getElementById(id); if (!box) return;
-    var fine_ = 0, obs = null;
+    var fine_ = 0, obs = null, gia = false;
     function entra() {
-      if (ridotto.matches) return;
+      if (ridotto.matches || gia) return; // 4.15: l'entrata solo la prima volta; poi la sezione compare subito
+      gia = true;
       box.classList.remove('entra'); void box.offsetWidth; box.classList.add('entra'); numera(box);
       // i dati arrivano poco dopo (Supabase): anche loro entrano, finché dura l'entrata
       if (obs) obs.disconnect();
