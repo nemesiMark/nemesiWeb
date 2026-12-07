@@ -545,6 +545,18 @@ body.con-menu main:not(.login){margin-left:220px}
 .elenco-a .az .btn{min-height:38px;padding:0 12px}
 .etich{display:inline-block;font:600 11px/1 var(--head);text-transform:uppercase;letter-spacing:.06em;padding:4px 6px;border-radius:2px;background:var(--paper);color:var(--ink);margin-right:6px;vertical-align:1px}
 .etich.in_corso{background:var(--acc);color:var(--acc-t)} .etich.finito{background:#cfcfca} .etich.pausa{background:#f2d48a}
+/* 4.09: serie con più stagioni, che si aprono al clic */
+.elenco-a li.gruppo{cursor:pointer}
+.elenco-a .apri-s{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-weight:600;overflow-wrap:anywhere}
+.elenco-a .apri-s:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:2px}
+.elenco-a .apri-s .freccia{display:inline-block;width:0;height:0;border-left:6px solid currentColor;border-top:5px solid transparent;border-bottom:5px solid transparent;transition:transform 200ms ease;flex:none}
+.elenco-a .apri-s[aria-expanded=true] .freccia{transform:rotate(90deg)}
+.elenco-a .quante{font:600 11px/1 var(--head);letter-spacing:.04em;padding:4px 7px;border-radius:999px;background:rgba(127,127,127,.18)}
+.elenco-a li.stag{padding-left:42px;font-size:15px;background:rgba(127,127,127,.05)}
+.elenco-a li.stag .tit{font-weight:500}
+.elenco-a li.stag[hidden]{display:none}
+@media (max-width:560px){.elenco-a li.stag{padding-left:28px}}
+@media (prefers-reduced-motion:reduce){.elenco-a .apri-s .freccia{transition:none}}
 dialog select,dialog input[type=time],dialog input[type=date],dialog input[type=number],dialog input[type=url],dialog textarea{width:100%;min-height:48px;padding:0 12px;border:1px solid #b9b9b3;border-radius:3px;background:#fff;font-size:16px}
 dialog textarea{padding:10px 12px;min-height:70px;resize:vertical;font-family:var(--testo)}
 dialog select:focus,dialog input:focus,dialog textarea:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(0,0,0,.08)}
@@ -987,6 +999,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   <form id="f-anime" method="dialog" novalidate>
     <h2 id="an-t">Nuovo anime</h2>
     <div class="campo"><label for="an-titolo">Titolo</label><input type="text" id="an-titolo" maxlength="200" required></div>
+    <div class="campo"><label for="an-serie">Serie <span class="facolt">(facoltativo: le stagioni della stessa serie stanno insieme)</span></label><input type="text" id="an-serie" maxlength="120" list="an-serie-l" autocomplete="off" placeholder="Es. Attack on Titan"><datalist id="an-serie-l"></datalist></div>
     <div class="due-campi">
       <div class="campo"><label for="an-stato-s">Stato</label>
         <select id="an-stato-s"><option value="in_corso">In corso</option><option value="da_iniziare">Da iniziare</option><option value="pausa">In pausa</option><option value="finito">Finito</option></select></div>
@@ -1354,7 +1367,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <script src="js/vendor/sortable/Sortable.min.js"></script>
 <script src="js/area-riservata.js?v=1"></script>
 
-<script src="js/area-personale.js?v=5"></script>
+<script src="js/area-personale.js?v=6"></script>
 <script src="js/area-effetti.js"></script>
 </body>
 </html>

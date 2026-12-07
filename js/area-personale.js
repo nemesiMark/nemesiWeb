@@ -175,19 +175,58 @@
   $('an-filtri').innerHTML = FILTRI.map(function (f) { return '<button type="button" data-f="' + f[0] + '">' + f[1] + '</button>'; }).join('');
   [].forEach.call($('an-filtri').querySelectorAll('button'), function (b) { b.onclick = function () { filtroA = b.dataset.f; disegnaElenco(); }; });
   $('an-cerca').oninput = function () { disegnaElenco(); };
+  // 4.09: le stagioni con la stessa «serie» stanno in una riga sola che si apre al clic
+  var serieAperte = {};
+  function rigaAnime(a, cl, nascosta) {
+    var usc = a.uscita === 'data' ? (a.data ? dataIt(a.data) : 'data da decidere') : (a.giorno ? GIORNI[a.giorno - 1] : '');
+    var det = [a.anno, usc + (a.ora ? ' ' + hhmm(a.ora) : ''), a.piattaforma, episodi(a)].filter(Boolean).join(' · ');
+    return '<li' + (cl ? ' class="' + cl + '"' : '') + (nascosta ? ' hidden' : '') + '><span class="tit"><span class="etich ' + a.stato + '">' + STATI[a.stato] + '</span>' + esc(a.titolo) + '</span>' +
+      '<span class="det">' + stelle(a.voto) + esc(det) + '</span><span class="az">' +
+      '<button class="btn" type="button" data-mod="' + a.id + '">Modifica</button></span></li>';
+  }
+  function perAnno(a, b) { return (a.anno || 9999) - (b.anno || 9999) || a.titolo.localeCompare(b.titolo, 'it'); }
+  function rigaSerie(nome, st, aperta) {
+    var conta = {}; st.forEach(function (a) { conta[a.stato] = (conta[a.stato] || 0) + 1; });
+    var stati = Object.keys(conta);
+    var et = stati.length === 1 ? stati[0] : conta.in_corso ? 'in_corso' : conta.pausa ? 'pausa' : conta.finito ? 'finito' : 'da_iniziare';
+    var anni = st.map(function (a) { return a.anno; }).filter(Boolean), v = 0, tv = 0, voti = st.filter(function (a) { return a.voto != null; });
+    st.forEach(function (a) { v += a.ep_visti || 0; tv += a.ep_totali || 0; });
+    var parti = [];
+    if (anni.length) parti.push(Math.min.apply(null, anni) + (Math.max.apply(null, anni) > Math.min.apply(null, anni) ? '-' + Math.max.apply(null, anni) : ''));
+    if (stati.length > 1) parti.push(['in_corso', 'pausa', 'finito', 'da_iniziare'].filter(function (k) { return conta[k]; }).map(function (k) { return conta[k] + ' ' + { in_corso: 'in corso', pausa: 'in pausa', finito: conta[k] > 1 ? 'finiti' : 'finito', da_iniziare: 'da iniziare' }[k]; }).join(', '));
+    if (v || tv) parti.push('visti ' + v + (tv ? ' di ' + tv : ''));
+    var media = voti.length ? Math.round(voti.reduce(function (x, a) { return x + a.voto; }, 0) / voti.length) : null;
+    return '<li class="gruppo" data-serie="' + esc(nome) + '"><span class="tit"><span class="etich ' + et + '">' + STATI[et] + '</span>' +
+      '<button type="button" class="apri-s" aria-expanded="' + aperta + '"><span class="freccia" aria-hidden="true"></span>' + esc(nome) + ' <span class="quante">' + st.length + '</span></button></span>' +
+      '<span class="det">' + stelle(media) + esc(parti.join(' · ')) + '</span><span class="az"></span></li>';
+  }
   function disegnaElenco() {
     [].forEach.call($('an-filtri').querySelectorAll('button'), function (b) { b.setAttribute('aria-selected', String(b.dataset.f === filtroA)); });
     var q = $('an-cerca').value.trim().toLowerCase();
-    var l = anime.filter(function (a) { return (filtroA === 'tutti' || a.stato === filtroA) && (!q || a.titolo.toLowerCase().indexOf(q) >= 0); });
+    var l = anime.filter(function (a) { return (filtroA === 'tutti' || a.stato === filtroA) && (!q || a.titolo.toLowerCase().indexOf(q) >= 0 || (a.serie || '').toLowerCase().indexOf(q) >= 0); });
     if (!l.length) { $('an-lista').innerHTML = '<li class="vuoto">' + (anime.length ? 'Nessun anime qui.' : 'Non hai ancora aggiunto anime: tocca «+ Anime».') + '</li>'; return; }
-    $('an-lista').innerHTML = l.map(function (a) {
-      var usc = a.uscita === 'data' ? (a.data ? dataIt(a.data) : 'data da decidere') : (a.giorno ? GIORNI[a.giorno - 1] : '');
-      var det = [a.anno, usc + (a.ora ? ' ' + hhmm(a.ora) : ''), a.piattaforma, episodi(a)].filter(Boolean).join(' · ');
-      return '<li><span class="tit"><span class="etich ' + a.stato + '">' + STATI[a.stato] + '</span>' + esc(a.titolo) + '</span>' +
-        '<span class="det">' + stelle(a.voto) + esc(det) + '</span><span class="az">' +
-        '<button class="btn" type="button" data-mod="' + a.id + '">Modifica</button></span></li>';
+    // raggruppa: una serie con almeno due stagioni nell'elenco diventa una riga sola
+    var gruppi = {}, voci = [];
+    l.forEach(function (a) { var k = a.serie && a.serie.trim(); if (k) (gruppi[k] = gruppi[k] || []).push(a); });
+    l.forEach(function (a) {
+      var k = a.serie && a.serie.trim();
+      if (k && gruppi[k].length > 1) { if (gruppi[k].vista) return; gruppi[k].vista = true; voci.push({ nome: k, st: gruppi[k].sort(perAnno) }); }
+      else voci.push({ nome: a.titolo, a: a });
+    });
+    voci.sort(function (x, y) { return x.nome.localeCompare(y.nome, 'it'); });
+    $('an-lista').innerHTML = voci.map(function (x) {
+      if (x.a) return rigaAnime(x.a);
+      var ap = !!(q || serieAperte[x.nome]);
+      return rigaSerie(x.nome, x.st, ap) + x.st.map(function (a) { return rigaAnime(a, 'stag', !ap); }).join('');
     }).join('');
     [].forEach.call($('an-lista').querySelectorAll('[data-mod]'), function (b) { b.onclick = function () { apriAnime(b.dataset.mod); }; });
+    [].forEach.call($('an-lista').querySelectorAll('li.gruppo'), function (li) {
+      li.onclick = function () {
+        var b = li.querySelector('.apri-s'), ap = b.getAttribute('aria-expanded') !== 'true';
+        b.setAttribute('aria-expanded', String(ap)); serieAperte[li.dataset.serie] = ap;
+        for (var n = li.nextElementSibling; n && n.classList.contains('stag'); n = n.nextElementSibling) n.hidden = !ap;
+      };
+    });
   }
   // il conto alla rovescia si aggiorna da solo
   setInterval(function () { if (dentro && caricati.anime) disegnaAnimeSeServe(); }, 30000);
@@ -201,7 +240,9 @@
     aperto = id ? anime.filter(function (a) { return a.id === id; })[0] : null;
     var a = aperto || { stato: 'in_corso', uscita: 'settimanale', giorno: adesso().giorno };
     $('an-t').textContent = aperto ? aperto.titolo : 'Nuovo anime';
-    $('an-titolo').value = a.titolo || ''; $('an-stato-s').value = a.stato; $('an-uscita').value = a.uscita;
+    $('an-titolo').value = a.titolo || ''; $('an-serie').value = a.serie || '';
+    $('an-serie-l').innerHTML = Object.keys(anime.reduce(function (o, x) { if (x.serie) o[x.serie] = 1; return o; }, {})).sort().map(function (k) { return '<option value="' + esc(k) + '">'; }).join('');
+    $('an-stato-s').value = a.stato; $('an-uscita').value = a.uscita;
     $('an-giorno').value = String(a.giorno || 1); $('an-data').value = a.data || ''; $('an-ora').value = a.ora ? a.ora.slice(0, 5) : '';
     $('an-visti').value = a.ep_visti == null ? '' : a.ep_visti; $('an-totali').value = a.ep_totali == null ? '' : a.ep_totali;
     $('an-anno').value = a.anno || ''; $('an-voto').value = a.voto == null ? '' : a.voto; stelleVoto(); $('an-dove').value = a.piattaforma || ''; $('an-note').value = a.note || ''; $('an-err').textContent = '';
@@ -222,7 +263,7 @@
   $('f-anime').onsubmit = function (e) {
     e.preventDefault();
     var o = {
-      titolo: $('an-titolo').value.trim(), stato: $('an-stato-s').value, uscita: $('an-uscita').value,
+      titolo: $('an-titolo').value.trim(), serie: $('an-serie').value.trim() || null, stato: $('an-stato-s').value, uscita: $('an-uscita').value,
       giorno: +$('an-giorno').value, data: $('an-data').value || null, ora: $('an-ora').value || null,
       ep_visti: numero($('an-visti').value), ep_totali: numero($('an-totali').value),
       anno: numero($('an-anno').value), voto: numero($('an-voto').value), piattaforma: $('an-dove').value.trim() || null, note: $('an-note').value.trim() || null
