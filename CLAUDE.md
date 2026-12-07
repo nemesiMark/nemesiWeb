@@ -47,7 +47,7 @@ Verifiche (server sempre in background e poi chiuso; Node in `~/.local/lib/node/
 ## In sospeso
 - **Game Mode (3.90, guida rifatta nella 3.91: A D girano; pilota rifatto nella 3.92)**: Mark prova la tuta «ceramica e titanio», le fiamme e i movimenti (camminata, corsa col turbo, atterraggio anche su un ginocchio, decollo) e dice come gli sembrano, insieme a comandi, velocità di rotazione, camera e suoni. Si regola dalle costanti in testa a `mondi/gioco.js` (`V_CAMMINA`, `CORSA`, `CARICA`, `EROE`, `GIRO`…) e, per la tuta, da `mondi/blender/pilota.py`.
 - **Dopo il passaggio a Vercel (3.87)**: con l'ok di Mark spegnere GitHub Pages e il Worker di Cloudflare, togliere `worker/` e `pubblica.yml`, aggiornare `SITI.md` della skill area-ris (Nemesi non segue più alla lettera ar 1.0).
-- Bio (3.66): testi e foto sono provvisori (la foto è una sagoma), Mark li cambia dall'area riservata (pianeta, posizione e pannello gli piacciono).
+- Bio: dalla 3.96 c'è la foto vera di Mark, grande e panoramica; i testi (titolo, frase, quattro tappe) sono ancora provvisori e vanno riscritti insieme a Mark.
 - Vulcani della lava (3.69): chiedere a Mark come gli sembrano dal vero (eruzioni più alte o più frequenti, colate più o meno accese).
 - Il viaggio della 3.58 a Mark piace (3.59: solo più fluido). Deve ancora dire se vanno bene velocità della giostra e luce dello sfondo (3.56), il pianeta di lava (3.58) e, dalla 3.59, i nomi più piccoli in marmo bianco e l'accensione senza onde.
 - Google: la home è cambiata (3.57) e `portfolio.html` non c'è più; sitemap con la sola home. Controllare in Search Console che la home risulti indicizzata ed eventualmente chiedere di nuovo l'indicizzazione.

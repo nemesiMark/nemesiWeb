@@ -668,6 +668,11 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Area riservata: il Worker accetta solo le richieste da `https://nemesiweb.it` e `https://www.nemesiweb.it`; tolto `https://nemesimark.github.io`, il vecchio indirizzo del sito che non serviva più (lì ci sono anche gli altri siti e le app di Mark).
 - Worker pubblicato su Cloudflare prima del sito; controllato online: dal sito risponde, da nemesimark.github.io rifiuta con «Origine non ammessa».
 
+### 3.96 — 07/12/2026
+- **Bio, la foto vera di Mark** (richiesta di Mark): al posto della sagoma la sua foto davanti ai graffiti (`images/bio/ritratto.jpg`, 1800×1004, stesso percorso così l'area riservata e Supabase restano allineati). Sul computer la foto è grande e panoramica (2:1, tutta la larghezza del pannello, ora 680 px), con bordo di vetro, alone verde, filo acceso sul lato basso, sfumature scure a sinistra e in basso e la frase sopra la parte bassa a sinistra, dove Mark guarda; al passaggio del puntatore la foto si avvicina piano (niente con «movimento ridotto»). Sul telefono foto 16:10 a tutta larghezza e frase sotto.
+- I testi della Bio restano quelli di prima: si riscrivono dopo, insieme a Mark.
+- Provato in Chrome a 1440×900 (il pannello entra senza scorrere) e 390×844; copy-gate pulito, `genera_contenuti.py --check` passa, nessun errore in console.
+
 ### 3.95 — 07/12/2026
 - **Area riservata, sezione Note** (richiesta di Mark): nel menu, sotto Preferiti, «Note» con il pianeta di ghiaccio di Contatti (reso in Blender, `images/area/ghiaccio.webp`, `quali=ghiaccio` in `mondi/blender/area.py`) e il colore turchese. Note come fogli di vetro (titolo facoltativo, testo con gli a capo, data «oggi alle…», «ieri alle…»), le più recenti prima; «Tienila in cima» le fissa in alto con il filo turchese. «+ Nota» apre la finestra (⌘ Invio salva), un tocco su una nota la riapre per cambiarla o eliminarla (due tocchi). Ricerca in titoli e testi con la parola evidenziata. Entrata e luce del puntatore come nelle altre sezioni.
 - Dati solo su Supabase: tabella `note` (migrazione `20261207120000_note.sql`, già applicata), le vede e le cambia solo l'account di Mark (RLS come Anime e Preferiti). Nella pagina d'accesso, «scrivere le tue note».

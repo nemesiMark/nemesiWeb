@@ -3,7 +3,7 @@
     "id": "bio-foto",
     "pagina": "index.html",
     "sezione": "Bio",
-    "descrizione": "La tua foto, accanto al testo",
+    "descrizione": "La tua foto, grande sotto il titolo",
     "foto": "images/bio/ritratto.jpg",
     "alt": "Ritratto di Mark",
     "testi": [
