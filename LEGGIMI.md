@@ -676,6 +676,9 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.17 — 08/12/2026
+- **Area riservata, Preferiti: icona vera di Google Flow** (richiesta di Mark: il servizio di Google dava un mappamondo sfocato). `images/preferiti/flow.png` dall'icona ufficiale di Flow (gstatic, 192×192), con il fondo nero reso trasparente; voce in `ICONE` di `js/area-personale.js`; `area-personale.js?v=12`.
+
 ### 4.16 — 08/12/2026
 - **Area riservata, Anime: giorno della settimana solo per quelli in corso** (richiesta di Mark: «Death Note · 2006 · Lunedì» non aveva senso). Nella lista giorno e ora si vedono solo per gli anime in corso; per quelli da iniziare con una data «dal 10/01/2027»; per finiti e in pausa niente. In `rigaAnime()` di `js/area-personale.js`; `area-personale.js?v=11`.
 - **Dati, ricerca delle nuove stagioni** (richiesta di Mark, su Supabase): aggiunti da iniziare *The Eminence in Shadow: Lost Echoes* (film, Giappone maggio 2027) e *The Vermilion Mask Part 2* (aprile 2027; ora The Vermilion Mask ha la sua serie); anno 2027 a Dandadan Season 3, Kaiju No. 8: The Final Mission, Mushoku Tensei Season 3 Part 2 e Dark Gathering Season 2; One Piece in pausa con la nota «riprende nel 2027». Niente di annunciato per Hell's Paradise 3, Ragna Crimson 2, Tower of God 3, Overgeared 2, Psyren 2, The Exiled Heavy Knight 2 e Bleach (Hell Arc); date ancora non ufficiali per Demon Slayer Infinity Castle Part 2, Chainsaw Man Assassins Arc, Jujutsu Kaisen Season 4, Solo Leveling Season 3 (2027-2028), Gachiakuta Season 2 e Wistoria Season 3.
