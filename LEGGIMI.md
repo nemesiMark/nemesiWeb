@@ -676,6 +676,10 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.03 — 07/12/2026
+- **Preferiti: si trascinano col mouse** (richiesta di Mark, al posto delle frecce della 4.02, tolte). Con «✎ Modifica» si prende un quadrato con la manina e si lascia dove si vuole; l'ordine si salva subito. Il trascinamento non era mai partito: il selettore `'>a,>.cart'` non valeva per Sortable e i link erano esclusi (`ignore` predefinito `a, img`). Ora `draggable: 'a[data-id],.cart'` (filtro sulla tendina delle cartelle), `ignore` vuoto, link e icone con `draggable="false"`, trascinamento col puntatore; in modifica il riquadro perde la sfocatura dietro (`backdrop-filter`), che faceva comparire il quadrato trascinato fuori posto; il clic che chiude un trascinamento non apre la scheda.
+- Provato in Chrome con il mouse e dati simulati: link e cartelle si spostano e l'ordine si salva; il clic semplice apre ancora la scheda; nessun errore.
+
 ### 4.02 — 07/12/2026
 - **Area riservata, Preferiti: ordine scelto da Mark**. Con «✎ Modifica» ogni quadrato (link o cartella) ha in basso due frecce, ‹ per spostarlo prima e › per spostarlo dopo (sul primo manca ‹, sull'ultimo ›); l'ordine si salva subito su Supabase. Il trascinamento resta e ora usa il puntatore (`forceFallback`), così funziona uguale su computer e telefono. Testo d'aiuto aggiornato. In `js/area-personale.js` (`FRECCE`, `sposta`) e nel CSS di `area-riservata.html` (`#pr-barra .sposta`).
 - Provato in Chrome a 1100×800 e 390×844 con dati simulati: le frecce spostano link e cartelle, salvano l'ordine e non aprono la scheda; nessun errore.

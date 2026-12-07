@@ -234,12 +234,10 @@
     var mia = ICONE.filter(function (x) { return x[0].test(p.url); })[0];
     var src = mia ? 'images/preferiti/' + mia[1] : /^(localhost|127\.0\.0\.1)$/.test(h) ? '' : 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(h) + '&sz=128';
     if (!src) return '<span class="ico-l" aria-hidden="true">' + iniz + '</span>';
-    return '<img class="ico" src="' + src + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span class=&quot;ico-l&quot;>' + iniz + '</span>\'">';
+    return '<img class="ico" draggable="false" src="' + src + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span class=&quot;ico-l&quot;>' + iniz + '</span>\'">';
   }
   // 3.97: solo indirizzi web (il database accetta già solo http e https)
-  function linkA(p, frecce) { var u = /^https?:\/\//i.test(p.url) ? p.url : '#'; return '<a href="' + esc(u) + '" data-id="' + p.id + '" target="_blank" rel="noopener noreferrer" title="' + esc(p.url) + '">' + (frecce ? FRECCE : '') + icona(p) + '<span>' + esc(p.nome) + '</span></a>'; }
-  // 4.02: in modifica ogni quadrato ha due frecce per spostarlo prima o dopo (oltre al trascinamento)
-  var FRECCE = '<span class="sposta prima" role="button" tabindex="-1" title="Sposta prima" aria-label="Sposta prima">‹</span><span class="sposta dopo" role="button" tabindex="-1" title="Sposta dopo" aria-label="Sposta dopo">›</span>';
+  function linkA(p) { var u = /^https?:\/\//i.test(p.url) ? p.url : '#'; return '<a href="' + esc(u) + '" data-id="' + p.id + '" draggable="false" target="_blank" rel="noopener noreferrer" title="' + esc(p.url) + '">' + icona(p) + '<span>' + esc(p.nome) + '</span></a>'; }
 
   // i quadrati riempiono tutto il riquadro: si sceglie il numero di colonne che lascia meno buchi nell'ultima riga
   function colonne() {
@@ -251,23 +249,16 @@
   }
   window.addEventListener('resize', function () { if (!$('vista-preferiti').hidden) colonne(); });
 
-  var modifica = false;
+  var modifica = false, trascinato = false; // 4.03: in modifica i quadrati si trascinano col mouse (o col dito)
   $('pr-modifica').onclick = function () {
     modifica = !modifica; chiudiTendina();
     this.setAttribute('aria-pressed', String(modifica)); this.textContent = modifica ? 'Fatto' : '✎ Modifica';
     $('pr-barra').classList.toggle('in-modifica', modifica); $('pr-aiuto').hidden = !modifica;
     if (sortable) sortable.option('disabled', !modifica);
   };
-  function sposta(el, dir) { // scambia il quadrato con quello accanto e salva il nuovo ordine
-    var tutti = [].slice.call($('pr-barra').querySelectorAll(':scope>a[data-id],:scope>.cart')), i = tutti.indexOf(el), j = i + dir;
-    if (i < 0 || j < 0 || j >= tutti.length) return;
-    if (dir < 0) el.parentNode.insertBefore(el, tutti[j]); else el.parentNode.insertBefore(tutti[j], el);
-    riordina();
-  }
   $('pr-barra').addEventListener('click', function (e) { // in modifica il tocco apre la scheda invece del sito
     if (!modifica) return;
-    var f = e.target.closest('.sposta');
-    if (f) { e.preventDefault(); e.stopPropagation(); chiudiTendina(); sposta(f.parentNode, f.classList.contains('prima') ? -1 : 1); return; }
+    if (trascinato) { e.preventDefault(); e.stopPropagation(); return; } // fine di un trascinamento: niente scheda
     var a = e.target.closest('a[data-id]'); if (!a) return;
     e.preventDefault(); e.stopPropagation(); chiudiTendina(); apriPref(a.dataset.id);
   }, true);
@@ -277,14 +268,15 @@
     chiudiTendina();
     if (!pref.length && !cartelle.length) b.innerHTML = '<span class="vuoto">Nessun link: tocca «+ Link» per aggiungere il primo.</span>';
     else b.innerHTML = sciolti.concat(cartelle).sort(function (x, y) { return x.ordine - y.ordine; }).map(function (x) {
-      return x.url ? linkA(x, true) : '<button class="cart" type="button" data-c="' + x.id + '" aria-expanded="false">' + FRECCE + '<span class="ico-l cartella" aria-hidden="true"><svg viewBox="0 0 24 24" width="60%" height="60%" fill="currentColor"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.7 0 1.3.3 1.8.8L12.2 6h6.3A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></span><span>' + esc(x.nome) + '</span></button>';
+      return x.url ? linkA(x) : '<button class="cart" type="button" data-c="' + x.id + '" aria-expanded="false"><span class="ico-l cartella" aria-hidden="true"><svg viewBox="0 0 24 24" width="60%" height="60%" fill="currentColor"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.7 0 1.3.3 1.8.8L12.2 6h6.3A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></span><span>' + esc(x.nome) + '</span></button>';
     }).join('');
-    var q = b.querySelectorAll(':scope>a[data-id],:scope>.cart'); // niente «prima» sul primo, niente «dopo» sull'ultimo
-    if (q.length) { q[0].querySelector('.sposta.prima').classList.add('fine'); q[q.length - 1].querySelector('.sposta.dopo').classList.add('fine'); }
     [].forEach.call(b.querySelectorAll('.cart'), function (btn) { btn.onclick = function (e) { e.stopPropagation(); if (modifica) apriCart(btn.dataset.c); else apriTendina(btn); }; });
     colonne();
     if (sortable) sortable.destroy();
-    sortable = window.Sortable && b.children.length > 1 ? window.Sortable.create(b, { draggable: '>a,>.cart', filter: '.sposta', preventOnFilter: false, forceFallback: true, fallbackTolerance: 4, animation: 150, disabled: !modifica, onEnd: riordina }) : null;
+    sortable = window.Sortable && b.children.length > 1 ? window.Sortable.create(b, { draggable: 'a[data-id],.cart', filter: '.tendina', preventOnFilter: false, ignore: '.niente', forceFallback: true, fallbackTolerance: 4, animation: 150, disabled: !modifica,
+      ghostClass: 'sortable-ghost', chosenClass: 'sortable-chosen', fallbackClass: 'sortable-drag',
+      onStart: function () { trascinato = true; chiudiTendina(); },
+      onEnd: function () { setTimeout(function () { trascinato = false; }, 60); riordina(); } }) : null;
   }
 
   var tendina = null;
