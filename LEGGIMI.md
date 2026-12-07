@@ -676,6 +676,9 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.13 — 08/12/2026
+- **Area riservata, Anime: voto a 10 tacche** (richiesta di Mark): al posto delle 5 stelle 10 trattini verticali da 10 punti ciascuno (75 = sette pieni e l'ottavo a metà), accesi col colore della fascia (90 e oltre oro, 80-89 verde, 70-79 giallo, sotto grigio), nella lista e nella finestra. Tolto il numero delle stagioni accanto al nome della serie: resta la freccia. In `js/area-personale.js` (`stelle()`, `rigaSerie()`) e nel CSS (`.tacche`, tolti `.stelle` e `.quante`); `area-personale.js?v=8`.
+
 ### 4.12 — 08/12/2026
 - **Area riservata, Anime: stelle colorate secondo il voto** (richiesta di Mark, le stelle sole distinguevano poco 75, 80 e 85): 90 e oltre oro, da 80 a 89 verde, da 70 a 79 giallo, sotto 70 grigio, nella lista e nella finestra. In `js/area-personale.js` (`stelle()`, classe della fascia) e nel CSS (`.stelle.oro|verde|giallo|basso`); `area-personale.js?v=7`.
 

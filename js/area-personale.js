@@ -85,17 +85,16 @@
   function minuti(ora) { if (!ora) return null; var m = /^(\d\d):(\d\d)/.exec(ora); return m ? +m[1] * 60 + +m[2] : null; }
   function hhmm(ora) { return ora ? ora.slice(0, 5) : '--:--'; }
   function dataIt(d) { var x = d.split('-'); return new Date(+x[0], +x[1] - 1, +x[2]).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }); }
-  // 4.08: il voto (0-100) come 5 stelle, ognuna riempita per la sua parte (20 punti a stella)
-  var STELLA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5-4.9-4.5 6.6-.8z"/></svg>';
+  // 4.13: il voto (0-100) come 10 tacche da 10 punti, ognuna riempita per la sua parte; colore secondo il voto (4.12)
   function stelle(v) {
     if (v == null) return '';
     var h = '';
-    for (var i = 0; i < 5; i++) {
-      var f = Math.max(0, Math.min(1, (v - i * 20) / 20));
-      h += '<span class="st">' + STELLA + '<span class="pieno" style="width:' + Math.round(f * 100) + '%">' + STELLA + '</span></span>';
+    for (var i = 0; i < 10; i++) {
+      var f = Math.max(0, Math.min(1, (v - i * 10) / 10));
+      h += '<span class="tc"><span class="pieno" style="width:' + Math.round(f * 100) + '%"></span></span>';
     }
     var fascia = v >= 90 ? 'oro' : v >= 80 ? 'verde' : v >= 70 ? 'giallo' : 'basso';
-    return '<span class="stelle ' + fascia + '" role="img" aria-label="Voto ' + v + ' su 100" title="' + v + '/100">' + h + '</span>';
+    return '<span class="tacche ' + fascia + '" role="img" aria-label="Voto ' + v + ' su 100" title="' + v + '/100">' + h + '</span>';
   }
   function episodi(a) {
     if (a.ep_visti == null && a.ep_totali == null) return '';
@@ -198,7 +197,7 @@
     if (v || tv) parti.push('visti ' + v + (tv ? ' di ' + tv : ''));
     var media = voti.length ? Math.round(voti.reduce(function (x, a) { return x + a.voto; }, 0) / voti.length) : null;
     return '<li class="gruppo" data-serie="' + esc(nome) + '"><span class="tit"><span class="etich ' + et + '">' + STATI[et] + '</span>' +
-      '<button type="button" class="apri-s" aria-expanded="' + aperta + '"><span class="freccia" aria-hidden="true"></span>' + esc(nome) + ' <span class="quante">' + st.length + '</span></button></span>' +
+      '<button type="button" class="apri-s" aria-expanded="' + aperta + '"><span class="freccia" aria-hidden="true"></span>' + esc(nome) + '</button></span>' +
       '<span class="det">' + stelle(media) + esc(parti.join(' · ')) + '</span><span class="az"></span></li>';
   }
   function disegnaElenco() {
