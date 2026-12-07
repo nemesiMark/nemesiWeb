@@ -1040,15 +1040,15 @@ input.codice{letter-spacing:.3em;font:600 20px/1 ui-monospace,Menlo,monospace;te
   </div>
 </main>
 
-<!-- TOOL (dalla 3.99): le app di Mark, collegamenti fissi -->
+<!-- TOOL (dalla 3.99): le app di Mark; dalla 3.100 private, in app/ (si aprono solo da qui, con il biglietto) -->
 <main id="vista-tool" hidden>
   <div class="wrap pers">
     <div class="pers-testa">
       <h1>Tool</h1>
     </div>
     <ul class="tool-lista">
-      <li class="tool"><a href="https://nemesimark.github.io/word/" target="_blank" rel="noopener noreferrer"><img src="images/lavori/parola.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"><span class="tt"><b>Word</b><span class="apri">Apri ↗</span></span><p>Editor di testi, salva in .docx</p></a></li>
-      <li class="tool"><a href="https://nemesimark.github.io/excel/" target="_blank" rel="noopener noreferrer"><img src="images/lavori/foglio.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"><span class="tt"><b>Excel</b><span class="apri">Apri ↗</span></span><p>Formule in italiano, file .xlsx</p></a></li>
+      <li class="tool"><a href="app/word/" target="_blank" data-app><img src="images/lavori/parola.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"><span class="tt"><b>Word</b><span class="apri">Apri ↗</span></span><p>Editor di testi, salva in .docx</p></a></li>
+      <li class="tool"><a href="app/excel/" target="_blank" data-app><img src="images/lavori/foglio.jpg" alt="" width="1600" height="900" loading="lazy" decoding="async"><span class="tt"><b>Excel</b><span class="apri">Apri ↗</span></span><p>Formule in italiano, file .xlsx</p></a></li>
     </ul>
   </div>
 </main>
@@ -1400,10 +1400,20 @@ input.codice{letter-spacing:.3em;font:600 20px/1 ui-monospace,Menlo,monospace;te
     $('apri-guida').hidden = nome !== 'lavori';
     if (window.__personale) window.__personale.vista(nome);
   }
-  function esci() { token = null; rinnovo = null; scade = 0; mem.set('ar-token', null); if (window.__personale) window.__personale.esci(); gallerie = {}; mostraVista('login'); $('pw').value = ''; }
+  function esci() { try { fetch(API + '/biglietto-via', { method: 'POST', keepalive: true }).catch(function () {}); } catch (e) {} token = null; rinnovo = null; scade = 0; mem.set('ar-token', null); if (window.__personale) window.__personale.esci(); gallerie = {}; mostraVista('login'); $('pw').value = ''; }
   // 3.97: «Esci» chiude anche la sessione su Supabase (il rinnovo salvato non vale più)
   function chiudiSessione() { if (!token || !SB) return; try { fetch(SB + '/auth/v1/logout?scope=local', { method: 'POST', keepalive: true, headers: { apikey: CHIAVE, Authorization: 'Bearer ' + token } }).catch(function () {}); } catch (e) {} }
   $('esci').onclick = function () { if (sel) confermaScelta(); chiudiSessione(); esci(); };
+  // 3.100: Word ed Excel si aprono con il «biglietto» (cookie che il servizio dà solo a chi è dentro)
+  [].forEach.call(document.querySelectorAll('a[data-app]'), function (a) {
+    a.onclick = function (e) {
+      e.preventDefault();
+      var w = window.open('', '_blank'); // subito, se no il browser blocca la scheda nuova
+      chiama('/biglietto', {}).then(function () {
+        if (w) w.location.href = a.href; else location.href = a.href;
+      }).catch(function (er) { if (w) w.close(); alert(er.message); });
+    };
+  });
   $('mostra').onclick = function () {
     var vis = $('pw').type === 'password'; $('pw').type = vis ? 'text' : 'password';
     this.textContent = vis ? 'Nascondi' : 'Mostra'; this.setAttribute('aria-pressed', vis);

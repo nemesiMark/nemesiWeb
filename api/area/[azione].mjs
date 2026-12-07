@@ -15,9 +15,13 @@
  * servono password e codice (POST /api/area/login con «codice»), e tutto il resto vuole un accesso «aal2»
  * (anche le regole RLS: migrazione 20261207150000_codice.sql). GET /api/area/mfa · POST /mfa-nuova · /mfa-conferma · /mfa-togli.
  *
+ * Dalla 3.100 POST /biglietto e /biglietto-via: il cookie che apre Word ed Excel in /app/ (vedi middleware.js).
+ *
  * Variabili su Vercel:  AREA_EMAIL (email dell'account)   DEPLOY_HOOK (indirizzo del Deploy Hook)
  * Nessuna chiave segreta: le scritture passano con il token di Mark e le regole RLS di Supabase.
  */
+import { createHmac } from "node:crypto";
+
 const SB = "https://ihevfmxpfuqcealnuvxz.supabase.co";
 const CHIAVE = "sb_publishable_rJU8nuN-4iHfo6Sac18BiA_c2r15GB-"; // chiave pubblica (va bene nel codice)
 const BUCKET = "foto";
@@ -44,6 +48,7 @@ export default async function handler(req, res) {
     if (req.method === "POST" && azione === "login") return manda(res, 200, await login(req.body || {}));
     if (req.method === "POST" && azione === "rinnova") return manda(res, 200, await rinnova(req.body || {}));
     if (req.method === "POST" && azione === "recupera") return manda(res, 200, await recupera(req));
+    if (req.method === "POST" && azione === "biglietto-via") { res.setHeader("Set-Cookie", cookieApp("", 0)); return manda(res, 200, { ok: true }); }
     const token = (req.headers.authorization || "").replace(/^Bearer /, "");
     const u = token ? await utente(token) : null;
     if (!u) return manda(res, 401, { errore: "Accesso scaduto, entra di nuovo" });
@@ -54,6 +59,7 @@ export default async function handler(req, res) {
     if (req.method === "POST" && azione === "salva") return manda(res, 200, await salva(req.body || {}, token));
     if (req.method === "POST" && azione === "password") return manda(res, 200, await cambiaPassword(req.body || {}, token));
     if (req.method === "POST" && azione === "reimposta") return manda(res, 200, await reimposta(req.body || {}, token, u));
+    if (req.method === "POST" && azione === "biglietto") { res.setHeader("Set-Cookie", cookieApp(biglietto(), DURATA_APP)); return manda(res, 200, { ok: true }); }
     if (req.method === "GET" && azione === "mfa") return manda(res, 200, { attivo: !!fattore(u) });
     if (req.method === "POST" && azione === "mfa-nuova") return manda(res, 200, await mfaNuova(token, u));
     if (req.method === "POST" && azione === "mfa-conferma") return manda(res, 200, await mfaConferma(req.body || {}, token, u));
@@ -221,6 +227,20 @@ async function mfaTogli(corpo, token, u) {
   const r = await auth(d.access_token, `/factors/${f.id}`, "DELETE");
   if (!r.ok) { console.error("unenroll", r.stato, r.d); throw errore("Codice non tolto, riprova", 502); }
   return sessione(d);
+}
+
+/* ---------- Word ed Excel (3.100) ----------
+   Le app stanno in /app/word/ e /app/excel/ (copiate dai repository privati da scripts/build_vercel.py);
+   middleware.js le apre solo con questo biglietto: scadenza + firma HMAC con APP_SEGRETO, in un cookie
+   che il JavaScript della pagina non può leggere. «biglietto-via» lo toglie (Esci). */
+const DURATA_APP = 12 * 3600;
+function biglietto() {
+  if (!process.env.APP_SEGRETO) throw errore("App non ancora attivate", 503);
+  const scade = String(Math.floor(Date.now() / 1000) + DURATA_APP);
+  return scade + "." + createHmac("sha256", process.env.APP_SEGRETO).update("app." + scade).digest("base64url");
+}
+function cookieApp(valore, durata) {
+  return `nemesi_app=${valore}; Path=/app; Max-Age=${durata}; HttpOnly; Secure; SameSite=Lax`;
 }
 
 /* ---------- dati su Supabase ---------- */

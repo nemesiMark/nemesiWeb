@@ -668,6 +668,14 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Area riservata: il Worker accetta solo le richieste da `https://nemesiweb.it` e `https://www.nemesiweb.it`; tolto `https://nemesimark.github.io`, il vecchio indirizzo del sito che non serviva più (lì ci sono anche gli altri siti e le app di Mark).
 - Worker pubblicato su Cloudflare prima del sito; controllato online: dal sito risponde, da nemesimark.github.io rifiuta con «Origine non ammessa».
 
+### 3.100 — 07/12/2026
+- **Word ed Excel privati** (richiesta di Mark, «livello 2»): i repository `nemesiMark/word` e `nemesiMark/excel` diventano privati e GitHub Pages si spegne; le app stanno in `nemesiweb.it/app/word/` e `/app/excel/` e si aprono **solo dall'area riservata**, dopo password e codice.
+  - `scripts/build_vercel.py` scarica le app dai repository privati con due chiavi di sola lettura (deploy key su GitHub, `APP_CHIAVE_WORD` e `APP_CHIAVE_EXCEL` su Vercel) e le mette in `_site/app/` (senza `mac/`, `test/`, `.md`).
+  - `middleware.js` (Vercel) lascia passare `/app/*` solo con il cookie `nemesi_app` (scadenza + firma HMAC con `APP_SEGRETO`, 12 ore, `HttpOnly`); senza, rimanda all'area riservata.
+  - Servizio: `POST /api/area/biglietto` (dà il cookie, solo a chi è dentro con il codice) e `/biglietto-via` (lo toglie, a ogni «Esci»). I riquadri di Tool chiedono il biglietto e aprono l'app in una scheda nuova.
+  - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
+  - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
+
 ### 3.99 — 07/12/2026
 - **Portfolio con quattro lavori** (richiesta di Mark): tolti Word ed Excel, restano i due siti (Rain Ink, Olimp) e i due giochi (Metal Gear, Radente), numerati 01-04, in due colonne sul computer (quattro in fila sugli schermi bassi). Titolo «Siti e giochi, tutti qui.». Tolti da `data/testi.json` (index-t019…t022), `data/immagini.json` (lavoro-word, lavoro-excel), dalla scheda Portfolio dell'area e dalla guida («quattro lavori»); su Supabase con la migrazione `20261207180000_portfolio_quattro.sql`. Le foto `images/lavori/parola.jpg` e `foglio.jpg` restano per Tool.
 - **Area riservata, sezione Tool** (sotto Personale, dopo Note): due riquadri con l'anteprima, Word ed Excel, che aprono le app online (nemesimark.github.io/word/ e /excel/). Pianeta di ossidiana con i giunti accesi di verde (`images/area/ossidiana.webp`, nuovo in `mondi/blender/area.py`). Nell'elenco della pagina d'accesso «aprire Word ed Excel».

@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /area-riservata.html
+Disallow: /app/
 
 Sitemap: https://nemesiweb.it/sitemap.xml
