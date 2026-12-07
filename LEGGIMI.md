@@ -676,6 +676,9 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.12 — 08/12/2026
+- **Area riservata, Anime: stelle colorate secondo il voto** (richiesta di Mark, le stelle sole distinguevano poco 75, 80 e 85): 90 e oltre oro, da 80 a 89 verde, da 70 a 79 giallo, sotto 70 grigio, nella lista e nella finestra. In `js/area-personale.js` (`stelle()`, classe della fascia) e nel CSS (`.stelle.oro|verde|giallo|basso`); `area-personale.js?v=7`.
+
 ### 4.11 — 08/12/2026
 - **Area riservata, Anime: primi voti** (richiesta di Mark), solo su Supabase e solo alle voci già viste (quelle «Da iniziare» restano senza voto): Attack on Titan 95 (7 stagioni), Bleach 80 (5), Blue Lock 80 (3), Chainsaw Man 80 (2), Dandadan 70 (2), Dark Gathering 85 (1). 21 voci.
 - Altri voti (stessa regola): Demon Slayer 95 (6), Dr. Stone 70 (8), Gachiakuta 75 (1), Hell's Paradise 75 (2), Jujutsu Kaisen 90 (3), Kaiju No. 8 75 (2), Made in Abyss 85 (3), Mashle: Magic and Muscles 85 (2), Mob Psycho 100 75 (3). 30 voci.

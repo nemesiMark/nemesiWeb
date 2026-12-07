@@ -94,7 +94,8 @@
       var f = Math.max(0, Math.min(1, (v - i * 20) / 20));
       h += '<span class="st">' + STELLA + '<span class="pieno" style="width:' + Math.round(f * 100) + '%">' + STELLA + '</span></span>';
     }
-    return '<span class="stelle" role="img" aria-label="Voto ' + v + ' su 100" title="' + v + '/100">' + h + '</span>';
+    var fascia = v >= 90 ? 'oro' : v >= 80 ? 'verde' : v >= 70 ? 'giallo' : 'basso';
+    return '<span class="stelle ' + fascia + '" role="img" aria-label="Voto ' + v + ' su 100" title="' + v + '/100">' + h + '</span>';
   }
   function episodi(a) {
     if (a.ep_visti == null && a.ep_totali == null) return '';
