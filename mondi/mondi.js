@@ -178,6 +178,7 @@ var FS_PIANETA = [
   'uniform vec3 uCentro; uniform vec3 uAnN; uniform vec2 uAnR; uniform float uAcc; uniform vec3 uAccP; uniform float uImp; uniform float uSel; uniform float uAlb; uniform float uPunto;',
   'uniform float uTempo; uniform float uLampo; uniform vec3 uLampoP; uniform vec3 uLampoCol;',
   'uniform vec4 uPil; uniform vec3 uPilCol; uniform vec4 uOmb; uniform float uOmbF;',   // Game Mode (3.90): luce dei propulsori sul suolo (punto, forza), ombra del pilota (punto, raggio; forza)
+  'uniform vec4 uOnda; uniform float uOndaF;',   // Game Mode (3.92): onda di luce sul suolo al decollo e all'atterraggio (centro, raggio; forza)
   'varying vec2 vUv; varying vec3 vPw; varying vec3 vNw;',
   '#ifdef LAVA',
   'uniform vec4 uBocche[6]; uniform vec4 uEruz[6]; uniform vec4 uConi[6];',   // uConi: raggio e altezza del cono   // vulcani: bocca (sfera di raggio 1) e raggio del cratere; fronte, lava fresca, attività
@@ -350,6 +351,8 @@ var FS_PIANETA = [
   '    float kp = uPil.w / (1.0 + d2 * 900.0) * (1.0 - smoothstep(0.012, 0.09, d2)) * (0.3 + 0.7 * max(dot(N, dl * inversesqrt(d2 + 1e-8)), 0.0));',
   '    col += uPilCol * kp * (0.18 + alb * 2.6);',
   '  }',
+  '  if (uOndaF > 0.001){ float dO = length(vPw - uOnda.xyz); float wO = 0.0035 + uOnda.w * 0.18;',
+  '    col += uPilCol * uOndaF * exp(-pow((dO - uOnda.w) / wO, 2.0)) * (0.25 + alb * 2.2); }',
   '  gl_FragColor = vec4(col, 1.0);',
   '}'
 ].join('\n');
@@ -772,7 +775,8 @@ function matPianeta(o){
       uAtmo: U(o.atmo || new V3()), uAtmoF: U(o.atmoF || 0), uLuceCol: U(o.luceCol || new V3(1, 1, 1)), uLuceF: U(o.luceF || 0), uNuvOff: U(0),
       uCentro: U(new V3()), uAnN: U(new V3(0, 1, 0)), uAnR: U(new THREE.Vector2(1, 2)), uAcc: U(1), uAccP: U(new V3(0, 0, 1)), uImp: U(-1), uSel: U(0), uAlb: U(o.alb || 1), uPunto: U(0),
       uTempo: U(0), uLampo: U(0), uLampoP: U(new V3(0, 0, 1)), uLampoCol: U(VERDE.clone().multiplyScalar(1.6)),
-      uPil: U(new THREE.Vector4()), uPilCol: U(VERDE.clone()), uOmb: U(new THREE.Vector4()), uOmbF: U(0)   // Game Mode (3.90)
+      uPil: U(new THREE.Vector4()), uPilCol: U(VERDE.clone()), uOmb: U(new THREE.Vector4()), uOmbF: U(0),   // Game Mode (3.90)
+      uOnda: U(new THREE.Vector4()), uOndaF: U(0)   // Game Mode (3.92)
     },
     vertexShader: VS_PIANETA, fragmentShader: FS_PIANETA
   });
@@ -2290,7 +2294,7 @@ function modoGioco(on){
     camera.near = 0.008;   // il pilota è piccolo e la camera gli sta vicino
   } else {
     camera.near = 0.05; camera.up.set(0, 1, 0); camera.updateProjectionMatrix(); larghezzaLinee();
-    [NEMESI].concat(MONDI_ID.map(function(id){ return MONDI[id]; })).forEach(function(m){ var u = m.mat.uniforms; u.uPil.value.w = 0; u.uOmbF.value = 0; });
+    [NEMESI].concat(MONDI_ID.map(function(id){ return MONDI[id]; })).forEach(function(m){ var u = m.mat.uniforms; u.uPil.value.w = 0; u.uOmbF.value = 0; u.uOndaF.value = 0; });
     riposo(); SIS.k = 0;
   }
 }
@@ -2318,7 +2322,7 @@ function apiGioco(){
 function caricaGioco(){
   if (GIOCO.carica) return GIOCO.carica;
   GIOCO.carica = new Promise(function(res, rej){
-    var s = document.createElement('script'); s.src = 'mondi/gioco.js?v=2'; s.async = true;
+    var s = document.createElement('script'); s.src = 'mondi/gioco.js?v=3'; s.async = true;
     s.onload = function(){ try { GIOCO.ctrl = window.GiocoNemesi(apiGioco()); res(GIOCO.ctrl.pronto); } catch (e){ rej(e); } };
     s.onerror = function(){ rej(new Error('mondi/gioco.js non si carica')); };
     document.head.appendChild(s);
