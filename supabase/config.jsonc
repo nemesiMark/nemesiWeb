@@ -11,6 +11,26 @@
       "http://localhost:8765/**"
     ],
     // un solo account (Mark), creato a mano: nessuno può iscriversi da solo
-    "enable_signup": false
+    "enable_signup": false,
+    "email": {
+      // dalla 3.93 le mail (password dimenticata) partono da Resend (mittente provvisorio onboarding@resend.dev
+      // finché nemesiweb.it non è verificato su Resend, poi noreply@nemesiweb.it); la chiave dal Portachiavi:
+      //   RESEND_SMTP_PASS="$(security find-generic-password -s resend-nemesiweb -w)" supabase config push --yes
+      "smtp": {
+        "enabled": true,
+        "host": "smtp.resend.com",
+        "port": 465,
+        "user": "resend",
+        "pass": "env(RESEND_SMTP_PASS)",
+        "admin_email": "onboarding@resend.dev",
+        "sender_name": "Nemesi Web"
+      },
+      "template": {
+        "recovery": {
+          "subject": "Nemesi Web · scegli una password nuova",
+          "content_path": "./supabase/templates/recupero.html"
+        }
+      }
+    }
   }
 }

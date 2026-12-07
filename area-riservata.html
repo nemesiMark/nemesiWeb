@@ -816,6 +816,11 @@ dialog h2{color:#fff}
   .barra-pref>a,.barra-pref>.cart{transform:none!important}
   .btn.pri::after{display:none}
 }
+/* password dimenticata (3.93) */
+.login .dimenticata{display:block;margin:14px auto 0;min-height:40px;font-size:14px;color:#a7b0c2;text-decoration:underline;text-underline-offset:3px}
+@media (hover:hover) and (pointer:fine){.login .dimenticata:hover{color:var(--acc)}}
+.login .info{color:var(--acc);font-size:14px;line-height:1.45;margin:12px 0 0;min-height:0}
+.login .info:empty{display:none}
 </style>
 </head>
 <body>
@@ -852,6 +857,8 @@ dialog h2{color:#fff}
     </div>
     <p class="errore" id="err-login" role="alert"></p>
     <button class="btn pri" type="submit" id="entra">Entra</button>
+    <button class="btn link dimenticata" type="button" id="dimenticata">Password dimenticata?</button>
+    <p class="info" id="info-login" role="status" aria-live="polite"></p>
   </form>
 </main>
 
@@ -1081,6 +1088,27 @@ dialog h2{color:#fff}
       <button class="btn pri" type="button" id="sv-ok" hidden>OK</button>
     </div>
   </div>
+</dialog>
+
+<dialog id="d-nuova" aria-labelledby="nu-t">
+  <form id="f-nuova" method="dialog" novalidate>
+    <h2 id="nu-t">Scegli la password nuova</h2>
+    <div class="campo">
+      <label for="nu-pw">Password nuova <span class="facoltativo">(almeno 8 caratteri)</span></label>
+      <input type="password" id="nu-pw" autocomplete="new-password" minlength="8" maxlength="128" required>
+    </div>
+    <div class="campo">
+      <label for="nu-ripeti">Ripeti la password nuova</label>
+      <input type="password" id="nu-ripeti" autocomplete="new-password" maxlength="128" required>
+    </div>
+    <label class="mostra-tutte"><input type="checkbox" id="nu-mostra"> Mostra le password</label>
+    <p class="nota-pw">Dopo il cambio entri subito; sugli altri dispositivi bisogna entrare di nuovo con la password nuova.</p>
+    <p class="errore" id="err-nuova" role="alert"></p>
+    <div class="azioni">
+      <button class="btn" type="button" id="nu-annulla">Annulla</button>
+      <button class="btn pri" type="submit" id="nu-ok">Salva</button>
+    </div>
+  </form>
 </dialog>
 
 <dialog id="d-pw" aria-labelledby="pw-t">
@@ -2781,9 +2809,49 @@ dialog h2{color:#fff}
     });
   };
 
+  /* ---------- password dimenticata (3.93) ----------
+     Il servizio chiede a Supabase di mandare la mail (via Resend) all'email dell'account; il link della mail
+     riapre questa pagina con #access_token=…&type=recovery: si sceglie la password nuova e si entra. */
+  $('dimenticata').onclick = function () {
+    var b = this; b.disabled = true; $('err-login').textContent = ''; $('info-login').textContent = 'Invio della mail…';
+    chiama('/recupera', {}).then(function () {
+      $('info-login').textContent = 'Ti è arrivata una mail con il link per scegliere una password nuova. Se non la vedi, guarda nello spam.';
+    }).catch(function (er) { $('info-login').textContent = ''; $('err-login').textContent = er.message; })
+      .then(function () { setTimeout(function () { b.disabled = false; }, 60000); }); // un'altra mail solo dopo un minuto
+  };
+  var dnu = $('d-nuova');
+  function mostraNu(v) { ['nu-pw', 'nu-ripeti'].forEach(function (id) { $(id).type = v ? 'text' : 'password'; }); }
+  $('nu-mostra').onchange = function () { mostraNu(this.checked); };
+  $('nu-annulla').onclick = function () { dnu.close(); esci(); };
+  dnu.addEventListener('cancel', function () { esci(); });
+  $('f-nuova').onsubmit = function (e) {
+    e.preventDefault();
+    var nuova = $('nu-pw').value, rip = $('nu-ripeti').value;
+    var err = nuova.length < 8 ? ['La password nuova deve avere almeno 8 caratteri', 'nu-pw'] : nuova !== rip ? ['Le due password non sono uguali', 'nu-ripeti'] : null;
+    if (err) { $('err-nuova').textContent = err[0]; $(err[1]).focus(); return; }
+    $('nu-ok').disabled = true; $('nu-ok').textContent = 'Salvataggio…'; $('err-nuova').textContent = '';
+    chiama('/reimposta', { nuova: nuova }).then(function (d) {
+      ricorda(d); $('f-nuova').reset(); dnu.close(); carica();
+    }).catch(function (er) {
+      if (!token) { dnu.close(); $('err-login').textContent = 'Il link della mail è scaduto: chiedine uno nuovo con «Password dimenticata?»'; return; }
+      $('err-nuova').textContent = er.message;
+    }).then(function () { $('nu-ok').disabled = false; $('nu-ok').textContent = 'Salva'; });
+  };
+  // ritorno dal link della mail
+  var h = new URLSearchParams(location.hash.slice(1)), recupero = null;
+  if (h.get('type') === 'recovery' && h.get('access_token')) recupero = { token: h.get('access_token'), rinnovo: h.get('refresh_token'), scade: Number(h.get('expires_at')) || Math.floor(Date.now() / 1000) + 3600 };
+  var linkScaduto = h.get('error_code') === 'otp_expired' || (h.get('error') && /expired|invalid/i.test(h.get('error_description') || ''));
+  if (recupero || h.get('error')) history.replaceState(null, '', location.pathname + location.search);
+
   /* ---------- avvio ---------- */
   if (!API || API.indexOf('INSERIRE') === 0) {
     $('err-login').textContent = 'Area riservata non ancora attivata.'; $('entra').disabled = true;
+  } else if (recupero) {
+    // l'accesso del link vale solo per scegliere la password: si salva in memoria dopo il cambio
+    token = recupero.token; rinnovo = recupero.rinnovo; scade = recupero.scade;
+    mostraVista('login'); $('f-nuova').reset(); mostraNu(false); dnu.showModal(); $('nu-pw').focus();
+  } else if (linkScaduto) {
+    mostraVista('login'); $('err-login').textContent = 'Il link della mail è scaduto o è già stato usato: chiedine uno nuovo con «Password dimenticata?»';
   } else {
     var t = mem.get('ar-token');
     if (t && t.token && (t.rinnovo || t.scade > Date.now() / 1000)) { token = t.token; rinnovo = t.rinnovo || null; scade = t.scade || 0; carica(); } else mostraVista('login');

@@ -309,7 +309,7 @@ button{ font:inherit; color:inherit; }
 .p-contatti{ --larg:560px; }
 .p-contatti .titolo{ font-size:clamp(40px, 4.4vw, 70px); }
 .p-contatti .titolo em{ display:block; }
-/* modulo dei contatti (3.61): per ora non è collegato a nessun servizio, il pulsante non invia nulla */
+/* modulo dei contatti (3.61; dalla 3.93 invia davvero: js/contatti.js → api/contatti.mjs → Resend) */
 .modulo{ display:flex; flex-direction:column; gap:12px; margin-top:26px; padding:18px; border-radius:16px; }
 .modulo .campi{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .campo{ display:flex; flex-direction:column; gap:7px; }
@@ -320,6 +320,11 @@ button{ font:inherit; color:inherit; }
 .campo textarea{ resize:vertical; min-height:104px; max-height:260px; }
 .campo input:focus, .campo textarea:focus{ outline:none; border-color:rgba(205,253,103,.7); background:rgba(255,255,255,.1); box-shadow:0 0 0 3px rgba(205,253,103,.12), 0 0 16px rgba(205,253,103,.15); }
 .modulo .bottone{ align-self:flex-start; margin-top:6px; border:0; cursor:pointer; font-family:inherit; }
+.modulo .bottone:disabled{ opacity:.55; cursor:progress; }
+.modulo .esca{ position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+.modulo .esito{ min-height:1.4em; margin:2px 0 0; font-size:14px; line-height:1.4; color:var(--testo-2); }
+.modulo .esito.ok{ color:#CDFD67; } .modulo .esito.no{ color:#FF9A8A; }
+.campo input[aria-invalid="true"], .campo textarea[aria-invalid="true"]{ border-color:rgba(255,154,138,.75); }
 .email{ display:inline-block; margin-top:18px; color:var(--testo-2); font-family:var(--mono); font-size:13px; letter-spacing:.04em; }
 .email:hover, .email:focus-visible{ color:var(--bianco); }
 .firma{ margin-top:46px; color:var(--fumo-2); }
@@ -477,13 +482,15 @@ body:has(.pannello.on)::before{ opacity:1; }
     <button class="indietro" type="button" data-vai="centro" style="--i:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Indietro</button>
     <p class="kicker mono" style="--i:1" data-testo="index-t037"><b data-testo="index-t036">Contatti</b> Bologna e ovunque</p>
     <h2 class="titolo" id="t-contatti" tabindex="-1" style="--i:2"><span data-testo="index-t038">Manca solo</span> <em data-testo="index-t039">il tuo progetto.</em></h2>
-    <form class="modulo vetro" style="--i:3" action="#" method="post" novalidate onsubmit="return false">
+    <form class="modulo vetro" id="modulo" style="--i:3" action="/api/contatti" method="post" novalidate>
       <div class="campi">
         <label class="campo"><span class="mono" data-testo="index-t041">Nome</span><input type="text" name="nome" autocomplete="name" required></label>
         <label class="campo"><span class="mono" data-testo="index-t042">Email</span><input type="email" name="email" autocomplete="email" inputmode="email" required></label>
       </div>
       <label class="campo"><span class="mono" data-testo="index-t043">Messaggio</span><textarea name="messaggio" rows="4" required></textarea></label>
-      <button class="bottone" type="button" data-testo="index-t040"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4 18-7Z"/></svg>Invia richiesta</button>
+      <label class="esca" aria-hidden="true">Sito <input type="text" name="sito" tabindex="-1" autocomplete="off"></label>
+      <button class="bottone" type="submit" data-testo="index-t040"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4 18-7Z"/></svg>Invia richiesta</button>
+      <p class="esito" id="esito" role="status" aria-live="polite"></p>
     </form>
     <br><a class="email" style="--i:4" href="mailto:nemesi.mark@gmail.com">nemesi.mark@gmail.com</a>
     <p class="firma mono" style="--i:5">© 2026 Nemesi Web</p>
@@ -495,5 +502,6 @@ body:has(.pannello.on)::before{ opacity:1; }
 <script src="js/strumenti-icone.js"></script>
 <!-- <script src="js/apertura.js"></script>  video dell'apertura spento dalla 3.81 -->
 <script src="mondi/mondi.js?v=20"></script>
+<script src="js/contatti.js"></script>
 </body>
 </html>

@@ -2,6 +2,8 @@
  * Area riservata di Nemesi su Vercel + Supabase (dalla 3.81; prima era il Worker di Cloudflare in worker/).
  * Stessi indirizzi e stesse risposte del Worker (modello ar 1.0), così la pagina area-riservata.html
  * è cambiata poco:  POST /api/area/login · /rinnova · /salva · /password   GET /api/area/contenuti · /spazio
+ * Dalla 3.93 anche la password dimenticata:  POST /api/area/recupera (Supabase manda la mail, via Resend)
+ * e POST /api/area/reimposta (password nuova, solo con l'accesso che arriva dal link della mail).
  *
  * Accesso: l'account di Mark su Supabase (email in AREA_EMAIL). Il «token» è l'access token di Supabase:
  * con quello la pagina legge e scrive anche Anime e Preferiti direttamente su Supabase (regole RLS).
@@ -37,12 +39,14 @@ export default async function handler(req, res) {
   try {
     if (req.method === "POST" && azione === "login") return manda(res, 200, await login(req.body || {}));
     if (req.method === "POST" && azione === "rinnova") return manda(res, 200, await rinnova(req.body || {}));
+    if (req.method === "POST" && azione === "recupera") return manda(res, 200, await recupera(req));
     const token = (req.headers.authorization || "").replace(/^Bearer /, "");
     if (!token || !(await utente(token))) return manda(res, 401, { errore: "Accesso scaduto, entra di nuovo" });
     if (req.method === "GET" && azione === "contenuti") return manda(res, 200, await statoAttuale(token));
     if (req.method === "GET" && azione === "spazio") return manda(res, 200, await spazio(token));
     if (req.method === "POST" && azione === "salva") return manda(res, 200, await salva(req.body || {}, token));
     if (req.method === "POST" && azione === "password") return manda(res, 200, await cambiaPassword(req.body || {}, token));
+    if (req.method === "POST" && azione === "reimposta") return manda(res, 200, await reimposta(req.body || {}, token));
     return manda(res, 404, { errore: "Indirizzo non valido" });
   } catch (e) {
     const stato = (e && e.stato) || 500; // 401 = password sbagliata o accesso scaduto (la pagina lo distingue)
@@ -93,10 +97,40 @@ async function utente(token) {
 
 async function cambiaPassword(corpo, token) {
   if (!(await entra(corpo.attuale))) { await new Promise((r) => setTimeout(r, 1200)); throw errore("La password attuale non è corretta", 403); }
-  const nuova = corpo.nuova;
+  if (corpo.nuova === corpo.attuale) throw errore("La password nuova è uguale a quella attuale", 400);
+  return impostaPassword(corpo.nuova, token);
+}
+
+/* ---------- password dimenticata (3.93) ----------
+   Supabase manda all'email dell'account (AREA_EMAIL) un link che riapre area-riservata.html con un accesso
+   «di recupero» (#access_token=…&type=recovery); con quello, e solo con quello, si sceglie la password nuova. */
+const RITORNI = ["https://nemesiweb.it", "https://www.nemesiweb.it", "http://localhost:8765"];
+
+async function recupera(req) {
+  if (!process.env.AREA_EMAIL) throw errore("Area riservata non ancora attivata", 503);
+  const origine = RITORNI.includes(req.headers.origin) ? req.headers.origin : RITORNI[0];
+  const r = await fetch(`${SB}/auth/v1/recover?redirect_to=${encodeURIComponent(origine + "/area-riservata.html")}`, {
+    method: "POST", headers: { apikey: CHIAVE, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: process.env.AREA_EMAIL }),
+  });
+  if (r.status === 429) throw errore("La mail è appena partita: aspetta un minuto prima di chiederne un'altra", 429);
+  if (!r.ok) { console.error("recupera", r.status, await r.text().catch(() => "")); throw errore("Mail non mandata, riprova tra poco", 502); }
+  return { ok: true };
+}
+
+// metodi d'accesso scritti nel token (amr): il link della mail dà «recovery» (o «otp»), la password dà «password»
+function metodi(token) {
+  try { return (JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).amr || []).map((a) => a.method); } catch (e) { return []; }
+}
+
+async function reimposta(corpo, token) {
+  if (!metodi(token).some((m) => m === "recovery" || m === "otp")) throw errore("Per scegliere una password nuova apri il link della mail", 403);
+  return impostaPassword(corpo.nuova, token);
+}
+
+async function impostaPassword(nuova, token) {
   if (typeof nuova !== "string" || nuova.length < PW_MIN) throw errore(`La password nuova deve avere almeno ${PW_MIN} caratteri`, 400);
   if (nuova.length > PW_MAX) throw errore("La password nuova è troppo lunga", 400);
-  if (nuova === corpo.attuale) throw errore("La password nuova è uguale a quella attuale", 400);
   const r = await fetch(`${SB}/auth/v1/user`, {
     method: "PUT", headers: { apikey: CHIAVE, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ password: nuova }),
