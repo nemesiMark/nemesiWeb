@@ -676,6 +676,11 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.07 — 07/12/2026
+- **Area riservata, Anime: anno e voto** (richiesta di Mark). Due colonne nuove nella tabella `anime` su Supabase (migrazioni `20261207230000_anime_anno.sql` e `20261207231000_anime_voto.sql`, già online): `anno` (anno d'uscita; per le serie a cavallo di due anni quello d'inizio) e `voto` (il voto di Mark, da 0 a 100). Nella finestra dell'anime una riga nuova «Anno» e «Il mio voto» sopra «Dove lo guardi» (controllo: anno fra 1900 e 2100, voto fino a 100); nella lista il dettaglio comincia con anno e voto (es. «2013 · voto 92 · visti 25 di 25»). `area-personale.js?v=4`.
+- Dati: aggiunte su richiesta di Mark le stagioni di Attack on Titan (7, finite) e Jujutsu Kaisen (3 finite, la quarta «Da iniziare»), con i titoli ufficiali internazionali; anno compilato per tutti gli anime tranne Jujutsu Kaisen Season 4 (data non annunciata). I voti li mette Mark.
+- Provato in Chrome a 1440×900 e 390×844 con dati simulati: anno e voto si leggono e si salvano, il voto 150 è rifiutato; nessun errore in console.
+
 ### 4.06 — 07/12/2026
 - **Area riservata, campi più comodi** (richiesta di Mark): in tutti i campi (anche «Cerca un titolo» e «Cerca nelle note») più spazio fra il testo e il bordo, così il cursore non lo tocca; menu a tendina con una freccia propria, grande e centrata (sul telefono più stretta; «Ogni settimana» diventa «Settimanale», che ci sta intera); negli Anime «Episodi visti» ed «Episodi totali» hanno ai lati due pulsanti grandi «−» e «+» (40 px) al posto delle freccette del browser, numero al centro.
 - Provato in Chrome a 1440×900 e 390×844 con dati simulati: i pulsanti cambiano il numero, nessun errore in console.

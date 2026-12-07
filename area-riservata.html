@@ -996,6 +996,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
       <div class="campo"><label for="an-visti">Episodi visti</label><input type="number" id="an-visti" min="0" max="9999" inputmode="numeric"></div>
       <div class="campo"><label for="an-totali">Episodi totali <span class="facolt">(se lo sai)</span></label><input type="number" id="an-totali" min="0" max="9999" inputmode="numeric"></div>
     </div>
+    <div class="due-campi">
+      <div class="campo"><label for="an-anno">Anno <span class="facolt">(d'uscita)</span></label><input type="text" id="an-anno" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="Es. 2023"></div>
+      <div class="campo"><label for="an-voto">Il mio voto <span class="facolt">(da 0 a 100)</span></label><input type="text" id="an-voto" maxlength="3" inputmode="numeric" autocomplete="off" placeholder="Es. 85"></div>
+    </div>
     <div class="campo"><label for="an-dove">Dove lo guardi <span class="facolt">(facoltativo)</span></label><input type="text" id="an-dove" maxlength="80" placeholder="Es. Crunchyroll"></div>
     <div class="campo"><label for="an-note">Note <span class="facolt">(facoltativo)</span></label><textarea id="an-note" maxlength="2000"></textarea></div>
     <p class="errore" id="an-err" role="alert"></p>
@@ -1343,7 +1347,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <script src="js/vendor/sortable/Sortable.min.js"></script>
 <script src="js/area-riservata.js?v=1"></script>
 
-<script src="js/area-personale.js?v=3"></script>
+<script src="js/area-personale.js?v=4"></script>
 <script src="js/area-effetti.js"></script>
 </body>
 </html>

@@ -171,7 +171,7 @@
     if (!l.length) { $('an-lista').innerHTML = '<li class="vuoto">' + (anime.length ? 'Nessun anime qui.' : 'Non hai ancora aggiunto anime: tocca «+ Anime».') + '</li>'; return; }
     $('an-lista').innerHTML = l.map(function (a) {
       var usc = a.uscita === 'data' ? (a.data ? dataIt(a.data) : 'data da decidere') : (a.giorno ? GIORNI[a.giorno - 1] : '');
-      var det = [usc + (a.ora ? ' ' + hhmm(a.ora) : ''), a.piattaforma, episodi(a)].filter(Boolean).join(' · ');
+      var det = [a.anno, a.voto != null ? 'voto ' + a.voto : '', usc + (a.ora ? ' ' + hhmm(a.ora) : ''), a.piattaforma, episodi(a)].filter(Boolean).join(' · ');
       return '<li><span class="tit"><span class="etich ' + a.stato + '">' + STATI[a.stato] + '</span>' + esc(a.titolo) + '</span>' +
         '<span class="det">' + esc(det) + '</span><span class="az">' +
         '<button class="btn" type="button" data-mod="' + a.id + '">Modifica</button></span></li>';
@@ -193,7 +193,7 @@
     $('an-titolo').value = a.titolo || ''; $('an-stato-s').value = a.stato; $('an-uscita').value = a.uscita;
     $('an-giorno').value = String(a.giorno || 1); $('an-data').value = a.data || ''; $('an-ora').value = a.ora ? a.ora.slice(0, 5) : '';
     $('an-visti').value = a.ep_visti == null ? '' : a.ep_visti; $('an-totali').value = a.ep_totali == null ? '' : a.ep_totali;
-    $('an-dove').value = a.piattaforma || ''; $('an-note').value = a.note || ''; $('an-err').textContent = '';
+    $('an-anno').value = a.anno || ''; $('an-voto').value = a.voto == null ? '' : a.voto; $('an-dove').value = a.piattaforma || ''; $('an-note').value = a.note || ''; $('an-err').textContent = '';
     campiUscita();
     $('an-elimina').hidden = !aperto;
     if (aperto) dueTocchi($('an-elimina'), function () {
@@ -212,9 +212,11 @@
       titolo: $('an-titolo').value.trim(), stato: $('an-stato-s').value, uscita: $('an-uscita').value,
       giorno: +$('an-giorno').value, data: $('an-data').value || null, ora: $('an-ora').value || null,
       ep_visti: numero($('an-visti').value), ep_totali: numero($('an-totali').value),
-      piattaforma: $('an-dove').value.trim() || null, note: $('an-note').value.trim() || null
+      anno: numero($('an-anno').value), voto: numero($('an-voto').value), piattaforma: $('an-dove').value.trim() || null, note: $('an-note').value.trim() || null
     };
     if (!o.titolo) { $('an-err').textContent = 'Scrivi il titolo'; $('an-titolo').focus(); return; }
+    if (o.anno !== null && (o.anno < 1900 || o.anno > 2100)) { $('an-err').textContent = 'Scrivi l\'anno con quattro cifre, es. 2023'; $('an-anno').focus(); return; }
+    if (o.voto !== null && o.voto > 100) { $('an-err').textContent = 'Il voto va da 0 a 100'; $('an-voto').focus(); return; }
     if (o.uscita === 'data' && !o.data) { $('an-err').textContent = 'Scegli la data'; $('an-data').focus(); return; }
     if (o.uscita === 'data') o.giorno = null; else o.data = null;
     $('an-salva').disabled = true;
