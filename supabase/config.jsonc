@@ -12,6 +12,11 @@
     ],
     // un solo account (Mark), creato a mano: nessuno può iscriversi da solo
     "enable_signup": false,
+    // 4.05: limiti più bassi (per indirizzo IP, ogni 5 minuti): accessi con la password e codici controllati
+    "rate_limit": {
+      "sign_in_sign_ups": 15,
+      "token_verifications": 15
+    },
     "email": {
       // link delle mail (password dimenticata) validi 15 minuti (3.94; prima un'ora)
       "otp_expiry": 900,

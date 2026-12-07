@@ -234,8 +234,15 @@
     var mia = ICONE.filter(function (x) { return x[0].test(p.url); })[0];
     var src = mia ? 'images/preferiti/' + mia[1] : /^(localhost|127\.0\.0\.1)$/.test(h) ? '' : 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(h) + '&sz=128';
     if (!src) return '<span class="ico-l" aria-hidden="true">' + iniz + '</span>';
-    return '<img class="ico" draggable="false" src="' + src + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span class=&quot;ico-l&quot;>' + iniz + '</span>\'">';
+    return '<img class="ico" draggable="false" src="' + src + '" alt="" loading="lazy" referrerpolicy="no-referrer" data-iniz="' + iniz + '">';
   }
+  // icona che non arriva → l'iniziale (4.05: niente onerror scritto nell'HTML, le regole della pagina lo vietano)
+  document.addEventListener('error', function (e) {
+    var im = e.target;
+    if (!im || im.tagName !== 'IMG' || !im.classList.contains('ico') || !im.dataset.iniz) return;
+    var s = document.createElement('span'); s.className = 'ico-l'; s.setAttribute('aria-hidden', 'true'); s.textContent = im.dataset.iniz;
+    im.replaceWith(s);
+  }, true);
   // 3.97: solo indirizzi web (il database accetta già solo http e https)
   function linkA(p) { var u = /^https?:\/\//i.test(p.url) ? p.url : '#'; return '<a href="' + esc(u) + '" data-id="' + p.id + '" draggable="false" target="_blank" rel="noopener noreferrer" title="' + esc(p.url) + '">' + icona(p) + '<span>' + esc(p.nome) + '</span></a>'; }
 

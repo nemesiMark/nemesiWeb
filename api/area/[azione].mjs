@@ -5,8 +5,10 @@
  * Dalla 3.93 anche la password dimenticata:  POST /api/area/recupera (Supabase manda la mail, via Resend)
  * e POST /api/area/reimposta (password nuova, solo con l'accesso che arriva dal link della mail).
  *
- * Accesso: l'account di Mark su Supabase (email in AREA_EMAIL). Il «token» è l'access token di Supabase:
- * con quello la pagina legge e scrive anche Anime e Preferiti direttamente su Supabase (regole RLS).
+ * Accesso: l'account di Mark su Supabase (email in AREA_EMAIL). Dalla 4.05 token e rinnovo di Supabase stanno in due
+ * cookie HttpOnly (nemesi_t, nemesi_r) che la pagina non legge; il token scaduto si rinnova qui. Anime, Preferiti e Note
+ * passano da GET/POST/PATCH/DELETE /api/area/dati?p=/rest/v1/… e le foto si caricano con un indirizzo firmato (POST /carica).
+ * Ogni chiamata vuole l'intestazione «X-Area: 1» (contro le richieste fatte da altri siti); «Esci» è POST /esci.
  * Testi e foto del sito: tabella «contenuti» (righe testi, immagini, gallerie) e foto nella cartella «foto»
  * di Supabase Storage. Dopo un salvataggio si chiede a Vercel di ripubblicare il sito (DEPLOY_HOOK):
  * scripts/build_vercel.py legge i contenuti da Supabase e li scrive nella pagina.
@@ -44,26 +46,42 @@ const PERCORSO_CARICATO = /^caricate\/[a-z0-9-]{1,120}\.(jpg|png|webp)$/;
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const azione = String((req.query && req.query.azione) || "");
+  // 4.05: l'accesso viaggia nei cookie HttpOnly; ogni chiamata deve avere l'intestazione X-Area (un altro sito non può
+  // aggiungerla senza il permesso CORS, che qui non c'è) e, se il browser la manda, un'origine di questo sito
+  const origine = req.headers.origin;
+  if (req.headers["x-area"] !== "1" || (origine && !RITORNI.includes(origine) && !/^https:\/\/nemesiweb-[a-z0-9-]+\.vercel\.app$/.test(origine)))
+    return manda(res, 403, { errore: "Richiesta non valida" });
+  const c = cookie(req);
   try {
-    if (req.method === "POST" && azione === "login") return manda(res, 200, await login(req.body || {}));
-    if (req.method === "POST" && azione === "rinnova") return manda(res, 200, await rinnova(req.body || {}));
+    if (req.method === "POST" && azione === "login") return manda(res, 200, conSessione(res, await login(req.body || {})));
+    if (req.method === "POST" && azione === "rinnova") return manda(res, 200, conSessione(res, await rinnova({ rinnovo: c[C_RINNOVO] })));
     if (req.method === "POST" && azione === "recupera") return manda(res, 200, await recupera(req));
-    if (req.method === "POST" && azione === "biglietto-via") { res.setHeader("Set-Cookie", cookieApp("", 0)); return manda(res, 200, { ok: true }); }
-    const token = (req.headers.authorization || "").replace(/^Bearer /, "");
-    const u = token ? await utente(token) : null;
-    if (!u) return manda(res, 401, { errore: "Accesso scaduto, entra di nuovo" });
+    if (req.method === "POST" && (azione === "esci" || azione === "biglietto-via")) {
+      if (c[C_TOKEN]) await chiudi(c[C_TOKEN]); // il rinnovo di questa sessione non vale più
+      res.setHeader("Set-Cookie", [cookieApp("", 0), cookieArea(C_TOKEN, "", 0), cookieArea(C_RINNOVO, "", 0)]);
+      return manda(res, 200, { ok: true });
+    }
+    // l'intestazione Authorization serve solo al link della mail (password dimenticata); di solito c'è il cookie
+    let token = (req.headers.authorization || "").replace(/^Bearer /, "") || c[C_TOKEN] || "";
+    let u = token ? await utente(token) : null;
+    if (!u && !req.headers.authorization && c[C_RINNOVO]) { // token scaduto: si rinnova qui, senza farlo sapere alla pagina
+      try { const s = await rinnova({ rinnovo: c[C_RINNOVO] }); conSessione(res, s); token = s._s.access_token; u = s._s.user || await utente(token); } catch (e) { u = null; }
+    }
+    if (!u) { res.setHeader("Set-Cookie", [cookieArea(C_TOKEN, "", 0), cookieArea(C_RINNOVO, "", 0)]); return manda(res, 401, { errore: "Accesso scaduto, entra di nuovo" }); }
     // con il codice attivo serve un accesso fatto anche con il codice (tranne per la password nuova dal link della mail)
     if (fattore(u) && livello(token) !== "aal2" && azione !== "reimposta") return manda(res, 401, { errore: "Accesso scaduto, entra di nuovo" });
     if (req.method === "GET" && azione === "contenuti") return manda(res, 200, await statoAttuale(token));
     if (req.method === "GET" && azione === "spazio") return manda(res, 200, await spazio(token));
     if (req.method === "POST" && azione === "salva") return manda(res, 200, await salva(req.body || {}, token));
-    if (req.method === "POST" && azione === "password") return manda(res, 200, await cambiaPassword(req.body || {}, token));
-    if (req.method === "POST" && azione === "reimposta") return manda(res, 200, await reimposta(req.body || {}, token, u));
-    if (req.method === "POST" && azione === "biglietto") { res.setHeader("Set-Cookie", cookieApp(biglietto(), DURATA_APP)); return manda(res, 200, { ok: true }); }
+    if (req.method === "POST" && azione === "password") return manda(res, 200, conSessione(res, await cambiaPassword(req.body || {}, token)));
+    if (req.method === "POST" && azione === "reimposta") return manda(res, 200, conSessione(res, await reimposta(req.body || {}, token, u)));
+    if (req.method === "POST" && azione === "biglietto") { aggiungiCookie(res, cookieApp(biglietto(), DURATA_APP)); return manda(res, 200, { ok: true }); }
     if (req.method === "GET" && azione === "mfa") return manda(res, 200, { attivo: !!fattore(u) });
     if (req.method === "POST" && azione === "mfa-nuova") return manda(res, 200, await mfaNuova(token, u));
-    if (req.method === "POST" && azione === "mfa-conferma") return manda(res, 200, await mfaConferma(req.body || {}, token, u));
-    if (req.method === "POST" && azione === "mfa-togli") return manda(res, 200, await mfaTogli(req.body || {}, token, u));
+    if (req.method === "POST" && azione === "mfa-conferma") return manda(res, 200, conSessione(res, await mfaConferma(req.body || {}, token, u)));
+    if (req.method === "POST" && azione === "mfa-togli") return manda(res, 200, conSessione(res, await mfaTogli(req.body || {}, token, u)));
+    if (azione === "dati") return datiPersonali(req, res, token);
+    if (req.method === "POST" && azione === "carica") return manda(res, 200, await indirizzoFoto(req.body || {}, token));
     return manda(res, 404, { errore: "Indirizzo non valido" });
   } catch (e) {
     const stato = (e && e.stato) || 500; // 401 = password sbagliata o accesso scaduto (la pagina lo distingue)
@@ -76,7 +94,31 @@ function manda(res, stato, dati) { res.status(stato).json(dati); }
 
 /* ---------- accesso (Supabase Auth) ---------- */
 
-function sessione(d) { return { token: d.access_token, rinnovo: d.refresh_token, scade: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600) }; }
+// 4.05: token e rinnovo non arrivano più alla pagina: vanno nei cookie HttpOnly (conSessione), la pagina sa solo la scadenza
+function sessione(d) { return { ok: true, scade: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600), _s: d }; }
+
+/* ---------- cookie dell'accesso (4.05) ----------
+   nemesi_t (token di un'ora) e nemesi_r (rinnovo, 30 giorni dall'ultimo uso): HttpOnly, quindi il JavaScript della
+   pagina non li vede e non li può rubare; Secure; SameSite=Strict; solo per /api/area. */
+const C_TOKEN = "nemesi_t", C_RINNOVO = "nemesi_r", DURATA_RINNOVO = 30 * 86400;
+function cookie(req) {
+  const o = {};
+  for (const p of String(req.headers.cookie || "").split(/;\s*/)) { const i = p.indexOf("="); if (i > 0) o[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); }
+  return o;
+}
+function cookieArea(nome, valore, durata) {
+  return `${nome}=${encodeURIComponent(valore)}; Path=/api/area; Max-Age=${durata}; HttpOnly; Secure; SameSite=Strict`;
+}
+function aggiungiCookie(res, ...nuovi) {
+  const prima = res.getHeader("Set-Cookie");
+  res.setHeader("Set-Cookie", [...(prima ? [].concat(prima) : []), ...nuovi]);
+}
+function conSessione(res, r) {
+  if (!r || !r._s) return r;
+  const { _s, ...resto } = r;
+  aggiungiCookie(res, cookieArea(C_TOKEN, _s.access_token, Math.max(60, (_s.expires_in || 3600) - 30)), cookieArea(C_RINNOVO, _s.refresh_token, DURATA_RINNOVO));
+  return resto;
+}
 
 async function entra(password) {
   const r = await fetch(`${SB}/auth/v1/token?grant_type=password`, {
@@ -241,6 +283,39 @@ function biglietto() {
 }
 function cookieApp(valore, durata) {
   return `nemesi_app=${valore}; Path=/app; Max-Age=${durata}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+/* ---------- Anime, Preferiti e Note (4.05: passano da qui, con il token del cookie) ----------
+   Solo le quattro tabelle personali, e cambi o cancellazioni solo di una riga precisa (id=eq.…). */
+const DATI = /^\/rest\/v1\/(anime|preferiti|cartelle|note)(\?[A-Za-z0-9_.,=&*-]{0,300})?$/;
+const UNA_RIGA = /[?&]id=eq\.[0-9a-f-]{36}(&|$)/;
+async function datiPersonali(req, res, token) {
+  const p = String((req.query && req.query.p) || ""), metodo = req.method;
+  if (!DATI.test(p) || !["GET", "POST", "PATCH", "DELETE"].includes(metodo)) return manda(res, 400, { errore: "Indirizzo non valido" });
+  if ((metodo === "PATCH" || metodo === "DELETE") && !UNA_RIGA.test(p)) return manda(res, 400, { errore: "Indirizzo non valido" });
+  const prefer = /^return=(representation|minimal)$/.test(req.headers.prefer || "") ? { Prefer: req.headers.prefer } : {};
+  const conCorpo = metodo === "POST" || metodo === "PATCH";
+  if (conCorpo && (!req.body || typeof req.body !== "object")) return manda(res, 400, { errore: "Dati non validi" });
+  const r = await fetch(SB + p, {
+    method: metodo,
+    headers: { apikey: CHIAVE, Authorization: `Bearer ${token}`, ...(conCorpo ? { "Content-Type": "application/json" } : {}), ...prefer },
+    body: conCorpo ? JSON.stringify(req.body) : undefined,
+  });
+  if (r.status === 401) return manda(res, 401, { errore: "Accesso scaduto, entra di nuovo" });
+  const testo = await r.text();
+  if (!r.ok) { console.error("dati", metodo, p, r.status, testo.slice(0, 200)); return manda(res, r.status >= 500 ? 502 : r.status, { errore: "Non salvato, riprova" }); }
+  if (r.status === 204 || !testo) return res.status(204).end();
+  res.status(r.status).setHeader("Content-Type", "application/json");
+  return res.send(testo);
+}
+
+// foto nuove: Supabase dà un indirizzo firmato (valido 2 ore, un file solo) e la pagina ci carica la foto direttamente
+async function indirizzoFoto(corpo, token) {
+  const nome = String(corpo.nome || "");
+  if (!PERCORSO_CARICATO.test(nome)) throw errore("Foto non valida", 400);
+  const d = await sb(token, `/storage/v1/object/upload/sign/${BUCKET}/${nome}`, "POST", {});
+  if (!d || !d.url) { const e = new Error("indirizzo firmato mancante"); e.stato = 502; throw e; }
+  return { url: `${SB}/storage/v1${d.url}` };
 }
 
 /* ---------- dati su Supabase ---------- */

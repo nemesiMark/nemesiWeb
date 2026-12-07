@@ -2075,7 +2075,8 @@ var velo = document.getElementById('velo'), entrando = false, entraTl = null;
 function entraArea(){
   entrando = true;
   var dentro = false;
-  try { var t = JSON.parse(localStorage.getItem('nemesiweb-ar-token')); dentro = !!(t && t.token && t.scade > Date.now() / 1000); } catch (e){}
+  // dalla 4.05 l'accesso sta in un cookie che la pagina non legge: l'area lascia solo il segno «ar-dentro»
+  try { dentro = JSON.parse(localStorage.getItem('nemesiweb-ar-dentro')) === true; } catch (e){}
   if (velo) velo.style.background = dentro ? '#fbfbfd' : '#000';
   var m = MONDI.area, p0 = CAM.pos.clone(), dir = m.g.position.clone().sub(p0), corsaMax = dir.length() - m.r * 1.03;
   dir.normalize();
