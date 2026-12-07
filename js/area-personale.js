@@ -249,7 +249,8 @@
     if (!src) return '<span class="ico-l" aria-hidden="true">' + iniz + '</span>';
     return '<img class="ico" src="' + src + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span class=&quot;ico-l&quot;>' + iniz + '</span>\'">';
   }
-  function linkA(p) { return '<a href="' + esc(p.url) + '" data-id="' + p.id + '" target="_blank" rel="noopener noreferrer" title="' + esc(p.url) + '">' + icona(p) + '<span>' + esc(p.nome) + '</span></a>'; }
+  // 3.97: solo indirizzi web (il database accetta già solo http e https)
+  function linkA(p) { var u = /^https?:\/\//i.test(p.url) ? p.url : '#'; return '<a href="' + esc(u) + '" data-id="' + p.id + '" target="_blank" rel="noopener noreferrer" title="' + esc(p.url) + '">' + icona(p) + '<span>' + esc(p.nome) + '</span></a>'; }
 
   // i quadrati riempiono tutto il riquadro: si sceglie il numero di colonne che lascia meno buchi nell'ultima riga
   function colonne() {

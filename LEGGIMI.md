@@ -668,6 +668,14 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Area riservata: il Worker accetta solo le richieste da `https://nemesiweb.it` e `https://www.nemesiweb.it`; tolto `https://nemesimark.github.io`, il vecchio indirizzo del sito che non serviva più (lì ci sono anche gli altri siti e le app di Mark).
 - Worker pubblicato su Cloudflare prima del sito; controllato online: dal sito risponde, da nemesimark.github.io rifiuta con «Origine non ammessa».
 
+### 3.97 — 07/12/2026
+- **Sicurezza** (dal report di sicurezza del 07/12/2026, in sola lettura su nemesiweb.it e Supabase):
+  - «Esci» nell'area riservata chiude anche la sessione su Supabase (`/auth/v1/logout`): il rinnovo rimasto in memoria non vale più.
+  - Preferiti: come link si aprono solo indirizzi `http`/`https` (il database già accettava solo quelli); un indirizzo diverso diventa `#`.
+  - `vercel.json`: intestazioni di sicurezza su tutte le pagine (`frame-ancestors 'self'` + `X-Frame-Options: SAMEORIGIN`, così il sito si vede solo nell'anteprima dell'area; `nosniff`, `Referrer-Policy`, `Permissions-Policy` senza fotocamera, microfono, posizione, pagamenti e USB; la leva del Game Mode resta libera).
+  - Lasciati com'erano, per scelta: la tabella `contenuti` leggibile da tutti (contiene solo ciò che è già online e su GitHub, e la legge `build_vercel.py` con la chiave pubblica; scrivono solo gli utenti in `amministratori`), la chiave pubblica di Supabase nella pagina (è fatta per stare lì), `Access-Control-Allow-Origin: *` di Vercel sulle pagine statiche (nessun cookie da proteggere).
+  - `artifacts/` (copie del report) fuori dal repo (`.git/info/exclude`).
+
 ### 3.96 — 07/12/2026
 - **Bio, la foto vera di Mark** (richiesta di Mark): al posto della sagoma la sua foto davanti ai graffiti (`images/bio/ritratto.jpg`, 1800×1004, stesso percorso così l'area riservata e Supabase restano allineati). Sul computer la foto è grande e panoramica (2:1, tutta la larghezza del pannello, ora 680 px), con bordo di vetro, alone verde, filo acceso sul lato basso, sfumature scure a sinistra e in basso e la frase sopra la parte bassa a sinistra, dove Mark guarda; al passaggio del puntatore la foto si avvicina piano (niente con «movimento ridotto»). Sul telefono foto 16:10 a tutta larghezza e frase sotto.
 - I testi della Bio restano quelli di prima: si riscrivono dopo, insieme a Mark.

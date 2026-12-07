@@ -1334,7 +1334,9 @@ dialog h2{color:#fff}
     if (window.__personale) window.__personale.vista(nome);
   }
   function esci() { token = null; rinnovo = null; scade = 0; mem.set('ar-token', null); if (window.__personale) window.__personale.esci(); gallerie = {}; mostraVista('login'); $('pw').value = ''; }
-  $('esci').onclick = function () { if (sel) confermaScelta(); esci(); };
+  // 3.97: «Esci» chiude anche la sessione su Supabase (il rinnovo salvato non vale più)
+  function chiudiSessione() { if (!token || !SB) return; try { fetch(SB + '/auth/v1/logout?scope=local', { method: 'POST', keepalive: true, headers: { apikey: CHIAVE, Authorization: 'Bearer ' + token } }).catch(function () {}); } catch (e) {} }
+  $('esci').onclick = function () { if (sel) confermaScelta(); chiudiSessione(); esci(); };
   $('mostra').onclick = function () {
     var vis = $('pw').type === 'password'; $('pw').type = vis ? 'text' : 'password';
     this.textContent = vis ? 'Nascondi' : 'Mostra'; this.setAttribute('aria-pressed', vis);
