@@ -634,7 +634,7 @@ a.btn{color:inherit;text-decoration:none}
   --bg:#04060c; --card:rgba(17,21,33,.66); --card-2:rgba(24,29,44,.78); --ink:#eef1f7; --mute:#97a0b3; --line:rgba(255,255,255,.09); --paper:#0b0f19;
   --acc:#CDFD67; --acc-d:#b6ec45; --acc-a:rgba(205,253,103,.42); --acc-0:rgba(205,253,103,0); --acc-t:#0B1200;
   --red:#ff6457; --red-d:#ff4436; --ok:#63e69a;
-  --viola:#A68BFF; --ciano:#4FF0E4; --rame:#F0B488;
+  --viola:#A68BFF; --ciano:#4FF0E4; --rame:#F0B488; --lava:#FF7A3D;
   --tema:var(--acc); --tema-a:rgba(205,253,103,.2);
   --vetro:saturate(1.5) blur(18px);
   --ombra:0 24px 60px -28px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.04) inset;
@@ -643,6 +643,7 @@ a.btn{color:inherit;text-decoration:none}
 #vista-preferiti{--tema:var(--rame);--tema-a:rgba(240,180,136,.2)}
 #vista-note{--tema:var(--ciano);--tema-a:rgba(79,240,228,.18)}
 #vista-tool{--tema:var(--acc);--tema-a:rgba(205,253,103,.2)}
+#vista-comandi{--tema:var(--lava);--tema-a:rgba(255,122,61,.2)}
 html{background:var(--bg)}
 body{color:var(--ink);background:transparent}  /* trasparente: se no copre stelle, nebulose e pianeti (z-index negativo) */
 body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
@@ -726,7 +727,7 @@ label{color:#c9d0de}
 .menu-sez button[aria-current="page"]{background:linear-gradient(90deg,rgba(255,255,255,.09),rgba(255,255,255,.02));color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 .menu-sez button[aria-current="page"]::before{content:"";position:absolute;left:-12px;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--c,var(--acc));box-shadow:0 0 14px var(--c,var(--acc))}
 .menu-sez button[aria-current="page"] .pianeta{transform:scale(1.12);filter:drop-shadow(0 0 10px var(--c,var(--acc)))}
-.menu-sez button[data-sez="sito"]{--c:var(--acc)} .menu-sez button[data-sez="anime"]{--c:var(--viola)} .menu-sez button[data-sez="preferiti"]{--c:var(--rame)} .menu-sez button[data-sez="note"]{--c:var(--ciano)} .menu-sez button[data-sez="tool"]{--c:var(--acc)}
+.menu-sez button[data-sez="sito"]{--c:var(--acc)} .menu-sez button[data-sez="anime"]{--c:var(--viola)} .menu-sez button[data-sez="preferiti"]{--c:var(--rame)} .menu-sez button[data-sez="note"]{--c:var(--ciano)} .menu-sez button[data-sez="tool"]{--c:var(--acc)} .menu-sez button[data-sez="comandi"]{--c:var(--lava)}
 @media (hover:hover) and (pointer:fine){
   .menu-sez button:not([aria-current="page"]):hover{background:rgba(255,255,255,.05);color:#fff}
   .menu-sez button:hover .pianeta{transform:scale(1.14) rotate(-8deg);filter:drop-shadow(0 0 10px var(--c,var(--acc)))}
@@ -742,6 +743,7 @@ label{color:#c9d0de}
 #vista-preferiti .pers{--pianeta:url(images/area/rame.webp)}
 #vista-note .pers{--pianeta:url(images/area/ghiaccio.webp)}
 #vista-tool .pers{--pianeta:url(images/area/ossidiana.webp)}
+#vista-comandi .pers{--pianeta:url(images/area/lava.webp)}
 /* TOOL (3.99): le app di Mark, due riquadri con l'anteprima */
 .tool-lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:980px;margin-top:22px;padding:0;list-style:none}
 @media (max-width:640px){.tool-lista{grid-template-columns:1fr;gap:14px}}
@@ -819,8 +821,48 @@ label{color:#c9d0de}
 #pr-modifica[aria-pressed="true"]{background:var(--rame);color:#2a1205;border-color:var(--rame);box-shadow:0 0 24px -4px rgba(240,180,136,.8)}
 .pr-aiuto{color:#c9b29e}
 
+/* ---------- Comandi (4.20): gruppi per app, tasti come tasti veri, un clic li preme sul Mac ---------- */
+.comandi{display:grid;gap:22px}
+.comandi>.vuoto{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.gruppo-c h2{margin:0 0 10px;font:600 13px/1.2 var(--testo,-apple-system,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:#ffb48f}
+.gruppo-c ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin:0;padding:0;list-style:none}
+.comando{position:relative;isolation:isolate;display:flex;align-items:stretch;border:1px solid rgba(255,255,255,.08);border-radius:16px;background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015));box-shadow:var(--ombra);
+  transition:transform 260ms var(--ease),border-color 200ms ease,box-shadow 300ms ease}
+.comando::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;opacity:0;transition:opacity 300ms ease;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),var(--tema-a),transparent 70%)}
+.comando>*{position:relative;z-index:1}
+.comando .premi{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px 8px 14px 16px;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer;border-radius:16px 0 0 16px}
+.comando .premi b{font:600 16px/1.3 var(--head);color:#fff;overflow-wrap:anywhere}
+.comando .modifica{flex:none;width:46px;border:0;border-left:1px solid rgba(255,255,255,.06);background:none;color:#8c95a9;border-radius:0 16px 16px 0;cursor:pointer;display:grid;place-items:center}
+.comando .modifica svg{width:18px;height:18px}
+.tasti{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.tasti .passo-t{display:inline-flex;gap:3px}
+.tasti .poi{color:#6f788c;font-size:12px}
+kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 7px;border-radius:7px;font:600 14px/1 var(--testo,-apple-system,sans-serif);color:#ffe3d6;background:linear-gradient(180deg,rgba(255,122,61,.22),rgba(255,122,61,.08));border:1px solid rgba(255,122,61,.4);box-shadow:0 2px 0 rgba(255,122,61,.25)}
+.comando.via{border-color:var(--lava);box-shadow:var(--ombra),0 0 40px -8px rgba(255,122,61,.85)}
+.comando.via kbd{background:var(--lava);color:#2a0d02;transform:translateY(2px);box-shadow:none}
+@media (hover:hover) and (pointer:fine){
+  .comando:hover{border-color:rgba(255,122,61,.45);transform:translateY(-3px);box-shadow:0 18px 40px -18px rgba(0,0,0,.9),0 0 40px -14px rgba(255,122,61,.55)}
+  .comando:hover::before{opacity:1}
+  .comando .modifica:hover{color:#fff;background:rgba(255,122,61,.12)}
+}
+.d-comando{width:min(620px,calc(100% - 24px))}
+.tasti-riga{display:flex;gap:8px}
+.tasti-riga input{flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace}
+#co-registra[aria-pressed="true"]{background:var(--lava);border-color:var(--lava);color:#2a0d02;box-shadow:0 0 24px -4px rgba(255,122,61,.8)}
+.aiuto-tasti{margin:8px 0 0;color:var(--mute);font-size:13px;line-height:1.55}
+.aiuto-tasti code,.passi-collega code{background:rgba(255,255,255,.07);border-radius:4px;padding:0 4px;color:#e9edf5}
+.anteprima-tasti{margin:10px 0 0;min-height:28px}
+.d-collega{width:min(620px,calc(100% - 24px))}
+.passi-collega{margin:0 0 14px;padding-left:22px;display:grid;gap:8px;font-size:15px;line-height:1.5}
+.passi-collega b{color:#fff}
+.script-collega{margin-bottom:12px}
+.script-collega summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px}
+.script-collega pre{max-height:220px;overflow:auto;padding:12px;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid var(--line);font-size:12px;line-height:1.45;white-space:pre}
+@media (max-width:560px){.pers-testa #co-cerca{order:3;max-width:none;margin-left:0;flex-basis:100%}.gruppo-c ul{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.comando{transition:none}.comando:hover{transform:none}}
+
 /* ---------- Note (3.95): fogli di vetro con il filo turchese, le fissate in cima ---------- */
-#no-cerca{max-width:260px;min-height:40px;margin-left:auto}
+#no-cerca,#co-cerca{max-width:260px;min-height:40px;margin-left:auto}
 .note{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:start}
 .note>.vuoto{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:14px}
 .nota{position:relative;isolation:isolate;display:flex;flex-direction:column;gap:8px;width:100%;min-height:120px;padding:16px 18px 14px;border:1px solid rgba(255,255,255,.08);border-radius:16px;text-align:left;color:var(--ink);
@@ -876,7 +918,7 @@ dialog h2{color:#fff}
 
 /* ---------- entrate: quando si apre una vista, gli elementi salgono uno dopo l'altro ---------- */
 @keyframes entra{from{opacity:0;transform:translateY(18px) scale(.985);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
-.entra .pers-testa,.entra .riquadro,.entra .settimana,.entra .oggi li,.entra .giorno,.entra .elenco-a li,.entra .barra-pref>a,.entra .barra-pref>.cart,.entra .nota,
+.entra .pers-testa,.entra .riquadro,.entra .settimana,.entra .oggi li,.entra .giorno,.entra .elenco-a li,.entra .barra-pref>a,.entra .barra-pref>.cart,.entra .nota,.entra .comando,
 .entra .slot,.entra .card,.entra .pag-head,.entra .tabs{animation:entra 700ms var(--ease) both;animation-delay:calc(var(--i,0) * 45ms + 60ms)}
 @media (min-width:900px){.menu-sez:not([hidden]){animation:dalbordo 700ms var(--ease) both}}  /* sul telefono il menu entra già con transform: l'animazione lo terrebbe sempre aperto */
 @keyframes dalbordo{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
@@ -885,7 +927,7 @@ dialog h2{color:#fff}
 @media (prefers-reduced-motion:reduce){
   .top::after,.pers-testa h1,.pag-head h1,.login h1,.login .eroe,.login .eroe img,.login form,.login form::before,.pers::before,#vista-lavori::before,
   .oggi .quando.presto,.barra-pref.in-modifica>a,.barra-pref.in-modifica>.cart,.tendina,.menu-sez:not([hidden]),
-  .entra .pers-testa,.entra .riquadro,.entra .settimana,.entra .oggi li,.entra .giorno,.entra .elenco-a li,.entra .barra-pref>a,.entra .barra-pref>.cart,.entra .nota,.entra .slot,.entra .card,.entra .pag-head,.entra .tabs{animation:none!important}
+  .entra .pers-testa,.entra .riquadro,.entra .settimana,.entra .oggi li,.entra .giorno,.entra .elenco-a li,.entra .barra-pref>a,.entra .barra-pref>.cart,.entra .nota,.entra .comando,.entra .slot,.entra .card,.entra .pag-head,.entra .tabs{animation:none!important}
   .barra-pref>a,.barra-pref>.cart{transform:none!important}
   .btn.pri::after{display:none}
 }
@@ -909,7 +951,7 @@ dialog select,dialog input[type=time],dialog input[type=date],dialog input[type=
 textarea,dialog textarea,#d-testo textarea,.testi-foto textarea{padding:12px 16px}
 input[type=search]{-webkit-appearance:none;appearance:none}
 input[type=search]::-webkit-search-cancel-button{margin-left:8px}
-#no-cerca{min-height:44px}
+#no-cerca,#co-cerca{min-height:44px}
 select,dialog select{-webkit-appearance:none;appearance:none;padding-right:48px;cursor:pointer;
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9d0de' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 16px center/18px 18px,rgba(3,5,10,.55)}
 input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-calendar-picker-indicator{width:18px;height:18px;margin-left:8px;cursor:pointer}
@@ -952,6 +994,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
       <li>aprire i tuoi link preferiti</li>
       <li>scrivere le tue note</li>
       <li>aprire Word ed Excel</li>
+      <li>lanciare i tuoi comandi da tastiera sul Mac</li>
       <li>cambiare la password</li>
     </ul>
     <div class="campo">
@@ -979,6 +1022,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   <button type="button" data-sez="preferiti"><img class="pianeta" src="images/area/rame.webp" alt="" width="34" height="34">Preferiti</button>
   <button type="button" data-sez="note"><img class="pianeta" src="images/area/ghiaccio.webp" alt="" width="34" height="34">Note</button>
   <button type="button" data-sez="tool"><img class="pianeta" src="images/area/ossidiana.webp" alt="" width="34" height="34">Tool</button>
+  <button type="button" data-sez="comandi"><img class="pianeta" src="images/area/lava.webp" alt="" width="34" height="34">Comandi</button>
 </nav>
 
 <!-- ANIME (dati su Supabase, tabella anime) -->
@@ -1120,6 +1164,60 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
     </ul>
   </div>
 </main>
+
+<!-- COMANDI (dalla 4.20, dati su Supabase, tabelle comandi e comandi_chiave): un clic preme i tasti sul Mac
+     con il comando rapido «Nemesi Comandi» (Comandi Rapidi + AppleScript) -->
+<main id="vista-comandi" hidden>
+  <div class="wrap pers">
+    <div class="pers-testa">
+      <h1>Comandi</h1>
+      <input type="search" id="co-cerca" placeholder="Cerca nei comandi" aria-label="Cerca nei comandi" autocomplete="off">
+      <button class="btn" type="button" id="co-collega">Collega il Mac</button>
+      <button class="btn pri" type="button" id="co-nuovo">+ Comando</button>
+    </div>
+    <p class="stato" id="co-stato" aria-live="polite"></p>
+    <div class="comandi" id="co-lista"></div>
+  </div>
+</main>
+
+<dialog id="d-comando" class="d-comando" aria-labelledby="co-t">
+  <form id="f-comando" method="dialog" novalidate>
+    <h2 id="co-t">Nuovo comando</h2>
+    <div class="campo"><label for="co-nome">Nome</label><input type="text" id="co-nome" maxlength="80" autocomplete="off" placeholder="Es. Foto di una parte dello schermo"></div>
+    <div class="campo"><label for="co-app">App <span class="facolt">(facoltativo: se è vuota, i tasti vanno all'app che hai davanti)</span></label><input type="text" id="co-app" maxlength="80" list="co-app-l" autocomplete="off" placeholder="Es. Visual Studio Code"><datalist id="co-app-l"></datalist></div>
+    <div class="campo"><label for="co-tasti">Tasti</label>
+      <div class="tasti-riga"><input type="text" id="co-tasti" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Es. cmd+shift+4"><button class="btn" type="button" id="co-registra" aria-pressed="false">Registra</button></div>
+      <p class="aiuto-tasti">Premi «Registra» e poi i tasti, uno dopo l'altro; oppure scrivili: <code>cmd</code> <code>shift</code> <code>alt</code> <code>ctrl</code> uniti con <code>+</code>, più passi separati da uno spazio (<code>cmd+k cmd+s</code>). Tasti speciali: <code>invio</code> <code>tab</code> <code>spazio</code> <code>esc</code> <code>canc</code> <code>su</code> <code>giu</code> <code>sinistra</code> <code>destra</code> <code>f1</code>…<code>f12</code>. ⌘W, ⌘T, ⌘N e ⌘Q il browser non li lascia registrare: scrivili.</p>
+      <p class="anteprima-tasti" id="co-vedi" aria-live="polite"></p>
+    </div>
+    <p class="errore" id="co-err" role="alert"></p>
+    <div class="azioni">
+      <button class="btn del" type="button" id="co-elimina" hidden>Elimina</button>
+      <button class="btn" type="button" id="co-annulla">Annulla</button>
+      <button class="btn pri" type="submit" id="co-salva">Salva</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-collega" class="d-collega" aria-labelledby="cl-t">
+  <form method="dialog">
+    <h2 id="cl-t">Collega il Mac</h2>
+    <p class="nota-pw">I tasti li preme un comando rapido sul tuo Mac. Si prepara una volta sola:</p>
+    <ol class="passi-collega">
+      <li>Apri <b>Comandi Rapidi</b>, poi Impostazioni → Avanzate e attiva <b>Consenti esecuzione script</b>.</li>
+      <li>Crea un comando rapido nuovo e chiamalo esattamente <b>Nemesi Comandi</b>.</li>
+      <li>Aggiungi l'azione <b>Esegui AppleScript</b>, cancella il testo che c'è dentro e incolla lo script (bottone qui sotto). L'azione deve ricevere l'<b>Input comando rapido</b>.</li>
+      <li>Al primo comando macOS chiede i permessi: in Impostazioni di Sistema → Privacy e sicurezza → <b>Accessibilità</b> attiva Comandi Rapidi. Il browser chiede se aprire Comandi Rapidi: scegli di consentirlo sempre per questo sito.</li>
+    </ol>
+    <p class="nota-pw">Lo script contiene la tua chiave: preme i tasti solo per i comandi che partono da qui.</p>
+    <details class="script-collega"><summary>Vedi lo script</summary><pre id="cl-script"></pre></details>
+    <p class="errore" id="cl-err" role="alert"></p>
+    <div class="azioni">
+      <button class="btn" type="button" id="cl-copia">Copia lo script</button>
+      <button class="btn pri" type="button" id="cl-fatto">Fatto</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="d-nota" class="d-nota" aria-labelledby="no-t">
   <form id="f-nota" method="dialog" novalidate>
@@ -1387,7 +1485,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <script src="js/vendor/sortable/Sortable.min.js"></script>
 <script src="js/area-riservata.js?v=1"></script>
 
-<script src="js/area-personale.js?v=13"></script>
-<script src="js/area-effetti.js?v=2"></script>
+<script src="js/area-personale.js?v=14"></script>
+<script src="js/area-effetti.js?v=3"></script>
 </body>
 </html>

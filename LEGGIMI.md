@@ -676,6 +676,12 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.20 — 08/12/2026
+- **Area riservata: nuova sezione Comandi** (richiesta di Mark), sotto Tool, con il pianeta di lava (`images/area/lava.webp`, reso con `mondi/blender/area.py quali=lava`) e il colore `--lava` #FF7A3D. Ogni comando ha nome, app (facoltativa) e tasti; i comandi stanno in gruppi per app, con i tasti disegnati come tasti veri (⌃ ⌥ ⇧ ⌘). Un clic sul nome preme i tasti sul Mac; la matita apre la scheda per cambiarlo o eliminarlo; «+ Comando» ne aggiunge uno; si cerca per nome, app o tasti.
+- Tasti: si registrano dalla tastiera («Registra») o si scrivono (`cmd+shift+4`, più passi separati da spazi, tasti speciali in italiano: `invio`, `spazio`, `esc`, `su`, `f5`…). ⌘W, ⌘T, ⌘N e ⌘Q il browser non li lascia registrare.
+- Come funziona: la pagina apre `shortcuts://run-shortcut?name=Nemesi Comandi` con tre righe (chiave, app, passi); il comando rapido «Nemesi Comandi» (azione «Esegui AppleScript», script dato da «Collega il Mac») porta davanti l'app e preme i tasti con System Events, solo se la chiave è giusta. La chiave è casuale, sta su Supabase (tabella `comandi_chiave`) e dentro lo script.
+- Supabase: migrazione `20261208120000_comandi.sql` (tabelle `comandi` e `comandi_chiave`, solo per il proprio account, niente permessi ad anon); `api/area/[azione].mjs` lascia passare le due tabelle. `area-personale.js?v=14`, `area-effetti.js?v=3`.
+
 ### 4.19 — 08/12/2026
 - **Area riservata, Tool: anteprima di Word rifatta** (richiesta di Mark) con la nuova icona: `images/lavori/parola.jpg` (1600×900, stessa inquadratura di prima, dall'app sul server locale); `parola.jpg?v=2` in `area-riservata.html`.
 

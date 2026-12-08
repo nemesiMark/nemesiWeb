@@ -1,6 +1,6 @@
 /* Area riservata di Nemesi: sezioni personali (dalla 3.81).
    Menu a sinistra (Sito / Personale), Anime (oggi, settimana, elenco), Preferiti (barra stile Chrome con cartelle)
-   e, dalla 3.95, Note (fogli con titolo e testo, le fissate in cima).
+   e, dalla 3.95, Note (fogli con titolo e testo, le fissate in cima); dalla 4.20 Comandi (un clic preme i tasti sul Mac).
    I dati stanno su Supabase (tabelle anime, cartelle, preferiti, note): li legge e li cambia solo l'account di Mark
    (regole RLS). Le chiamate passano da window.__area.sb, che aggiunge il token e lo rinnova. */
 (function () {
@@ -13,7 +13,7 @@
   function stato(el, tipo, testo) { el.className = 'stato' + (tipo ? ' ' + tipo : ''); el.textContent = testo || ''; }
 
   /* ---------- menu delle sezioni ---------- */
-  var SEZ = { sito: 'vista-lavori', anime: 'vista-anime', preferiti: 'vista-preferiti', note: 'vista-note', tool: 'vista-tool' };
+  var SEZ = { sito: 'vista-lavori', anime: 'vista-anime', preferiti: 'vista-preferiti', note: 'vista-note', tool: 'vista-tool', comandi: 'vista-comandi' };
   var dentro = false, sezione = mem.get('sezione') || 'sito', caricati = {};
   if (!SEZ[sezione]) sezione = 'sito';
 
@@ -21,7 +21,7 @@
     dentro = nome === 'lavori';
     $('menu-sez').hidden = !dentro; $('apri-menu').hidden = !dentro;
     document.body.classList.toggle('con-menu', dentro);
-    if (!dentro) { chiudiMenu(); $('vista-anime').hidden = $('vista-preferiti').hidden = $('vista-note').hidden = $('vista-tool').hidden = true; return; }
+    if (!dentro) { chiudiMenu(); $('vista-anime').hidden = $('vista-preferiti').hidden = $('vista-note').hidden = $('vista-tool').hidden = $('vista-comandi').hidden = true; return; }
     vai(sezione, true);
   }
   function vai(s, subito) {
@@ -37,6 +37,7 @@
     if (s === 'anime' && vecchio('anime')) caricaAnime(caricati.anime);
     if (s === 'preferiti' && vecchio('pref')) caricaPreferiti();
     if (s === 'note' && vecchio('note')) caricaNote(caricati.note);
+    if (s === 'comandi' && vecchio('comandi')) caricaComandi(caricati.comandi);
     if (!caricati.anime && s !== 'anime') caricaAnime(true); // per il numero di oggi accanto ad «Anime»
   }
   var letti = {}, impronta = {};
@@ -595,10 +596,254 @@
       .then(function () { $('no-salva').disabled = false; });
   };
 
+  /* ==================== COMANDI (4.20) ====================
+     Ogni comando: nome, app da portare davanti (facoltativa) e tasti («cmd+shift+4», più passi separati da spazi).
+     Il clic apre shortcuts://run-shortcut con il comando rapido «Nemesi Comandi», che riceve tre righe:
+     chiave, app, passi («cs/4 c/k /#36»: modificatori c s o t, poi / e il carattere o # e il codice del tasto). */
+  var NOME_CR = 'Nemesi Comandi';
+  var MOD = { cmd: 'c', command: 'c', comando: 'c', '⌘': 'c', shift: 's', maiusc: 's', '⇧': 's', alt: 'o', opt: 'o', option: 'o', opzione: 'o', '⌥': 'o', ctrl: 't', control: 't', controllo: 't', '⌃': 't' };
+  var SPEC = { invio: 36, enter: 36, return: 36, '↩': 36, tab: 48, '⇥': 48, spazio: 49, space: 49, esc: 53, escape: 53, canc: 51, backspace: 51, delete: 51, '⌫': 51, del: 117, '⌦': 117,
+    su: 126, up: 126, '↑': 126, giu: 125, 'giù': 125, down: 125, '↓': 125, sinistra: 123, left: 123, '←': 123, destra: 124, right: 124, '→': 124,
+    home: 115, inizio: 115, fine: 119, end: 119, pagsu: 116, pageup: 116, paggiu: 121, 'paggiù': 121, pagedown: 121 };
+  [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111].forEach(function (c, i) { SPEC['f' + (i + 1)] = c; });
+  var VEDI = { 36: '↩', 48: '⇥', 49: 'Spazio', 53: 'Esc', 51: '⌫', 117: '⌦', 126: '↑', 125: '↓', 123: '←', 124: '→', 115: 'Inizio', 119: 'Fine', 116: 'Pag ↑', 121: 'Pag ↓' };
+  Object.keys(SPEC).forEach(function (k) { if (/^f\d+$/.test(k)) VEDI[SPEC[k]] = k.toUpperCase(); });
+  var SIMBOLI = { c: '⌘', s: '⇧', o: '⌥', t: '⌃' }, ORDINE_M = 'tosc'; // come sul Mac: ⌃ ⌥ ⇧ ⌘
+
+  // «cmd+shift+4 cmd+k» → [{m:'cs', k:'4'}, {m:'c', k:'k'}]; lancia un errore se qualcosa non si capisce
+  function leggiTasti(testo) {
+    var t = String(testo || '').replace(/[⌘⇧⌥⌃]/g, function (x) { return x + '+'; }).replace(/\s*\+\s*/g, '+').trim();
+    if (!t) throw new Error('Scrivi o registra i tasti');
+    return t.split(/[\s,]+/).filter(Boolean).map(function (passo) {
+      var pz = passo.split('+'), tasto;
+      if (passo === '+') pz = ['', ''];
+      if (pz.length > 1 && pz[pz.length - 1] === '' && pz[pz.length - 2] === '') { pz = pz.slice(0, -2); tasto = '+'; } else tasto = pz.pop();
+      var m = '';
+      pz.forEach(function (x) {
+        var v = MOD[x.toLowerCase()]; if (!v) throw new Error('Non capisco «' + x + '» in «' + passo + '»');
+        if (m.indexOf(v) < 0) m += v;
+      });
+      m = ORDINE_M.split('').filter(function (c) { return m.indexOf(c) >= 0; }).join('');
+      var basso = tasto.toLowerCase();
+      if (SPEC[basso] != null) return { m: m, c: SPEC[basso] };
+      if (MOD[basso]) throw new Error('In «' + passo + '» manca il tasto da premere insieme a ' + tasto);
+      if (Array.from(tasto).length !== 1) throw new Error('Tasto sconosciuto: «' + tasto + '»');
+      return { m: m, k: /^[A-Z]$/.test(tasto) ? basso : tasto };
+    });
+  }
+  function htmlTasti(passi) {
+    return '<span class="tasti">' + passi.map(function (p) {
+      var k = p.c != null ? VEDI[p.c] : p.k.toUpperCase();
+      return '<span class="passo-t">' + p.m.split('').map(function (c) { return '<kbd>' + SIMBOLI[c] + '</kbd>'; }).join('') + '<kbd>' + esc(k) + '</kbd></span>';
+    }).join('<span class="poi" aria-hidden="true">poi</span>') + '</span>';
+  }
+  function perMac(passi) { return passi.map(function (p) { return p.m + '/' + (p.c != null ? '#' + p.c : p.k); }).join(' '); }
+
+  var SCRIPT = [
+    '-- Nemesi Comandi: preme i tasti dei comandi dell\'area riservata di nemesiweb.it',
+    'on run {input, parameters}',
+    '\tset CHIAVE to "@@CHIAVE@@"',
+    '\tif class of input is list then',
+    '\t\tif (count of input) is 0 then return',
+    '\t\tset t to (item 1 of input) as text',
+    '\telse',
+    '\t\tset t to input as text',
+    '\tend if',
+    '\tset AppleScript\'s text item delimiters to linefeed',
+    '\tset parti to text items of t',
+    '\tset AppleScript\'s text item delimiters to " "',
+    '\tif (count of parti) is not 3 then return',
+    '\tconsidering case',
+    '\t\tif (item 1 of parti) is not CHIAVE then return',
+    '\tend considering',
+    '\tset nomeApp to item 2 of parti',
+    '\tset passi to text items of (item 3 of parti)',
+    '\tset AppleScript\'s text item delimiters to ""',
+    '\tif nomeApp is not "" then',
+    '\t\ttell application nomeApp to activate',
+    '\telse',
+    '\t\ttell application "System Events"',
+    '\t\t\tif exists process "Shortcuts" then',
+    '\t\t\t\tif frontmost of process "Shortcuts" then set visible of process "Shortcuts" to false',
+    '\t\t\tend if',
+    '\t\tend tell',
+    '\tend if',
+    '\tdelay 0.5',
+    '\trepeat with p in passi',
+    '\t\tset p to p as text',
+    '\t\tset i to offset of "/" in p',
+    '\t\tif i > 0 and (length of p) > i then',
+    '\t\t\tif i > 1 then',
+    '\t\t\t\tset m to text 1 thru (i - 1) of p',
+    '\t\t\telse',
+    '\t\t\t\tset m to ""',
+    '\t\t\tend if',
+    '\t\t\tset k to text (i + 1) thru -1 of p',
+    '\t\t\tset mods to {}',
+    '\t\t\tif m contains "c" then set end of mods to command down',
+    '\t\t\tif m contains "s" then set end of mods to shift down',
+    '\t\t\tif m contains "o" then set end of mods to option down',
+    '\t\t\tif m contains "t" then set end of mods to control down',
+    '\t\t\ttell application "System Events"',
+    '\t\t\t\tif k starts with "#" and (length of k) > 1 then',
+    '\t\t\t\t\tkey code ((text 2 thru -1 of k) as integer) using mods',
+    '\t\t\t\telse',
+    '\t\t\t\t\tkeystroke k using mods',
+    '\t\t\t\tend if',
+    '\t\t\tend tell',
+    '\t\t\tdelay 0.15',
+    '\t\tend if',
+    '\tend repeat',
+    'end run'
+  ].join('\n');
+
+  var comandi = [], apertoC = null, chiaveMac = null, inAttesa = null;
+  function caricaComandi(silenzioso) {
+    if (!silenzioso && !caricati.comandi) stato($('co-stato'), 'lav', 'Caricamento…');
+    if (!chiaveMac) leggiChiave().catch(function () {});
+    return sb('/rest/v1/comandi?select=*&order=nome.asc').then(function (d) {
+      stato($('co-stato'), '', ''); if (!cambiati('comandi', d)) return;
+      comandi = d || []; caricati.comandi = true; disegnaComandi();
+    }).catch(function (e) { if (!silenzioso) stato($('co-stato'), 'err', e.message); });
+  }
+  function leggiChiave() { // la prima volta Supabase la crea a caso
+    return sb('/rest/v1/comandi_chiave?select=chiave').then(function (d) {
+      if (d && d[0]) return d;
+      return sb('/rest/v1/comandi_chiave', 'POST', {}, { Prefer: 'return=representation' });
+    }).then(function (d) { chiaveMac = d && d[0] && d[0].chiave; if (!chiaveMac) throw new Error('Chiave non trovata, riprova'); return chiaveMac; });
+  }
+  function confronta(a, b) { return a.localeCompare(b, 'it', { sensitivity: 'base' }); }
+  function disegnaComandi() {
+    var q = $('co-cerca').value.trim().toLowerCase();
+    var l = comandi.filter(function (c) { return !q || (c.nome + '\n' + (c.app || '') + '\n' + c.tasti).toLowerCase().indexOf(q) >= 0; });
+    if (!l.length) { $('co-lista').innerHTML = '<div class="vuoto">' + (comandi.length ? 'Nessun comando con «' + esc($('co-cerca').value.trim()) + '».' : 'Non hai ancora comandi: tocca «+ Comando» per aggiungere il primo.') + '</div>'; return; }
+    var gruppi = {};
+    l.forEach(function (c) { (gruppi[c.app || ''] = gruppi[c.app || ''] || []).push(c); });
+    var nomi = Object.keys(gruppi).sort(function (a, b) { return !a ? 1 : !b ? -1 : confronta(a, b); });
+    var matita = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>';
+    $('co-lista').innerHTML = nomi.map(function (g) {
+      return '<section class="gruppo-c"><h2>' + esc(g || 'App che hai davanti') + '</h2><ul>' + gruppi[g].sort(function (a, b) { return confronta(a.nome, b.nome); }).map(function (c) {
+        var t; try { t = htmlTasti(leggiTasti(c.tasti)); } catch (e) { t = '<span class="poi">' + esc(e.message) + '</span>'; }
+        return '<li class="comando" data-id="' + c.id + '"><button type="button" class="premi" title="Premi i tasti sul Mac"><b>' + esc(c.nome) + '</b>' + t + '</button>' +
+          '<button type="button" class="modifica" aria-label="Modifica «' + esc(c.nome) + '»">' + matita + '</button></li>';
+      }).join('') + '</ul></section>';
+    }).join('');
+    [].forEach.call($('co-lista').querySelectorAll('.comando'), function (li) {
+      var c = comandi.filter(function (x) { return x.id === li.dataset.id; })[0];
+      li.querySelector('.premi').onclick = function () { premi(c, li); };
+      li.querySelector('.modifica').onclick = function () { apriComando(c.id); };
+    });
+  }
+  $('co-cerca').oninput = disegnaComandi;
+
+  function premi(c, li) {
+    var passi;
+    try { passi = leggiTasti(c.tasti); } catch (e) { stato($('co-stato'), 'err', e.message); return; }
+    if (!mem.get('comandi-collegati')) { inAttesa = [c, li]; apriCollega(); return; }
+    (chiaveMac ? Promise.resolve(chiaveMac) : leggiChiave()).then(function (k) {
+      var testo = k + '\n' + (c.app || '') + '\n' + perMac(passi);
+      location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(NOME_CR) + '&input=text&text=' + encodeURIComponent(testo);
+      stato($('co-stato'), 'ok', '«' + c.nome + '» mandato al Mac');
+      if (li) { li.classList.add('via'); setTimeout(function () { li.classList.remove('via'); }, 700); }
+    }).catch(function (e) { stato($('co-stato'), 'err', e.message); });
+  }
+
+  // collegare il Mac: istruzioni e script con la chiave
+  var dL = $('d-collega');
+  function apriCollega() {
+    $('cl-err').textContent = ''; $('cl-script').textContent = 'Caricamento…'; $('cl-copia').disabled = true;
+    dL.showModal();
+    (chiaveMac ? Promise.resolve(chiaveMac) : leggiChiave()).then(function (k) {
+      $('cl-script').textContent = SCRIPT.replace('@@CHIAVE@@', k); $('cl-copia').disabled = false;
+    }).catch(function (e) { $('cl-err').textContent = e.message; });
+  }
+  $('co-collega').onclick = function () { inAttesa = null; apriCollega(); };
+  $('cl-copia').onclick = function () {
+    var b = this;
+    navigator.clipboard.writeText($('cl-script').textContent).then(function () {
+      b.textContent = 'Copiato ✓'; setTimeout(function () { b.textContent = 'Copia lo script'; }, 1800);
+    }, function () { $('cl-err').textContent = 'Non riesco a copiare: apri «Vedi lo script» e copialo a mano'; });
+  };
+  $('cl-fatto').onclick = function () {
+    mem.set('comandi-collegati', true); dL.close();
+    if (inAttesa) { var a = inAttesa; inAttesa = null; premi(a[0], a[1]); }
+  };
+
+  // aggiungere, cambiare, eliminare
+  var dC2 = $('d-comando'), registra = false;
+  var APP = ['Visual Studio Code', 'Google Chrome', 'Safari', 'Finder', 'Terminal', 'Blender', 'Mail', 'Notes'];
+  function apriComando(id) {
+    apertoC = id ? comandi.filter(function (c) { return c.id === id; })[0] : null;
+    fermaRegistra();
+    $('co-t').textContent = apertoC ? apertoC.nome : 'Nuovo comando';
+    $('co-nome').value = apertoC ? apertoC.nome : ''; $('co-app').value = apertoC && apertoC.app || ''; $('co-tasti').value = apertoC ? apertoC.tasti : '';
+    var app = APP.slice(); comandi.forEach(function (c) { if (c.app && app.indexOf(c.app) < 0) app.push(c.app); });
+    $('co-app-l').innerHTML = app.sort(confronta).map(function (a) { return '<option value="' + esc(a) + '">'; }).join('');
+    $('co-err').textContent = ''; vediTasti();
+    $('co-elimina').hidden = !apertoC;
+    if (apertoC) dueTocchi($('co-elimina'), function () {
+      sb('/rest/v1/comandi?id=eq.' + apertoC.id, 'DELETE').then(function () {
+        comandi = comandi.filter(function (c) { return c !== apertoC; }); dC2.close(); disegnaComandi(); stato($('co-stato'), 'ok', 'Comando eliminato');
+      }).catch(function (e) { $('co-err').textContent = e.message; });
+    });
+    dC2.showModal(); $('co-nome').focus();
+  }
+  function vediTasti() {
+    var v = $('co-tasti').value.trim();
+    if (!v) { $('co-vedi').innerHTML = ''; return; }
+    try { $('co-vedi').innerHTML = htmlTasti(leggiTasti(v)); } catch (e) { $('co-vedi').innerHTML = '<span class="poi">' + esc(e.message) + '</span>'; }
+  }
+  $('co-tasti').oninput = vediTasti;
+  $('co-nuovo').onclick = function () { apriComando(null); };
+  $('co-annulla').onclick = function () { fermaRegistra(); dC2.close(); };
+  dC2.addEventListener('close', fermaRegistra);
+  dC2.addEventListener('cancel', function (e) { if (registra) e.preventDefault(); });
+
+  // registrare i tasti premuti (tutto tranne quelli che il browser si tiene, come ⌘W)
+  var DAL_TASTO = { Enter: 'invio', Tab: 'tab', ' ': 'spazio', Escape: 'esc', Backspace: 'canc', Delete: 'del', ArrowUp: 'su', ArrowDown: 'giu', ArrowLeft: 'sinistra', ArrowRight: 'destra', Home: 'inizio', End: 'fine', PageUp: 'pagsu', PageDown: 'paggiu' };
+  function fermaRegistra() { registra = false; $('co-registra').setAttribute('aria-pressed', 'false'); $('co-registra').textContent = 'Registra'; }
+  $('co-registra').onclick = function () {
+    if (registra) { fermaRegistra(); return; }
+    registra = true; this.setAttribute('aria-pressed', 'true'); this.textContent = 'Fine';
+  };
+  document.addEventListener('keydown', function (e) {
+    if (!registra || !dC2.open) return;
+    if (/^(Meta|Shift|Alt|Control|CapsLock|Fn|OS)$/.test(e.key)) return;
+    e.preventDefault(); e.stopPropagation();
+    var k = DAL_TASTO[e.key] || (/^F([1-9]|1[0-2])$/.test(e.key) ? e.key.toLowerCase() : null);
+    if (!k) {
+      if (/^Key[A-Z]$/.test(e.code)) k = e.code.slice(3).toLowerCase();
+      else if (/^Digit\d$/.test(e.code)) k = e.code.slice(5);
+      else if (e.key.length === 1) k = e.key;
+      else return;
+    }
+    var p = (e.ctrlKey ? 'ctrl+' : '') + (e.altKey ? 'alt+' : '') + (e.shiftKey ? 'shift+' : '') + (e.metaKey ? 'cmd+' : '') + k;
+    var v = $('co-tasti').value.trim();
+    $('co-tasti').value = (v ? v + ' ' : '') + p; vediTasti();
+  }, true);
+
+  $('f-comando').onsubmit = function (e) {
+    e.preventDefault(); fermaRegistra();
+    var o = { nome: $('co-nome').value.trim(), app: $('co-app').value.trim() || null, tasti: $('co-tasti').value.trim().replace(/\s+/g, ' ') };
+    if (!o.nome) { $('co-err').textContent = 'Dai un nome al comando'; $('co-nome').focus(); return; }
+    try { leggiTasti(o.tasti); } catch (er) { $('co-err').textContent = er.message; $('co-tasti').focus(); return; }
+    if (apertoC && o.nome === apertoC.nome && o.app === apertoC.app && o.tasti === apertoC.tasti) { dC2.close(); return; }
+    $('co-salva').disabled = true;
+    var fatto = apertoC
+      ? sb('/rest/v1/comandi?id=eq.' + apertoC.id, 'PATCH', o, { Prefer: 'return=representation' })
+      : sb('/rest/v1/comandi', 'POST', o, { Prefer: 'return=representation' });
+    fatto.then(function (d) {
+      var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
+      if (apertoC) Object.assign(apertoC, r); else comandi.push(r);
+      dC2.close(); disegnaComandi(); stato($('co-stato'), 'ok', 'Salvato');
+    }).catch(function (er) { $('co-err').textContent = er.message; })
+      .then(function () { $('co-salva').disabled = false; });
+  };
+
   /* ---------- collegamento con l'area ---------- */
   window.__personale = {
     vista: vista,
-    esci: function () { anime = []; pref = []; cartelle = []; note = []; caricati = {}; letti = {}; impronta = {}; chiudiTendina(); }
+    esci: function () { anime = []; pref = []; cartelle = []; note = []; comandi = []; chiaveMac = null; caricati = {}; letti = {}; impronta = {}; chiudiTendina(); }
   };
   // l'area può essere già entrata prima che questo file arrivasse
   if (!$('vista-lavori').hidden || !$('esci').hidden) vista('lavori');
@@ -608,5 +853,6 @@
     if (sezione === 'anime' && !document.querySelector('dialog[open]')) caricaAnime(true);
     if (sezione === 'preferiti' && !document.querySelector('dialog[open]')) caricaPreferiti();
     if (sezione === 'note' && !document.querySelector('dialog[open]')) caricaNote(true);
+    if (sezione === 'comandi' && !document.querySelector('dialog[open]')) caricaComandi(true);
   });
 })();
