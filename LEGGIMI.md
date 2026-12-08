@@ -676,6 +676,9 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.22 — 08/12/2026
+- **Area riservata: menu a sinistra molto più trasparente** (richiesta di Mark): velo grigio quasi invisibile (7% → 4%), sfocatura più leggera (8 px invece di 22) e bordo più tenue; sul telefono fondo scuro al 60% invece dell'88%.
+
 ### 4.21 — 08/12/2026
 - **Area riservata: menu a sinistra in vetro grigio chiaro** (richiesta di Mark): tutta la colonna ha un velo grigio chiaro sfocato con le stelle dietro, bordo destro più luminoso e titoli («Sito», «Personale») un po' più chiari. Sul telefono lo stesso velo su fondo scuro, per leggere bene sopra la pagina.
 
