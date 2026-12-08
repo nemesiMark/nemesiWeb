@@ -659,7 +659,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
 a{color:var(--acc)}
 
 /* barra in alto: vetro scuro, filo di luce che scorre */
-.top{background:rgba(5,7,13,.62);-webkit-backdrop-filter:var(--vetro);backdrop-filter:var(--vetro);border-bottom:1px solid rgba(255,255,255,.06)}
+/* 4.23: barra in alto in vetro grigio chiaro al 50%, come il menu (richiesta di Mark) */
+.top{background:rgba(150,156,170,.5);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);border-bottom:1px solid rgba(255,255,255,.18)}
 .top::after{height:2px;bottom:-2px;background:linear-gradient(90deg,transparent,var(--acc) 20%,var(--ciano) 45%,var(--viola) 65%,var(--acc) 85%,transparent);background-size:200% 100%;animation:filo 9s linear infinite;box-shadow:0 0 18px rgba(205,253,103,.55)}
 @keyframes filo{to{background-position:-200% 0}}
 .top .t{color:#aab3c5}
@@ -722,8 +723,8 @@ label{color:#c9d0de}
 @media (max-width:700px){.login .eroe{right:auto;left:50%;top:-6vmin;translate:-50% 0;width:110vmin;opacity:.55}}
 
 /* ---------- menu delle sezioni: vetro, pianeti 3D ---------- */
-/* 4.21: menu in vetro grigio chiaro (richiesta di Mark) */
-.menu-sez{background:linear-gradient(180deg,rgba(225,230,240,.07),rgba(205,212,226,.04));-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(8px) saturate(1.3);border-right:1px solid rgba(255,255,255,.12);padding:20px 12px}
+/* 4.21: menu in vetro grigio chiaro (richiesta di Mark); dalla 4.23 al 50% */
+.menu-sez{background:rgba(150,156,170,.5);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);border-right:1px solid rgba(255,255,255,.18);padding:20px 12px}
 .menu-sez button{min-height:52px;gap:12px;border-radius:12px;color:#cfd6e3;font-size:15.5px;position:relative;transition:background-color 200ms ease,color 200ms ease,transform 200ms var(--ease)}
 .menu-sez button .pianeta{width:38px;height:38px;flex:none;transition:transform 500ms var(--ease),filter 300ms ease;filter:drop-shadow(0 0 0 transparent)}
 .menu-sez button[aria-current="page"]{background:linear-gradient(90deg,rgba(255,255,255,.09),rgba(255,255,255,.02));color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
@@ -735,7 +736,7 @@ label{color:#c9d0de}
   .menu-sez button:hover .pianeta{transform:scale(1.14) rotate(-8deg);filter:drop-shadow(0 0 10px var(--c,var(--acc)))}
 }
 .menu-sez button .num{background:var(--viola);color:#0d0820;box-shadow:0 0 12px rgba(166,139,255,.7)}
-@media (max-width:899px){.menu-sez{background:linear-gradient(180deg,rgba(225,230,240,.07),rgba(205,212,226,.04)),rgba(10,13,22,.6)}}
+@media (max-width:899px){.menu-sez{background:rgba(150,156,170,.5)}}
 
 /* ---------- pianeta grande dietro il titolo di ogni sezione ---------- */
 .pers,.vista-sito-testa{position:relative}
