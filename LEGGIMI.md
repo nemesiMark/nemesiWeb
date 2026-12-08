@@ -676,6 +676,9 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.19 — 08/12/2026
+- **Area riservata, Tool: anteprima di Word rifatta** (richiesta di Mark) con la nuova icona: `images/lavori/parola.jpg` (1600×900, stessa inquadratura di prima, dall'app sul server locale); `parola.jpg?v=2` in `area-riservata.html`.
+
 ### 4.18 — 08/12/2026
 - **Area riservata, Preferiti: nuova icona di Word** (richiesta di Mark: come quella di Excel). `images/preferiti/word.svg` ora è un riquadro tutto blu sfumato con la W bianca a quattro pezzi staccati, come la E di Excel. Stessa icona in Word (`~/Documents/work/Apps/word`: favicon, icone dell'app installabile, app per Mac reinstallata); `word.svg?v=2` e `area-personale.js?v=13`.
 - **Dati, cartella Lavori** (su Supabase): Word ed Excel ora si aprono dal server locale (`http://localhost:8800/Apps/word/` e `/Apps/excel/`) come gli altri lavori, invece che da nemesiweb.it/app/.
