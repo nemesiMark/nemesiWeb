@@ -471,7 +471,7 @@ var ONDA = { c: null, p: new V3(), t: 0, dur: 0.5, F: 0, R: 0.1 };   // onda di 
    guarda dritto (si accende), volo = viaggio in corso verso un mondo (decolla, vola evitando gli altri mondi, atterra da solo) */
 var AUTO = { on: !!SALVA.auto, mira: null, volo: null, luce: 0, spazio: 0 };
 var V_AUTO = 1.9;                      // velocità di crociera del volo automatico
-var av1 = new V3(), av2 = new V3(), av3 = new V3(), av4 = new V3(), av5 = new V3(), av6 = new V3();
+var av1 = new V3(), av2 = new V3(), av3 = new V3(), av4 = new V3(), av5 = new V3(), av6 = new V3(), av7 = new V3(), av8 = new V3();
 
 function comandi(){
   if (AUTO.volo) return { gira: 0, ix: 0, iz: 0, iy: 0, turbo: 0 };   // in volo automatico guida il pilota automatico
@@ -594,23 +594,29 @@ function fisica(dt){
 function cercaMira(){
   if (!AUTO.on || stato !== 'gioco' || pannello) return null;
   if (AUTO.volo) return AUTO.volo.c;
+  /* dalla 4.31 basta che il mondo si veda sullo schermo (non coperto da un altro mondo): vince il più vicino al centro
+     della visuale; quello già nel mirino ha un vantaggio, così girando non salta subito su un altro */
   var vc = vicino(), qui = terra ? terraC : vc.alt < vc.c.r * 0.6 ? vc.c : null;
-  var spazio = !terra && wP < 0.5, fw = av5;
-  if (spazio) fw.copy(CAMT).sub(CAMP).normalize();
-  var best = null, bv = 1;
+  var cp = camera.position, asp = camera.aspect || 1, best = null, bv = Infinity;
   for (var i = 0; i < CORPI.length; i++){
     var c = CORPI[i]; if (c === qui) continue;
-    var d = av6.copy(c.c).sub(P), dist = d.length(); if (dist < 1e-4) continue; d.multiplyScalar(1 / dist);
-    var ang;
-    if (spazio) ang = Math.acos(clamp(d.dot(fw), -1, 1));
-    else {
-      d.addScaledVector(SU, -d.dot(SU)); var l = d.length(); if (l < 0.15) continue;   // quasi sopra la testa o sotto i piedi: non si guarda «dritto»
-      ang = Math.acos(clamp(d.dot(H) / l, -1, 1));
-    }
-    var tol = Math.max(0.18, Math.asin(Math.min(1, c.r / dist)) * 1.4) * (c === AUTO.mira ? 1.8 : 1);   // più largo per chi è già nel mirino (girando non scappa subito)
-    if (ang / tol < bv){ bv = ang / tol; best = c; }
+    var sc = av7.copy(c.c).project(camera);
+    if (sc.z < -1 || sc.z > 1 || Math.abs(sc.x) > 0.96 || Math.abs(sc.y) > 0.94) continue;   // dietro o fuori dallo schermo
+    if (coperto(c, cp)) continue;
+    var v = Math.hypot(sc.x * asp, sc.y) * (c === AUTO.mira ? 0.6 : 1);
+    if (v < bv){ bv = v; best = c; }
   }
   return best;
+}
+/* il mondo c si vede dalla camera o un altro mondo (anche quello sotto i piedi) ci sta davanti? */
+function coperto(c, cp){
+  var dir = av8.copy(c.c).sub(cp), dist = dir.length(); if (dist < 1e-4) return false; dir.multiplyScalar(1 / dist);
+  for (var k = 0; k < CORPI.length; k++){
+    var b = CORPI[k]; if (b === c) continue;
+    var t = av6.copy(b.c).sub(cp).dot(dir); if (t <= 0 || t >= dist) continue;
+    if (av6.copy(cp).addScaledVector(dir, t).distanceTo(b.c) < b.r * 0.97) return true;
+  }
+  return false;
 }
 function illumina(c){
   if (c.id === 'centro') api.impulso(av6.copy(P).sub(NEMESI.g.position));

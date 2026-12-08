@@ -676,6 +676,10 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.31 — 08/12/2026
+- **Game Mode, volo automatico: si punta ogni mondo che si vede** (segnalazione di Mark): prima il mirino prendeva solo il mondo dritto davanti al pilota (circa 10°) e quelli alti nel cielo non li prendeva mai; ora basta che il mondo sia sullo schermo e non coperto da un altro mondo (o da quello sotto i piedi). Se se ne vedono più di uno vince il più vicino al centro; quello già nel mirino ha un vantaggio, così girando non salta subito su un altro.
+- Provato a 1440×900 girando la visuale di 45° alla volta sul mondo Nemesi: Bio di lato e in alto finisce nel mirino e il volo parte; senza mondi in vista il mirino resta vuoto. Nessun errore in console.
+
 ### 4.30 — 08/12/2026
 - **Studio: riquadro dell'indirizzo largo quanto la foto** (richiesta di Mark), con «Apri in Google Maps» dentro, in basso a destra, all'altezza delle coordinate; tolta la riga `.riga-sede` della 4.29. Sul telefono il pulsante va sotto l'indirizzo, sempre dentro il riquadro.
 - Provato a 1440×900 e 390×844: pannello intero sul computer, nessun errore in console; copy-gate pulito.
