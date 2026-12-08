@@ -676,6 +676,9 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.21 — 08/12/2026
+- **Area riservata: menu a sinistra in vetro grigio chiaro** (richiesta di Mark): tutta la colonna ha un velo grigio chiaro sfocato con le stelle dietro, bordo destro più luminoso e titoli («Sito», «Personale») un po' più chiari. Sul telefono lo stesso velo su fondo scuro, per leggere bene sopra la pagina.
+
 ### 4.20 — 08/12/2026
 - **Area riservata: nuova sezione Comandi** (richiesta di Mark), sotto Tool, con il pianeta di lava (`images/area/lava.webp`, reso con `mondi/blender/area.py quali=lava`) e il colore `--lava` #FF7A3D. Ogni comando ha nome, app (facoltativa) e tasti; i comandi stanno in gruppi per app, con i tasti disegnati come tasti veri (⌃ ⌥ ⇧ ⌘). Un clic sul nome preme i tasti sul Mac; la matita apre la scheda per cambiarlo o eliminarlo; «+ Comando» ne aggiunge uno; si cerca per nome, app o tasti.
 - Tasti: si registrano dalla tastiera («Registra») o si scrivono (`cmd+shift+4`, più passi separati da spazi, tasti speciali in italiano: `invio`, `spazio`, `esc`, `su`, `f5`…). ⌘W, ⌘T, ⌘N e ⌘Q il browser non li lascia registrare.
