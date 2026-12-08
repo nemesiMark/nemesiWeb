@@ -676,10 +676,15 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.29 — 08/12/2026
+- **Studio: foto grande come quella di Bio** (richiesta di Mark): pannello largo 680 px come Bio, foto 2:1 (678×339 sul computer) e 16:10 sul telefono. Per stare nello schermo senza scorrere, sul computer indirizzo e pulsante «Apri in Google Maps» vanno sulla stessa riga (`.riga-sede`); sul telefono restano uno sotto l'altro.
+- Supabase: voce `studio-foto` aggiunta alla riga `immagini` della tabella `contenuti` (con l'ok di Mark), così la foto si cambia anche dall'area riservata.
+- Provato a 1440×900 e 390×844: pannello intero sul computer, nessun errore in console; copy-gate pulito.
+
 ### 4.28 — 08/12/2026
 - **Studio: la foto dello studio di Mark** (richiesta di Mark) nel pannello del mondo Studio, fra il titolo e l'indirizzo: riquadro con angoli arrotondati e alone verde come la foto di Bio, 2:1 sul computer e 16:9 sul telefono, leggero ingrandimento al passaggio del mouse (spento con il movimento ridotto).
 - Foto in `images/studio/studio.jpg` (1600×893, 310 KB); l'originale da 2752×1536 è in `mondi/sorgenti/studio-originale.jpg`, fuori dal repo.
-- Modificabile dall'area riservata: voce `studio-foto` in `data/immagini.json` e nella scheda Studio di `js/area-riservata.js`. **Da fare**: aggiungere la stessa voce alla riga `immagini` della tabella `contenuti` su Supabase (finché manca, online la foto si vede ma dall'area non si cambia).
+- Modificabile dall'area riservata: voce `studio-foto` in `data/immagini.json` e nella scheda Studio di `js/area-riservata.js`. Voce aggiunta anche su Supabase nella 4.29.
 - Provato a 1440×900 e 390×844: pannello intero sul computer, nessun errore in console; copy-gate pulito.
 
 ### 4.27 — 08/12/2026

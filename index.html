@@ -261,14 +261,16 @@ button{ font:inherit; color:inherit; }
 .lavoro a:hover::after, .lavoro a:focus-visible::after{ opacity:1; transform:none; }
 
 /* Studio */
-.p-studio{ --larg:580px; }
+.p-studio{ --larg:680px; }
 .p-studio .titolo em{ display:block; }
 /* foto dello studio (dalla 4.28) */
-.foto-studio{ margin-top:22px; border-radius:20px; overflow:hidden; background:#15161a;
+.foto-studio{ margin-top:26px; border-radius:20px; overflow:hidden; background:#15161a;
   border:1px solid rgba(255,255,255,.16); box-shadow:0 1px 0 rgba(255,255,255,.16) inset, 0 34px 70px -28px rgba(0,0,0,.9), 0 0 46px -18px rgba(205,253,103,.35); }
 .foto-studio img{ display:block; width:100%; aspect-ratio:2/1; object-fit:cover; filter:saturate(.94) contrast(1.06); transition:transform 1.8s var(--ease); }
 @media (hover:hover) and (pointer:fine){ .foto-studio:hover img{ transform:scale(1.04); } }
-.sede{ display:flex; gap:18px; align-items:flex-start; margin-top:20px; padding:20px 22px; border-radius:16px; }
+.riga-sede{ display:flex; align-items:center; gap:16px; margin-top:20px; }
+.riga-sede .bottone{ flex:none; margin-top:0; }
+.sede{ flex:1; display:flex; gap:18px; align-items:flex-start; padding:20px 22px; border-radius:16px; }
 .sede .pin{ flex:none; width:42px; height:42px; border-radius:12px; display:grid; place-items:center; color:#030B1F;
   background:linear-gradient(180deg, #DCFF8E 0%, #CDFD67 48%, #B4EA4A 100%); box-shadow:0 0 18px rgba(205,253,103,.45); }
 .sede .pin svg{ width:20px; height:20px; }
@@ -323,7 +325,7 @@ button{ font:inherit; color:inherit; }
 /* 3.78: alone scuro dietro il pannello aperto, sfumato verso il pianeta: il testo si legge anche sopra linee e anelli accesi */
 body::before{ content:""; position:fixed; inset:0; z-index:15; pointer-events:none; opacity:0; transition:opacity .6s var(--ease);
   background:linear-gradient(90deg, rgba(3,4,6,.62) 0%, rgba(3,4,6,.48) calc(var(--m) + min(var(--larg-on, 600px), 54vw) * .75), rgba(3,4,6,0) calc(var(--m) + min(var(--larg-on, 600px), 54vw) + 160px)); }
-body:has(.p-bio.on){ --larg-on:680px; } body:has(.p-portfolio.on){ --larg-on:820px; } body:has(.p-studio.on){ --larg-on:580px; }
+body:has(.p-bio.on){ --larg-on:680px; } body:has(.p-portfolio.on){ --larg-on:820px; } body:has(.p-studio.on){ --larg-on:680px; }
 body:has(.p-tool.on){ --larg-on:660px; } body:has(.p-contatti.on){ --larg-on:560px; }
 body:has(.pannello.on)::before{ opacity:1; }
 .senza-gl body::before{ display:none; }
@@ -349,8 +351,9 @@ body:has(.pannello.on)::before{ opacity:1; }
   .strum .ico{ grid-row:auto; width:32px; height:32px; border-radius:8px; }
   .strum .s-nome{ font-size:14px; }
   .strum .s-nome small, .strum .s-desc{ display:none; }
-  .foto-studio{ margin-top:18px; border-radius:16px; } .foto-studio img{ aspect-ratio:16/9; }
-  .sede{ margin-top:16px; padding:16px; }
+  .foto-studio{ margin-top:18px; border-radius:16px; } .foto-studio img{ aspect-ratio:16/10; }
+  .riga-sede{ flex-direction:column; align-items:flex-start; gap:0; margin-top:16px; } .riga-sede .bottone{ margin-top:22px; }
+  .sede{ align-self:stretch; padding:16px; }
   .ritratto{ margin-top:18px; aspect-ratio:auto; overflow:visible; border:0; background:none; box-shadow:none; }
   .ritratto img{ position:relative; display:block; aspect-ratio:16/10; height:auto; border-radius:16px; border:1px solid rgba(255,255,255,.16); transform:none;
     box-shadow:0 24px 50px -24px rgba(0,0,0,.9), 0 0 36px -16px rgba(205,253,103,.35); }
@@ -453,11 +456,13 @@ body:has(.pannello.on)::before{ opacity:1; }
     <p class="kicker mono" style="--i:1" data-testo="index-t028"><b data-testo="index-t027">Studio</b> Bologna</p>
     <h2 class="titolo" id="t-studio" tabindex="-1" style="--i:2"><span data-testo="index-t029">Lo studio è a Bologna,</span> <em data-testo="index-t030">i progetti ovunque.</em></h2>
     <figure class="foto-studio" style="--i:3"><img data-slot="studio-foto" src="images/studio/studio.jpg" alt="La scrivania dello studio Nemesi Web a Bologna" width="1600" height="893" loading="lazy" decoding="async"></figure>
-    <div class="sede vetro" style="--i:4">
+    <div class="riga-sede" style="--i:4">
+    <div class="sede vetro">
       <span class="pin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>
       <div><p class="nome">Nemesi Web</p><p class="ind">Via dello Scalo, 12<br>40131 Bologna (BO)</p><p class="coord mono">44,4949° N · 11,3426° E</p></div>
     </div>
-    <a class="bottone" style="--i:5" data-testo="index-t031" href="https://www.google.com/maps/search/?api=1&amp;query=Via+dello+Scalo+12+40131+Bologna+BO" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>Apri in Google Maps</a>
+    <a class="bottone" data-testo="index-t031" href="https://www.google.com/maps/search/?api=1&amp;query=Via+dello+Scalo+12+40131+Bologna+BO" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>Apri in Google Maps</a>
+    </div>
   </section>
 
   <section class="pannello p-tool" id="p-tool" aria-labelledby="t-tool" hidden>
