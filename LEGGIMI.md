@@ -676,6 +676,9 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.27 — 08/12/2026
+- **CLAUDE.md accorciato** (richiesta di Mark, per pesare meno all'avvio di ogni sessione): tolta la storia delle versioni («dalla 3.xx»), restano solo lo stato attuale, gli indirizzi, le regole e le cose in sospeso. Il sito non cambia.
+
 ### 4.26 — 08/12/2026
 - **Comandi: registrazione dei tasti** (segnalazione di Mark): premendo «Registra», ⌘ ⇧ ⌥ ⌃ tenuti premuti compaiono subito nell'anteprima (con «… premi il tasto da usare insieme»); prima non si vedeva niente finché non si premeva anche l'altro tasto. Lasciati da soli spariscono: il comando si registra solo con la combinazione intera (es. ⌘⇧4).
 - Nell'aiuto sotto «Tasti»: le combinazioni che il Mac si tiene (⌘⌥Esc, ⌘Tab) non arrivano alla pagina e vanno scritte, es. `cmd+alt+esc`.
