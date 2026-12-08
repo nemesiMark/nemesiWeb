@@ -839,6 +839,7 @@ label{color:#c9d0de}
 .comando .modifica svg{width:18px;height:18px}
 .tasti{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .tasti .passo-t{display:inline-flex;gap:3px}
+.tasti kbd.attesa{opacity:.5}
 .tasti .poi{color:#6f788c;font-size:12px}
 kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 7px;border-radius:7px;font:600 14px/1 var(--testo,-apple-system,sans-serif);color:#ffe3d6;background:linear-gradient(180deg,rgba(255,122,61,.22),rgba(255,122,61,.08));border:1px solid rgba(255,122,61,.4);box-shadow:0 2px 0 rgba(255,122,61,.25)}
 .comando.via{border-color:var(--lava);box-shadow:var(--ombra),0 0 40px -8px rgba(255,122,61,.85)}
@@ -1190,7 +1191,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
     <div class="campo"><label for="co-app">App <span class="facolt">(facoltativo: se è vuota, i tasti vanno all'app che hai davanti)</span></label><input type="text" id="co-app" maxlength="80" list="co-app-l" autocomplete="off" placeholder="Es. Visual Studio Code"><datalist id="co-app-l"></datalist></div>
     <div class="campo"><label for="co-tasti">Tasti</label>
       <div class="tasti-riga"><input type="text" id="co-tasti" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Es. cmd+shift+4"><button class="btn" type="button" id="co-registra" aria-pressed="false">Registra</button></div>
-      <p class="aiuto-tasti">Premi «Registra» e poi i tasti, uno dopo l'altro; oppure scrivili: <code>cmd</code> <code>shift</code> <code>alt</code> <code>ctrl</code> uniti con <code>+</code>, più passi separati da uno spazio (<code>cmd+k cmd+s</code>). Tasti speciali: <code>invio</code> <code>tab</code> <code>spazio</code> <code>esc</code> <code>canc</code> <code>su</code> <code>giu</code> <code>sinistra</code> <code>destra</code> <code>f1</code>…<code>f12</code>. ⌘W, ⌘T, ⌘N e ⌘Q il browser non li lascia registrare: scrivili.</p>
+      <p class="aiuto-tasti">Premi «Registra» e poi i tasti, uno dopo l'altro; oppure scrivili: <code>cmd</code> <code>shift</code> <code>alt</code> <code>ctrl</code> uniti con <code>+</code>, più passi separati da uno spazio (<code>cmd+k cmd+s</code>). Tasti speciali: <code>invio</code> <code>tab</code> <code>spazio</code> <code>esc</code> <code>canc</code> <code>su</code> <code>giu</code> <code>sinistra</code> <code>destra</code> <code>f1</code>…<code>f12</code>. ⌘W, ⌘T, ⌘N e ⌘Q il browser non li lascia registrare, e i tasti del Mac come ⌘⌥Esc (uscita forzata) o ⌘Tab non arrivano alla pagina: scrivili (<code>cmd+alt+esc</code>).</p>
       <p class="anteprima-tasti" id="co-vedi" aria-live="polite"></p>
     </div>
     <p class="errore" id="co-err" role="alert"></p>

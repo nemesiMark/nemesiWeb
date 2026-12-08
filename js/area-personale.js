@@ -808,7 +808,7 @@
   };
   document.addEventListener('keydown', function (e) {
     if (!registra || !dC2.open) return;
-    if (/^(Meta|Shift|Alt|Control|CapsLock|Fn|OS)$/.test(e.key)) return;
+    if (/^(Meta|Shift|Alt|Control|CapsLock|Fn|OS)$/.test(e.key)) { inPresa(e); return; } // 4.26: si vedono subito, aspettano il tasto
     e.preventDefault(); e.stopPropagation();
     var k = DAL_TASTO[e.key] || (/^F([1-9]|1[0-2])$/.test(e.key) ? e.key.toLowerCase() : null);
     if (!k) {
@@ -820,6 +820,19 @@
     var p = (e.ctrlKey ? 'ctrl+' : '') + (e.altKey ? 'alt+' : '') + (e.shiftKey ? 'shift+' : '') + (e.metaKey ? 'cmd+' : '') + k;
     var v = $('co-tasti').value.trim();
     $('co-tasti').value = (v ? v + ' ' : '') + p; vediTasti();
+  }, true);
+
+  // 4.26: ⌘ ⇧ ⌥ ⌃ tenuti premuti compaiono subito nell'anteprima, in attesa del tasto da premere insieme
+  function inPresa(e) {
+    var m = (e.ctrlKey ? 't' : '') + (e.altKey ? 'o' : '') + (e.shiftKey ? 's' : '') + (e.metaKey ? 'c' : '');
+    if (!m) { vediTasti(); return; }
+    var v = $('co-tasti').value.trim(), prima = '';
+    if (v) { try { prima = htmlTasti(leggiTasti(v)).replace(/<\/span>$/, '') + '<span class="poi" aria-hidden="true">poi</span>'; } catch (er) { prima = ''; } }
+    $('co-vedi').innerHTML = (prima || '<span class="tasti">') + '<span class="passo-t">' + m.split('').map(function (c) { return '<kbd>' + SIMBOLI[c] + '</kbd>'; }).join('') +
+      '<kbd class="attesa">…</kbd></span></span><span class="poi">premi il tasto da usare insieme</span>';
+  }
+  document.addEventListener('keyup', function (e) {
+    if (registra && dC2.open && /^(Meta|Shift|Alt|Control)$/.test(e.key)) inPresa(e);
   }, true);
 
   $('f-comando').onsubmit = function (e) {

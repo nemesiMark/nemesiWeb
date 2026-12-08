@@ -676,6 +676,10 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.26 — 08/12/2026
+- **Comandi: registrazione dei tasti** (segnalazione di Mark): premendo «Registra», ⌘ ⇧ ⌥ ⌃ tenuti premuti compaiono subito nell'anteprima (con «… premi il tasto da usare insieme»); prima non si vedeva niente finché non si premeva anche l'altro tasto. Lasciati da soli spariscono: il comando si registra solo con la combinazione intera (es. ⌘⇧4).
+- Nell'aiuto sotto «Tasti»: le combinazioni che il Mac si tiene (⌘⌥Esc, ⌘Tab) non arrivano alla pagina e vanno scritte, es. `cmd+alt+esc`.
+
 ### 4.25 — 08/12/2026
 - **Area riservata: menu a sinistra e barra in alto ancora più trasparenti** (richiesta di Mark): vetro grigio dal 18% al 7%, sfocatura 6 px invece di 10.
 
