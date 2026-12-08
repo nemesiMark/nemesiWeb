@@ -27,7 +27,7 @@
       { t: 'Apertura e mondi', nota: 'Il video dell\'apertura, i mondi in 3D e i loro nomi (scritte in 3D) non si cambiano da qui: per quelli chiedi a chi cura il sito. I due angoli in basso sono in Testi.' },
       { t: 'Bio', slots: ['bio-foto'] },
       { t: 'Portfolio', slots: ['lavoro-rainink', 'lavoro-olimp', 'lavoro-metalgear', 'lavoro-radente'] },
-      { t: 'Studio', nota: 'La sede (indirizzo, coordinate e il punto su Bologna) non si cambia da qui. Occhiello, titolo e pulsante della mappa sono in Testi.' },
+      { t: 'Studio', slots: ['studio-foto'], nota: 'La sede (indirizzo, coordinate e il punto su Bologna) non si cambia da qui. Occhiello, titolo e pulsante della mappa sono in Testi.' },
       { t: 'Tool', nota: 'I sette strumenti (loghi, colori e nomi delle marche) non si cambiano da qui: per quelli chiedi a chi cura il sito. Occhiello e titolo della sezione sono in Testi.' }]]
   ];
 

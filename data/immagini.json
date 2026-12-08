@@ -62,5 +62,15 @@
       "index-t026"
     ],
     "decorativa": true
+  },
+  {
+    "id": "studio-foto",
+    "pagina": "index.html",
+    "sezione": "Studio",
+    "descrizione": "La foto dello studio, sotto il titolo",
+    "foto": "images/studio/studio.jpg",
+    "alt": "La scrivania dello studio Nemesi Web a Bologna",
+    "testi": [],
+    "decorativa": false
   }
 ]
