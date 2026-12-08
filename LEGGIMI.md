@@ -676,6 +676,10 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.32 — 08/12/2026
+- **Game Mode, visuale del volo automatico che guarda avanti** (richiesta di Mark): la camera resta dietro e sopra il pilota, ma invece di puntare su di lui guarda un punto davanti lungo la rotta, si inclina un poco meno verso il basso e si allontana un poco. Il pilota scende nel terzo basso dello schermo e davanti si vede il mondo verso cui va, anche quando sale o scende. In discesa torna piano la visuale normale, per vedere dove atterra; il volo manuale non cambia. Costanti `AUTO_AVANTI`, `AUTO_PITCH`, `AUTO_DIST` in testa a `mondi/gioco.js`.
+- Provato a 1440×900 e 390×844 con un volo da Nemesi a Portfolio: in crociera pilota a circa il 72% dell'altezza sul computer e il 70% sul telefono, Portfolio davanti; nessun errore in console.
+
 ### 4.31 — 08/12/2026
 - **Game Mode, volo automatico: si punta ogni mondo che si vede** (segnalazione di Mark): prima il mirino prendeva solo il mondo dritto davanti al pilota (circa 10°) e quelli alti nel cielo non li prendeva mai; ora basta che il mondo sia sullo schermo e non coperto da un altro mondo (o da quello sotto i piedi). Se se ne vedono più di uno vince il più vicino al centro; quello già nel mirino ha un vantaggio, così girando non salta subito su un altro.
 - Provato a 1440×900 girando la visuale di 45° alla volta sul mondo Nemesi: Bio di lato e in alto finisce nel mirino e il volo parte; senza mondi in vista il mirino resta vuoto. Nessun errore in console.

@@ -471,6 +471,11 @@ var ONDA = { c: null, p: new V3(), t: 0, dur: 0.5, F: 0, R: 0.1 };   // onda di 
    guarda dritto (si accende), volo = viaggio in corso verso un mondo (decolla, vola evitando gli altri mondi, atterra da solo) */
 var AUTO = { on: !!SALVA.auto, mira: null, volo: null, luce: 0, spazio: 0 };
 var V_AUTO = 1.9;                      // velocità di crociera del volo automatico
+/* visuale del volo automatico (dalla 4.32): sempre da dietro e dall'alto, ma lo sguardo va avanti lungo la rotta e il pilota scende in basso */
+var AUTO_AVANTI = 0.2;                 // quanto più avanti del pilota guarda la camera
+var AUTO_PITCH = 0.12;                 // quanto si inclina meno verso il basso (radianti)
+var AUTO_DIST = 0.25;                  // quanto si allontana in più (frazione della distanza)
+var autoK = 0, AVANTI = new V3();      // 0..1: quanto è attiva la visuale; direzione del moto, smorzata
 var av1 = new V3(), av2 = new V3(), av3 = new V3(), av4 = new V3(), av5 = new V3(), av6 = new V3(), av7 = new V3(), av8 = new V3();
 
 function comandi(){
@@ -1149,12 +1154,14 @@ function propulsori(dt){
 /* ════════════════════════════ camera ════════════════════════════ */
 function posaCamera(out){
   /* in volo la camera sale un poco: si vede la schiena del pilota, non solo le suole */
-  var pc = clamp(PITCH - 0.32 * voloK, -1.4, 0.8);
+  var pc = clamp(PITCH - 0.32 * voloK + AUTO_PITCH * autoK, -1.4, 0.8);
   var look = tmp3.copy(CF).multiplyScalar(Math.cos(pc)).addScaledVector(SU, Math.sin(pc));
   if (ORBITA) look.applyAxisAngle(SU, ORBITA);   // solo per le prove: la camera gira intorno al pilota senza cambiare i comandi
-  var dist = DIST * (1 + 0.12 * turboK + 0.12 * voloK);
+  var dist = DIST * (1 + 0.12 * turboK + 0.12 * voloK) * (1 + AUTO_DIST * autoK);
   out.tgt.copy(P).addScaledVector(SU, HP * 0.42);
   out.pos.copy(out.tgt).addScaledVector(look, -dist);
+  /* volo automatico: la camera resta dietro e sopra, ma guarda un punto davanti, dove va il pilota */
+  if (autoK > 1e-3) out.tgt.addScaledVector(AVANTI, AUTO_AVANTI * autoK);
   for (var i = 0; i < CORPI.length; i++){
     var c = CORPI[i]; tmp.copy(out.pos).sub(c.c); var l = tmp.length(); if (l > c.r * 1.5 + 0.2) continue;
     tmp.multiplyScalar(1 / l); var min = suoloDi(c, tmp) + 0.022;
@@ -1180,6 +1187,9 @@ function telecamera(dt){
     var angA = Math.atan2(tmp2.crossVectors(CF, hA).dot(SU), CF.dot(hA));
     CF.applyAxisAngle(SU, angA * smorza(2.2, dt));
   }
+  var vA = VEL.length();
+  autoK += ((AUTO.volo && !AUTO.volo.giu && vA > 0.15 ? 1 : 0) - autoK) * smorza(1.8, dt);   // in discesa torna la visuale normale, per vedere dove atterra
+  if (vA > 0.05){ tmp5.copy(VEL).multiplyScalar(1 / vA); if (AVANTI.lengthSq() < 1e-6) AVANTI.copy(tmp5); else AVANTI.lerp(tmp5, smorza(3, dt)).normalize(); }
   posaCamera(POSA);
   if (!camPronta){ CAMP.copy(POSA.pos); CAMT.copy(POSA.tgt); camPronta = true; }
   var vk = VEL.length();
@@ -1783,7 +1793,7 @@ function aggiornaScan(){ uPil.uScanO.value.copy(P).addScaledVector(tmp.set(0, 1,
 function avvia(){
   if (stato !== 'spento' || !api.pronto() || !PIL.pronto) return false;
   api.modoGioco(true);
-  stato = 'entrata'; pannello = null; rilascia(); visto = {}; cool = {}; camPronta = false; AUTO.volo = null; AUTO.mira = null;
+  stato = 'entrata'; pannello = null; rilascia(); visto = {}; cool = {}; camPronta = false; AUTO.volo = null; AUTO.mira = null; autoK = 0; AVANTI.set(0, 0, 0);
   avviaAudio(); if (AU.ctx && SALVA.audio && AU.ctx.state !== 'running') AU.ctx.resume();
   try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e){}
   leggiAnelli();
@@ -1944,6 +1954,7 @@ window.__gioco = {
   auto: function(on){ modoAuto(on); return AUTO.on; },
   mira: function(){ return AUTO.mira && AUTO.mira.id; },
   volaSu: function(id){ return partiAuto(PER_ID[id]); },
+  autoK: function(){ return +autoK.toFixed(2); },
   volo: function(){ return AUTO.volo ? { verso: AUTO.volo.c.id, t: +AUTO.volo.t.toFixed(2), crociera: AUTO.volo.crociera, giu: AUTO.volo.giu } : null; }
 };
 
