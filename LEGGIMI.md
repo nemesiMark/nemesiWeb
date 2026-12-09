@@ -676,6 +676,11 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.33 — 09/12/2026
+- **Game Mode, pilota più premium** (richiesta di Mark, approvato): da tuta «ceramica e titanio» a **tuta da pilota spaziale**. Tessuto tecnico chiaro con l'addome trapuntato, cuciture e soffietti; tela scura su fianchi, interno di braccia e cosce e guanti; imbragatura di cinghie con fibbie di titanio; pettorale di ceramica più piccolo col simbolo acceso; anello del collo con la scanalatura accesa; tubi corrugati dall'addome allo zaino; zaino con prese d'aria, maniglia e luci; casco con visiera più grande, presa d'aria, lampada e disco acceso; spalle trapuntate più piccole; display al polso; dita a tre falangi; tasca sulla coscia; stivali da volo col cinturino. Nuovi materiali `tela` e `cinghia`.
+- `mondi/blender/pilota.py` ha due livelli: `livello=sito` (questo `pilota.bin`, circa 49.000 vertici) e `livello=alto` per il gioco in Unreal (`~/Documents/work/Apps/nemesiGame`), con sezioni lisce (Hermite) più fitte e i dettagli del tessuto nella geometria. Stessi perni e stesse parti: `gioco.js` non cambia.
+- `pilota.bin?v=3`, `gioco.js?v=5`, `mondi.js?v=23`.
+
 ### 4.32 — 08/12/2026
 - **Game Mode, visuale del volo automatico che guarda avanti** (richiesta di Mark): la camera resta dietro e sopra il pilota, ma invece di puntare su di lui guarda un punto davanti lungo la rotta, si inclina un poco meno verso il basso e si allontana un poco. Il pilota scende nel terzo basso dello schermo e davanti si vede il mondo verso cui va, anche quando sale o scende. In discesa torna piano la visuale normale, per vedere dove atterra; il volo manuale non cambia. Costanti `AUTO_AVANTI`, `AUTO_PITCH`, `AUTO_DIST` in testa a `mondi/gioco.js`.
 - Provato a 1440×900 e 390×844 con un volo da Nemesi a Portfolio: in crociera pilota a circa il 72% dell'altezza sul computer e il 70% sul telefono, Portfolio davanti; nessun errore in console.

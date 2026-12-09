@@ -11,6 +11,8 @@
 #   B=/Applications/Blender.app/Contents/MacOS/Blender
 #   $B -b --factory-startup --python pilota.py -- out=../pilota.bin [anteprima=/tmp/pilota] [campioni=64] [viste=tre,lato,dietro,volo,viso]
 # Con anteprima= salva anche i render di prova (Cycles): davanti di tre quarti, di lato, dietro, in volo e il primo piano.
+# livello=sito (normale, per la pagina) o livello=alto (per il gioco in Unreal, nemesiGame/strumenti/pilota_fbx.py: circa 7 volte i
+# triangoli, sezioni lisce più fitte e i dettagli del tessuto: trapunte, cuciture, soffietti, tubi corrugati).
 #
 # Formato di pilota.bin (little endian, sezioni allineate a 4 byte dall'inizio del file, come nomi.bin):
 #   'PILO', uint32 versione (2), uint32 materiali, uint32 parti, uint32 punti, float32 altezza (metri, dalle suole alla cima del casco)
@@ -40,7 +42,11 @@ VISTE = A.get('viste', 'tre,lato,dietro,volo,viso').split(',')
 MANO = 1.2           # scala delle mani
 LISCIO = 40          # gradi: sotto quest'angolo le facce si raccordano (normali lisce), sopra lo spigolo resta vivo
 ALTEZZA = 1.86       # suole → cima del casco (metri); in pagina si scala all'altezza del pilota nel gioco
-AO_RAGGI = 40        # occlusione: raggi per vertice
+LIVELLO = A.get('livello', 'sito')   # 'sito' (leggero, per la pagina) o 'alto' (per Unreal: più segmenti e i dettagli fini)
+ALTO = LIVELLO == 'alto'
+FA = 3.0 if ALTO else 1.0            # moltiplicatore dei segmenti
+PASSO_W = 0.005 if ALTO else 0.03    # distanza massima fra le sezioni dei loft (metri): le sezioni in mezzo seguono una curva liscia
+AO_RAGGI = 20 if ALTO else 40        # occlusione: raggi per vertice
 AO_DIST = 0.11       # occlusione: fin dove si guarda (metri)
 
 
@@ -52,19 +58,29 @@ def hex_lin(h):
 
 # nome, colore (sRGB), metallo, ruvidità, emissione, tipo (0 pieno, 1 vetro della visiera, 2 ugello: si accende con la spinta,
 # 3 ceramica: sopra c'è la vernice trasparente lucida)
+# Dalla 3.93 tuta da pilota spaziale: tessuto tecnico chiaro (trapuntato, cuciture, soffietti), tela scura sui fianchi e nelle
+# pieghe, imbragatura di cinghie con fibbie di titanio, poche piastre di ceramica (petto, avambracci, stinchi, casco, zaino).
 MATERIALI = [
-    ('ceramica', '#E6E4DF', 0.0, 0.36, 0.0, 3),
-    ('titanio', '#A9AEB5', 1.0, 0.3, 0.0, 0),
-    ('tessuto', '#1C1F24', 0.0, 0.8, 0.0, 0),
+    ('ceramica', '#EEECE7', 0.0, 0.3, 0.0, 3),
+    ('titanio', '#A9AEB5', 1.0, 0.28, 0.0, 0),
+    ('tessuto', '#D3D0C8', 0.0, 0.86, 0.0, 0),
     ('gomma', '#15171A', 0.0, 0.6, 0.0, 0),
     ('visiera', '#05070A', 0.0, 0.04, 0.0, 1),
     ('luce', '#CDFD67', 0.0, 0.4, 6.0, 0),
     ('ugello', '#CDFD67', 0.3, 0.3, 3.0, 2),
     ('solco', '#0A0B0D', 0.2, 0.6, 0.0, 0),
     ('grafite', '#2C3037', 0.6, 0.38, 0.0, 0),
+    ('tela', '#2A2E35', 0.0, 0.78, 0.0, 0),
+    ('cinghia', '#1D2025', 0.0, 0.7, 0.0, 0),
 ]
 MI = {m[0]: i for i, m in enumerate(MATERIALI)}
-CER, TIT, TES, GOM, VIS, LUC, UGE, SOL, GRA = (MI[k] for k in ('ceramica', 'titanio', 'tessuto', 'gomma', 'visiera', 'luce', 'ugello', 'solco', 'grafite'))
+CER, TIT, TES, GOM, VIS, LUC, UGE, SOL, GRA, TELA, CIN = (MI[k] for k in (
+    'ceramica', 'titanio', 'tessuto', 'gomma', 'visiera', 'luce', 'ugello', 'solco', 'grafite', 'tela', 'cinghia'))
+
+
+def NA(n):
+    """Segmenti intorno, secondo il livello."""
+    return max(4, int(round(n * FA)))
 FRONTE = -math.pi / 2   # angolo del davanti (-y) nelle sezioni lungo z; dietro = +π/2, fuori (+x) = 0
 
 
@@ -121,27 +137,90 @@ def pt(u, v, w, asse):
     return (u, v, w) if asse == 'z' else (u, w, v)
 
 
+_CURVE = {}
+
+
+def _curva(sez):
+    """Sezioni ordinate per quota con le pendenze di Hermite monotone (Fritsch-Butland) di ogni grandezza, o None se le quote
+    non salgono (o scendono) sempre: allora si interpola in linea retta."""
+    k = id(sez)
+    if k in _CURVE and _CURVE[k][0] is sez:
+        return _CURVE[k][1]
+    ws = [s['w'] for s in sez]
+    d = [b - a for a, b in zip(ws, ws[1:])]
+    if len(sez) < 3 or not (all(x > 1e-9 for x in d) or all(x < -1e-9 for x in d)):
+        cur = None
+    else:
+        ss = [dict(DEF, **x) for x in (sez if d[0] > 0 else sez[::-1])]
+        xs = [s['w'] for s in ss]
+        h = [b - a for a, b in zip(xs, xs[1:])]
+        m = {}
+        for key in DEF:
+            ys = [s[key] for s in ss]
+            dd = [(ys[i + 1] - ys[i]) / h[i] for i in range(len(h))]
+            mm = [dd[0]] + [0.0] * (len(xs) - 2) + [dd[-1]]
+            for i in range(1, len(xs) - 1):
+                if dd[i - 1] * dd[i] > 0:
+                    w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
+                    mm[i] = (w1 + w2) / (w1 / dd[i - 1] + w2 / dd[i])
+            m[key] = mm
+        cur = (ss, xs, m)
+    _CURVE[k] = (sez, cur)
+    return cur
+
+
 def interp(sez, w):
+    cur = _curva(sez)
+    if cur is not None:
+        ss, xs, m = cur
+        w = min(xs[-1], max(xs[0], w))
+        i = 0
+        while i < len(xs) - 2 and w > xs[i + 1]:
+            i += 1
+        h = xs[i + 1] - xs[i]
+        t = (w - xs[i]) / h
+        t2, t3 = t * t, t * t * t
+        a0, a1, b0, b1 = 2 * t3 - 3 * t2 + 1, t3 - 2 * t2 + t, -2 * t3 + 3 * t2, t3 - t2
+        s = {k: a0 * ss[i][k] + a1 * h * m[k][i] + b0 * ss[i + 1][k] + b1 * h * m[k][i + 1] for k in DEF}
+        s['rx'], s['ry'] = max(0.0, s['rx']), max(0.0, s['ry'])
+        s['w'] = w
+        return s
     for s0, s1 in zip(sez, sez[1:]):
         if (s0['w'] - w) * (s1['w'] - w) <= 0 and s0['w'] != s1['w']:
             t = (w - s0['w']) / (s1['w'] - s0['w'])
-            s = {k: s0[k] + (s1[k] - s0[k]) * t for k in DEF}
+            s = {k: s0.get(k, DEF[k]) + (s1.get(k, DEF[k]) - s0.get(k, DEF[k])) * t for k in DEF}
             s['w'] = w
             return s
     raise ValueError('quota fuori dalle sezioni: %r' % w)
 
 
-def loft(sezioni, n=32, mat=0, tagli=(), forma=None, asse='z', tappi=(True, True)):
+def loft(sezioni, n=32, mat=0, tagli=(), forma=None, asse='z', tappi=(True, True), rilievo=None, liscio=True):
     """Superficie per sezioni (superellissi) lungo l'asse: ogni sezione ha w (quota), rx, ry, e, cx, cy.
     tagli: quote in cui aggiungere una sezione (i cambi di materiale cadono proprio lì).
     mat: indice o funzione (centro della faccia, angolo, numero della fascia) → indice.
-    forma: funzione (angolo, quota) → fattore del raggio (gobbe, visiera)."""
+    forma: funzione (angolo, quota) → fattore del raggio (gobbe, visiera).
+    rilievo: funzione (angolo, quota) → metri in fuori (+) o in dentro (-): trapunte, cuciture, soffietti; solo nel livello alto.
+    liscio: fra le sezioni si aggiungono quelle della curva liscia (passo PASSO_W) se le quote vanno sempre nello stesso verso."""
+    n = NA(n)
     sez = [dict(DEF, **s) for s in sezioni]
+    if not ALTO:
+        rilievo = None
+    if liscio and _curva(sez) is not None:
+        base = sez
+        extra = []
+        for s0, s1 in zip(base, base[1:]):
+            k = int(math.ceil(abs(s1['w'] - s0['w']) / PASSO_W))
+            for j in range(1, k):
+                extra.append(interp(base, s0['w'] + (s1['w'] - s0['w']) * j / k))
+        tagli = tuple(tagli) + tuple(e['w'] for e in extra)
     if tagli:
         crescente = sez[-1]['w'] > sez[0]['w']
+        base_s = sorted(sez, key=lambda s: s['w'])
+        gia = set(round(s['w'], 7) for s in sez)
         for w in tagli:
-            if not any(abs(s['w'] - w) < 1e-7 for s in sez):
-                sez.append(interp(sorted(sez, key=lambda s: s['w']), w))
+            if round(w, 7) not in gia:
+                gia.add(round(w, 7))
+                sez.append(interp(base_s, w))
         sez.sort(key=lambda s: s['w'], reverse=not crescente)
     P = Pezzo()
     anelli = []
@@ -157,6 +236,12 @@ def loft(sezioni, n=32, mat=0, tagli=(), forma=None, asse='z', tappi=(True, True
                 f = forma(a, s['w'])
                 u *= f
                 v *= f
+            if rilievo:
+                rr = math.hypot(u, v)
+                if rr > 1e-6:
+                    f = 1.0 + rilievo(a, s['w']) / rr
+                    u *= f
+                    v *= f
             an.append(P.vert(pt(u + s['cx'], v + s['cy'], s['w'], asse)))
         anelli.append(an)
     for i in range(len(anelli) - 1):
@@ -190,13 +275,14 @@ def ellissoide(c, r, e=(2.0, 2.0), n=(20, 10), mat=0, M=None, tagli=()):
     Il materiale (se è una funzione) riceve il centro della faccia in coordinate locali. M: rotazione locale prima di spostarlo in c."""
     rx, ry, rz = r
     sez = []
-    for i in range(n[1] + 1):
-        phi = -math.pi / 2 + math.pi * i / n[1]
+    n1 = max(4, int(round(n[1] * FA)))
+    for i in range(n1 + 1):
+        phi = -math.pi / 2 + math.pi * i / n1
         cp, sp = math.cos(phi), math.sin(phi)
-        fx = abs(cp) ** (2.0 / e[1]) if i not in (0, n[1]) else 0.0
+        fx = abs(cp) ** (2.0 / e[1]) if i not in (0, n1) else 0.0
         fz = math.copysign(abs(sp) ** (2.0 / e[1]), sp)
         sez.append({'w': rz * fz, 'rx': rx * fx, 'ry': ry * fx, 'e': e[0]})
-    P = loft(sez, n[0], mat, tagli=tagli, tappi=(False, False))
+    P = loft(sez, n[0], mat, tagli=tagli, tappi=(False, False), liscio=False)
     T = Matrix.Translation(Vector(c)) @ (M if M is not None else Matrix.Identity(4))
     return P.trasformato(T).orienta()
 
@@ -206,9 +292,17 @@ def ruota(gradi, asse, centro=(0, 0, 0)):
     return Matrix.Translation(c) @ Matrix.Rotation(math.radians(gradi), 4, asse) @ Matrix.Translation(-c)
 
 
-def superficie(sezioni, w, a, forma=None, asse='z'):
+_SEZ = {}
+
+
+def superficie(sezioni, w, a, forma=None, asse='z', rilievo=None):
     """Punto della superficie di un loft, con i versori: intorno (t), lungo l'asse (b), fuori (n)."""
-    sez = [dict(DEF, **s) for s in sezioni]
+    k = id(sezioni)
+    if k not in _SEZ or _SEZ[k][0] is not sezioni:
+        _SEZ[k] = (sezioni, [dict(DEF, **s) for s in sezioni])
+    sez = _SEZ[k][1]
+    if not ALTO:
+        rilievo = None
     lo, hi = min(s['w'] for s in sez), max(s['w'] for s in sez)
 
     def p(a, w):
@@ -219,6 +313,12 @@ def superficie(sezioni, w, a, forma=None, asse='z'):
             f = forma(a, w)
             u *= f
             v *= f
+        if rilievo:
+            rr = math.hypot(u, v)
+            if rr > 1e-6:
+                f = 1.0 + rilievo(a, w) / rr
+                u *= f
+                v *= f
         return Vector(pt(u + s['cx'], v + s['cy'], w, asse))
     p0 = p(a, w)
     t = (p(a + 1e-3, w) - p(a - 1e-3, w)).normalized()
@@ -241,19 +341,20 @@ def placca(sup, du, dv, r, mat, gradi=0.0, e=(4.0, 4.0), n=(12, 6), sopra=0.0):
 
 
 def lastra(sez, a0, a1, w0, w1, spess, bordo, mat, na=20, nw=10, forma=None, asse='z', solchi=(), solco=(0.0028, 0.0042),
-           solchi_luce=False, solchi_u=()):
+           solchi_luce=False, solchi_u=(), rilievo=None):
     """Piastra dell'armatura appoggiata sulla superficie di un loft (sez): copre gli angoli a0..a1 (a1 None = anello intero) e le
     quote w0..w1 (numeri o funzioni dell'angolo); sporge di spess (numero o funzione di u, v in 0..1) con il bordo arrotondato
     largo bordo (metri) e gli angoli tondi. Il bordo affonda un poco nella superficie: la giunzione non si vede.
     solchi: frazioni dell'altezza (0..1) in cui la piastra ha una scanalatura (profondità, mezza larghezza in solco);
     solchi_luce: il fondo delle scanalature è una luce verde; solchi_u: scanalature lungo l'asse (frazioni degli angoli)."""
+    na, nw = NA(na), NA(nw)
     chiusa = a1 is None
     if chiusa:
         a0, a1 = 0.0, 2 * math.pi
     W0 = w0 if callable(w0) else (lambda a, _v=w0: _v)
     W1 = w1 if callable(w1) else (lambda a, _v=w1: _v)
     SP = spess if callable(spess) else (lambda u, v, _s=spess: _s)
-    S = [dict(DEF, **s) for s in sez]
+    S = sez
     am = 0.5 * (a0 + a1)
     sm = interp(S, 0.5 * (W0(am) + W1(am)))
     rm = 0.5 * (sm['rx'] + sm['ry'])
@@ -282,7 +383,7 @@ def lastra(sez, a0, a1, w0, w1, spess, bordo, mat, na=20, nw=10, forma=None, ass
         col = []
         for iv, v in enumerate(vs):
             w = wa + (wb - wa) * v
-            p, t, b, n = superficie(sez, w, a, forma, asse)
+            p, t, b, n = superficie(sez, w, a, forma, asse, rilievo)
             if iu == len(us) // 2 and iv == len(vs) // 2:
                 nref = n
             du = 1e9 if chiusa else min(u, 1 - u) * La
@@ -344,7 +445,7 @@ def ugello(c, d, r):
         if i >= 4:
             return SOL
         return TIT
-    P = loft(sez, 28, m, tappi=(True, False))
+    P = loft(sez, 28, m, tappi=(True, False), liscio=False)
     # alette dentro la bocca (quattro raggi sottili davanti al fondo acceso) e anello acceso sul labbro
     for k in range(4):
         P.aggiungi(ellissoide((0, 0, prof * 0.28), (r * 0.7, r * 0.06, r * 0.045), (4, 4), (8, 4), TIT, M=Matrix.Rotation(k * math.pi / 4, 4, 'Z')))
@@ -365,6 +466,88 @@ def campana(a, centro, larg):
     return min(1.0, abs(a - centro) / larg)
 
 
+# ═════════════════════════ dettagli del tessuto (solo nel livello alto) ═════════════════════════
+def dang(a, b):
+    """Differenza fra due angoli, fra -π e π."""
+    return (a - b + math.pi) % (2 * math.pi) - math.pi
+
+
+def solco(x, x0, larg, prof):
+    """Cucitura: avvallamento morbido largo larg intorno a x0."""
+    d = abs(x - x0)
+    return -prof * (0.5 + 0.5 * math.cos(math.pi * d / larg)) if d < larg else 0.0
+
+
+def coste(x, x0, x1, passo, prof, sfuma=0.006):
+    """Soffietto: coste parallele (passo) fra x0 e x1, che sfumano ai bordi."""
+    if not (x0 < x < x1):
+        return 0.0
+    f = min(1.0, (x - x0) / sfuma, (x1 - x) / sfuma)
+    return -prof * f * 0.5 * (1 - math.cos(2 * math.pi * (x - x0) / passo))
+
+
+def trapunta(x, y, px, py, prof):
+    """Trapuntatura: cuscinetti di px × py (metri) con le cuciture affondate di prof."""
+    c = abs(math.sin(math.pi * x / px) * math.sin(math.pi * y / py)) ** 0.35
+    return prof * (c - 1.0)
+
+
+def finestra(x, x0, x1, sfuma):
+    """1 dentro x0..x1, sfuma a 0 ai bordi."""
+    return max(0.0, min(1.0, (x - x0) / sfuma, (x1 - x) / sfuma))
+
+
+def tubo(punti, r, mat, n=12, passo=0.0, prof=0.0, tratto=0.008):
+    """Tubo lungo la curva liscia (Catmull-Rom) che passa per i punti; con passo e prof è corrugato."""
+    n = NA(n)
+    P0 = [Vector(p) for p in punti]
+    cam = []
+    for i in range(len(P0) - 1):
+        a, b = P0[i], P0[i + 1]
+        p0 = P0[i - 1] if i > 0 else a + (a - b)
+        p3 = P0[i + 2] if i + 2 < len(P0) else b + (b - a)
+        k = max(2, int(math.ceil((b - a).length / (tratto / FA ** 0.5))))
+        for j in range(k):
+            t = j / k
+            t2, t3 = t * t, t * t * t
+            cam.append(0.5 * ((2 * a) + (-p0 + b) * t + (2 * p0 - 5 * a + 4 * b - p3) * t2 + (-p0 + 3 * a - 3 * b + p3) * t3))
+    cam.append(P0[-1])
+    P = Pezzo()
+    N = None
+    s = 0.0
+    anelli = []
+    for i, c in enumerate(cam):
+        T = (cam[min(i + 1, len(cam) - 1)] - cam[max(i - 1, 0)]).normalized()
+        if N is None:
+            N = T.orthogonal().normalized()
+        N = (N - T * N.dot(T)).normalized()
+        B = T.cross(N)
+        if i:
+            s += (c - cam[i - 1]).length
+        rr = r - (prof * 0.5 * (1 - math.cos(2 * math.pi * s / passo)) if passo and ALTO else 0.0)
+        anelli.append([P.vert(c + (N * math.cos(2 * math.pi * j / n) + B * math.sin(2 * math.pi * j / n)) * rr) for j in range(n)])
+    for A0, A1 in zip(anelli, anelli[1:]):
+        for j in range(n):
+            j1 = (j + 1) % n
+            P.f.append(((A0[j], A0[j1], A1[j1], A1[j]), mat))
+    for an, fine in ((anelli[0], 0), (anelli[-1], 1)):
+        ci = P.vert(sum((P.v[k] for k in an), Vector()) / n)
+        for j in range(n):
+            j1 = (j + 1) % n
+            P.f.append(((ci, an[j1], an[j]) if fine == 0 else (ci, an[j], an[j1]), mat))
+    return P.orienta()
+
+
+def tondo(sup, profilo, mat, n=24, du=0.0, dv=0.0, sopra=0.0):
+    """Pezzo tondo appoggiato su una superficie (connettori, bottoni, fibbie tonde): profilo = [(quota fuori, raggio)] dal basso
+    verso l'alto; mat: indice o funzione (numero della fascia) → indice."""
+    p, t, b, nn = sup
+    sez = [{'w': h, 'rx': r, 'ry': r} for h, r in profilo]
+    P = loft(sez, n, (lambda c, a, i: mat(i)) if callable(mat) else mat, tappi=(True, True), liscio=False)
+    base = Matrix((t, b, nn)).transposed().to_4x4()
+    return P.trasformato(Matrix.Translation(p + t * du + b * dv + nn * sopra) @ base).orienta()
+
+
 # ═════════════════════════ le parti (lato sinistro, +x; posa a riposo) ═════════════════════════
 PERNI = {
     'bacino': ((0.0, 0.0, 0.98), None),
@@ -380,59 +563,91 @@ PERNI = {
 PUNTI = []   # (nome, parte, posizione, direzione) in coordinate di Blender
 
 
+def fibbia(sup, larg, alt, sopra, luce=True):
+    """Fibbia di titanio con il centro di grafite (e il punto acceso) su una cinghia."""
+    P = placca(sup, 0, 0, (larg, 0.005, alt), TIT, sopra=sopra)
+    P.aggiungi(placca(sup, 0, 0, (larg * 0.62, 0.003, alt * 0.55), GRA, sopra=sopra + 0.0042))
+    if luce:
+        P.aggiungi(placca(sup, 0, 0, (larg * 0.3, 0.0015, alt * 0.12), LUC, sopra=sopra + 0.0068))
+    return P
+
+
 def piede():
     X, Y0 = 0.106, 0.004
     P = Pezzo()
-    # stivale: sezioni lungo y (dal tallone alla punta), nel piano xz: w = y, rx = mezza larghezza, ry = mezza altezza, cy = centro in z
+    # stivale da volo: sezioni lungo y (dal tallone alla punta), nel piano xz: w = y, rx = mezza larghezza, ry = mezza altezza,
+    # cy = centro in z; più basso e affusolato in punta
     bs = [{'w': w, 'rx': rx, 'ry': rz, 'cx': X, 'cy': cz, 'e': e} for w, rx, rz, cz, e in [
-        (0.094, .034, .040, .062, 3.0), (0.078, .049, .058, .066, 3.4), (0.035, .056, .068, .070, 3.6), (-0.02, .057, .064, .064, 3.6),
-        (-0.065, .056, .055, .055, 3.6), (-0.10, .054, .047, .047, 3.5), (-0.13, .051, .041, .041, 3.4), (-0.155, .047, .035, .035, 3.2),
-        (-0.172, .041, .030, .031, 3.0), (-0.186, .025, .020, .028, 2.6), (-0.19, 0.0, 0.0, .028, 2.0)]]
+        (0.092, .033, .040, .062, 3.0), (0.077, .047, .057, .066, 3.4), (0.035, .053, .066, .069, 3.6), (-0.02, .054, .062, .063, 3.6),
+        (-0.065, .053, .052, .053, 3.6), (-0.10, .051, .043, .044, 3.5), (-0.13, .048, .036, .037, 3.3), (-0.155, .043, .03, .031, 3.1),
+        (-0.174, .036, .025, .027, 2.9), (-0.188, .022, .017, .024, 2.5), (-0.192, 0.0, 0.0, .024, 2.0)]]
 
     def mb(c, a, i):
-        if c.z < 0.0125:
+        if c.z < 0.012:
             return GOM                                  # suola
-        if c.z < 0.02:
+        if c.z < 0.019:
             return TIT                                  # bordo della suola
-        if c.y > 0.045 and c.z < 0.085:
-            return TIT                                  # tallone
-        return CER
-    P.aggiungi(loft(bs, 40, mb, asse='y', tagli=(0.045, -0.13, 0.03)))
-    # punta e collo del piede: lastre di ceramica sopra lo stivale
-    P.aggiungi(lastra(bs, math.pi / 2 - 1.1, math.pi / 2 + 1.1, -0.176, -0.105, 0.0045, 0.004, CER, na=14, nw=6, asse='y'))
-    # gambaletto: sale fino sotto il bordo dello stinco (gira con il piede)
+        if c.y > 0.04 and c.z < 0.08:
+            return TIT                                  # contrafforte del tallone
+        return TELA
+    P.aggiungi(loft(bs, 40, mb, asse='y', tagli=(0.04,)))
+    # punta e collo del piede: guscio di ceramica; fianco esterno: piastra di ceramica fino al tallone
+    P.aggiungi(lastra(bs, math.pi / 2 - 1.2, math.pi / 2 + 1.2, -0.18, -0.07, 0.0045, 0.004, CER, na=16, nw=8, asse='y',
+                      solchi=(0.62,)))
+    P.aggiungi(lastra(bs, -0.5, 0.55, -0.06, 0.035, 0.004, 0.004, CER, na=10, nw=8, asse='y'))
+    # luce sul tallone
+    P.aggiungi(placca(superficie(bs, 0.058, 0.25, asse='y'), 0, 0, (0.0035, 0.002, 0.012), LUC, gradi=90, sopra=0.0008))
+    # gambaletto: tela con il bordo imbottito, sale fino sotto il bordo dello stinco
     gl = [{'w': w, 'rx': rx, 'ry': ry, 'cx': X, 'cy': Y0 + cy, 'e': 2.6} for w, rx, ry, cy in [
         (0.07, .05, .056, .006), (0.1, .049, .054, .004), (0.13, .046, .05, .002), (0.152, .043, .047, 0.0), (0.158, .036, .04, 0.0), (0.16, 0, 0, 0)]]
 
+    def rg(a, w):
+        return coste(w, 0.112, 0.142, 0.0075, 0.0016)
+
     def mg(c, a, i):
-        return TIT if c.z > 0.142 else CER
-    P.aggiungi(loft(gl, 36, mg, tagli=(0.142,)))
+        return TIT if c.z > 0.143 else TELA
+    P.aggiungi(loft(gl, 36, mg, tagli=(0.143,), rilievo=rg))
+    # cinturino alla caviglia con la fibbia di fuori
+    P.aggiungi(lastra(gl, 0, None, 0.083, 0.101, 0.0045, 0.002, CIN, na=36, nw=4))
+    P.aggiungi(fibbia(superficie(gl, 0.092, 0.25), 0.011, 0.011, 0.0045, luce=False))
     P.aggiungi(ugello((X, -0.03, 0.0005), (0, 0, -1), 0.033))                                         # propulsore della suola
     PUNTI.append(('suola.L', 'piede.L', Vector((X, -0.03, -0.004)), Vector((0, 0, -1))))
     return P
 
 
 SEZ_GAMBA = [{'w': w, 'rx': rx, 'ry': ry, 'cx': 0.105, 'cy': cy, 'e': 2.5} for w, rx, ry, cy in [
-    (0.105, .036, .038, .004), (0.15, .041, .045, .006), (0.24, .05, .057, .010), (0.34, .056, .065, .013),
-    (0.42, .053, .061, .008), (0.48, .048, .053, .003), (0.53, .043, .046, 0.0), (0.545, 0.0, 0.0, 0.0)]]
+    (0.105, .036, .038, .004), (0.15, .04, .044, .006), (0.24, .048, .055, .010), (0.34, .053, .062, .013),
+    (0.42, .051, .058, .008), (0.48, .047, .052, .003), (0.53, .043, .046, 0.0), (0.545, 0.0, 0.0, 0.0)]]
 
 
 def gamba():
     X = 0.105
     P = Pezzo()
-    P.aggiungi(loft(SEZ_GAMBA, 32, TES))
-    # schiniere davanti (punta verso il ginocchio) e polpaccio dietro; fra i due, sul fianco esterno, il filo acceso
-    P.aggiungi(lastra(SEZ_GAMBA, FRONTE - 1.3, FRONTE + 1.3, 0.16, lambda a: 0.452 - 0.05 * campana(a, FRONTE, 1.3) ** 2, 0.011, 0.008, CER,
-                      na=22, nw=12, solchi=(0.3,)))
-    P.aggiungi(lastra(SEZ_GAMBA, math.pi / 2 - 1.18, math.pi / 2 + 1.18, 0.2, 0.425, 0.009, 0.008, CER, na=18, nw=10))
-    P.aggiungi(placca(superficie(SEZ_GAMBA, 0.3, 0.05), 0, 0, (0.0034, 0.003, 0.07), LUC))
+
+    def rg(a, w):
+        v = solco(dang(a, 0.0) * 0.05, 0, 0.003, 0.0015) + solco(dang(a, math.pi) * 0.05, 0, 0.003, 0.0015)   # cuciture sui fianchi
+        if fronte(a) < -0.2:
+            v += coste(w, 0.445, 0.53, 0.0095, 0.0024) * min(1.0, (-0.2 - fronte(a)) / 0.25)                  # dietro al ginocchio
+        return v
+
+    def mg(c, a, i):
+        return TELA if fronte(a) < -0.45 else TES
+    P.aggiungi(loft(SEZ_GAMBA, 32, mg, rilievo=rg))
+    # stinco di ceramica (punta verso il ginocchio) con la scanalatura
+    P.aggiungi(lastra(SEZ_GAMBA, FRONTE - 1.0, FRONTE + 1.0, 0.175, lambda a: 0.435 - 0.045 * campana(a, FRONTE, 1.0) ** 2, 0.009,
+                      0.007, CER, na=22, nw=12, solchi=(0.34,), rilievo=rg))
+    # cinghia del polpaccio con la fibbia di fuori
+    P.aggiungi(lastra(SEZ_GAMBA, FRONTE + 1.02, FRONTE + 2 * math.pi - 1.02, 0.3, 0.322, 0.0045, 0.002, CIN, na=20, nw=4, rilievo=rg))
+    P.aggiungi(fibbia(superficie(SEZ_GAMBA, 0.311, 0.15, rilievo=rg), 0.012, 0.012, 0.0045, luce=False))
     # bordo di titanio in fondo allo stinco (il gambaletto dello stivale ci entra sotto)
-    P.aggiungi(lastra(SEZ_GAMBA, 0, None, 0.122, 0.162, 0.013, 0.006, TIT, na=32, nw=4))
-    # ginocchio: giunto di tessuto, ginocchiera di ceramica con la piastrina di titanio
-    P.aggiungi(ellissoide((X, 0.0, 0.52), (0.05, 0.05, 0.05), (2, 2), (20, 10), TES))
-    P.aggiungi(ellissoide((X, -0.046, 0.528), (0.041, 0.024, 0.05), (2.8, 2.6), (22, 12), TIT))
-    # caviglia: giunto di tessuto (sta dentro il gambaletto)
-    P.aggiungi(ellissoide((X, 0.004, 0.105), (0.043, 0.045, 0.04), (2.2, 2.2), (20, 10), TES))
+    P.aggiungi(lastra(SEZ_GAMBA, 0, None, 0.122, 0.162, 0.013, 0.006, TIT, na=32, nw=4, solchi=(0.5,)))
+    # ginocchio: giunto di tela, ginocchiera imbottita con la piastrina di titanio
+    P.aggiungi(ellissoide((X, 0.0, 0.52), (0.048, 0.048, 0.048), (2, 2), (20, 10), TELA))
+    P.aggiungi(ellissoide((X, -0.04, 0.526), (0.043, 0.026, 0.052), (2.6, 2.4), (22, 12), TES))
+    P.aggiungi(ellissoide((X, -0.062, 0.53), (0.026, 0.008, 0.03), (4, 4), (14, 8), TIT))
+    P.aggiungi(ellissoide((X, -0.0695, 0.53), (0.012, 0.002, 0.0028), (4, 4), (8, 4), LUC))
+    # caviglia: giunto di tela (sta dentro il gambaletto)
+    P.aggiungi(ellissoide((X, 0.004, 0.105), (0.043, 0.045, 0.04), (2.2, 2.2), (20, 10), TELA))
     return P
 
 
@@ -442,85 +657,143 @@ def coscia():
     def cx(w):
         return X1 + (X0 - X1) * (w - 0.52) / (0.935 - 0.52)
     sez = [{'w': w, 'rx': rx, 'ry': ry, 'cx': cx(w), 'cy': cy, 'e': 2.4} for w, rx, ry, cy in [
-        (0.53, .049, .053, 0.0), (0.58, .059, .065, -.002), (0.70, .073, .079, -.004), (0.82, .083, .089, -.006),
-        (0.91, .083, .087, -.002), (0.965, .067, .071, 0.0), (0.99, 0.0, 0.0, 0.0)]]
-    P = loft(sez, 36, TES)
-    # piastra davanti e di fuori (più alta sul fianco), piastra dietro; nel taglio sul fianco il filo acceso
-    P.aggiungi(lastra(sez, FRONTE - 0.95, -0.13, 0.6, lambda a: 0.862 + 0.04 * (1 - campana(a, -0.13, 1.45 + 0.95)), 0.012, 0.009, CER,
-                      na=22, nw=12, solchi=(0.62,)))
-    P.aggiungi(lastra(sez, 0.13, math.pi / 2 + 0.95, 0.63, 0.85, 0.01, 0.008, CER, na=18, nw=10))
-    P.aggiungi(placca(superficie(sez, 0.745, 0.0), 0, 0, (0.0036, 0.003, 0.075), LUC))
-    P.aggiungi(ellissoide((X0, 0.0, 0.935), (0.07, 0.07, 0.07), (2, 2), (20, 10), TES))
+        (0.53, .048, .052, 0.0), (0.58, .057, .063, -.002), (0.70, .07, .076, -.004), (0.82, .079, .085, -.006),
+        (0.91, .08, .084, -.002), (0.965, .066, .07, 0.0), (0.99, 0.0, 0.0, 0.0)]]
+
+    def rc(a, w):
+        v = solco(dang(a, FRONTE - 0.45) * 0.075, 0, 0.003, 0.0015) + solco(dang(a, math.pi / 2 - 0.3) * 0.075, 0, 0.003, 0.0015)
+        d = dang(a, FRONTE + 0.25)
+        if abs(d) < 0.7 and 0.6 < w < 0.84:     # pannello davanti trapuntato a righe
+            v += trapunta(0.5, w - 0.6, 1.0, 0.03, 0.003) * finestra(d, -0.7, 0.7, 0.12) * finestra(w, 0.6, 0.84, 0.01)
+        return v
+
+    def mc(c, a, i):
+        return TELA if fuori(a) < -0.62 else TES
+    P = loft(sez, 36, mc, rilievo=rc)
+    # tasca sul fianco: corpo, patta con due bottoni, cerniera
+    s = superficie(sez, 0.72, -0.22, rilievo=rc)
+    P.aggiungi(placca(s, 0, -0.008, (0.04, 0.012, 0.052), TES, e=(5, 5)))
+    P.aggiungi(placca(s, 0, 0.034, (0.043, 0.007, 0.016), TES, e=(5, 4), sopra=0.006))
+    P.aggiungi(placca(s, 0, 0.034, (0.044, 0.0035, 0.0012), CIN, sopra=0.0128))
+    for du in (-0.022, 0.022):
+        P.aggiungi(tondo(s, [(0.0, 0.0045), (0.003, 0.0045), (0.0042, 0.0032), (0.0042, 0.0)], TIT, n=12, du=du, dv=0.027, sopra=0.012))
+    P.aggiungi(placca(s, 0.028, -0.01, (0.0014, 0.0014, 0.04), TIT, sopra=0.0078))
+    # cinghia della gamba (dall'imbragatura) con la fibbia davanti
+    P.aggiungi(lastra(sez, 0, None, 0.862, 0.886, 0.005, 0.002, CIN, na=40, nw=4, rilievo=rc))
+    P.aggiungi(fibbia(superficie(sez, 0.874, FRONTE + 0.2, rilievo=rc), 0.016, 0.014, 0.005))
+    P.aggiungi(ellissoide((X0, 0.0, 0.935), (0.068, 0.068, 0.068), (2, 2), (20, 10), TELA))
     return P
 
 
 SEZ_BACINO = [{'w': w, 'rx': rx, 'ry': ry, 'e': 2.8} for w, rx, ry in [
-    (0.835, .092, .068), (0.875, .142, .09), (0.935, .163, .103), (1.0, .163, .103), (1.05, .146, .096), (1.095, .13, .088), (1.11, 0, 0)]]
+    (0.835, .09, .066), (0.875, .138, .088), (0.935, .158, .1), (1.0, .158, .1), (1.05, .143, .094), (1.095, .128, .087), (1.11, 0, 0)]]
 
 
 def bacino():
     S = SEZ_BACINO
-    P = loft(S, 44, TES)
-    # cintura di titanio con le luci; piastre sui fianchi, davanti (a punta) e dietro
-    P.aggiungi(lastra(S, 0, None, 0.995, 1.045, 0.012, 0.006, TIT, na=48, nw=4))
-    for du in (-0.05, 0.0, 0.05):
-        P.aggiungi(placca(superficie(S, 1.02, FRONTE + du / 0.17), 0, 0, (0.013, 0.004, 0.0065), LUC, sopra=0.009))
+
+    def rb(a, w):
+        v = 0.0
+        for c in (FRONTE, math.pi / 2, FRONTE - 0.9, FRONTE + 0.9):
+            v += solco(dang(a, c) * 0.15, 0, 0.003, 0.0015)
+        return v
+
+    def mb(c, a, i):
+        return TELA if c.z < 0.905 and abs(c.x) < 0.075 else TES
+    P = loft(S, 44, mb, rilievo=rb)
+    # cintura: fascia di cinghia, fibbia davanti, anelli di titanio ai fianchi, tasca dietro
+    P.aggiungi(lastra(S, 0, None, 0.993, 1.04, 0.0065, 0.003, CIN, na=48, nw=5, rilievo=rb, solchi=(0.15, 0.85), solco=(0.001, 0.0015)))
+    P.aggiungi(fibbia(superficie(S, 1.0165, FRONTE, rilievo=rb), 0.03, 0.024, 0.0065))
     for c in (0.0, math.pi):
-        P.aggiungi(placca(superficie(S, 1.02, c), 0, 0, (0.02, 0.004, 0.0055), LUC, sopra=0.009))
-        P.aggiungi(lastra(S, c - 0.72, c + 0.72, 0.862, 0.985, 0.011, 0.008, CER, na=16, nw=8))
-    P.aggiungi(lastra(S, FRONTE - 0.56, FRONTE + 0.56, lambda a: 0.848 + 0.05 * campana(a, FRONTE, 0.56) ** 1.4, 0.986, 0.012, 0.008, CER,
-                      na=16, nw=8))
-    P.aggiungi(lastra(S, math.pi / 2 - 0.66, math.pi / 2 + 0.66, 0.874, 0.986, 0.011, 0.008, CER, na=16, nw=8))
+        s = superficie(S, 1.0165, c, rilievo=rb)
+        P.aggiungi(placca(s, 0, 0, (0.012, 0.004, 0.017), TIT, sopra=0.0065))
+        P.aggiungi(placca(s, 0, -0.022, (0.005, 0.0035, 0.012), TIT, sopra=0.004))
+    s = superficie(S, 0.96, math.pi / 2 - 0.5, rilievo=rb)
+    P.aggiungi(placca(s, 0, 0, (0.045, 0.014, 0.03), TES, e=(5, 5)))
+    P.aggiungi(placca(s, 0, 0.012, (0.046, 0.006, 0.012), TES, e=(5, 4), sopra=0.009))
     return P
 
 
 SEZ_BUSTO = [{'w': w, 'rx': rx, 'ry': ry, 'cy': cy, 'e': e} for w, rx, ry, cy, e in [
-    (1.03, .124, .087, 0.0, 2.6), (1.10, .128, .089, -.004, 2.6), (1.18, .143, .096, -.008, 2.7), (1.26, .167, .107, -.012, 2.8),
-    (1.34, .189, .117, -.014, 3.0), (1.41, .2, .12, -.012, 3.2), (1.46, .188, .11, -.004, 3.0), (1.50, .128, .084, 0.0, 2.6),
+    (1.03, .122, .086, 0.0, 2.6), (1.10, .126, .088, -.004, 2.6), (1.18, .14, .095, -.008, 2.7), (1.26, .163, .105, -.012, 2.8),
+    (1.34, .184, .115, -.014, 3.0), (1.41, .194, .118, -.012, 3.2), (1.46, .183, .108, -.004, 3.0), (1.50, .126, .083, 0.0, 2.6),
     (1.53, .068, .057, 0.0, 2.4), (1.545, .058, .05, 0.0, 2.2), (1.55, 0.0, 0.0, 0.0, 2.0)]]
+FIANCO = 0.6    # angolo dei pannelli di tela sui fianchi del busto
 
 
 def busto():
     S = SEZ_BUSTO
-    P = loft(S, 56, TES)
-    # pettorale: una piastra spessa, bordo di sotto che sale sui fianchi; scanalatura accesa sotto il collo
-    def pett(u, v):     # due pettorali in rilievo
-        return 0.011 + 0.008 * sum(math.exp(-((u - c) / 0.17) ** 2 - ((v - 0.52) / 0.32) ** 2) for c in (0.31, 0.69))
-    P.aggiungi(lastra(S, FRONTE - 1.2, FRONTE + 1.2, lambda a: 1.25 + 0.08 * campana(a, FRONTE, 1.2) ** 1.5,
-                      lambda a: 1.468 - 0.02 * campana(a, FRONTE, 1.2) ** 2, pett, 0.01, CER, na=34, nw=16))
-    # addominali: tre fasce
-    for w0, w1, la in ((1.188, 1.236, 0.8), (1.133, 1.181, 0.72), (1.078, 1.126, 0.63)):
-        P.aggiungi(lastra(S, FRONTE - la, FRONTE + la, w0, w1, 0.009, 0.006, CER, na=18, nw=5, solchi_u=(0.5,)))
-    # schiena e fianchi di titanio
-    P.aggiungi(lastra(S, math.pi / 2 - 1.12, math.pi / 2 + 1.12, 1.2, 1.466, 0.012, 0.009, CER, na=26, nw=12, solchi=(0.42,)))
-    for c in (0.0, math.pi):
-        P.aggiungi(lastra(S, c - 0.3, c + 0.3, 1.215, 1.39, 0.007, 0.006, TIT, na=10, nw=8))
-    # collare di titanio (il casco ci si appoggia)
-    P.aggiungi(lastra(S, 0, None, 1.47, 1.516, 0.012, 0.006, TIT, na=56, nw=4))
+
+    def rs(a, w):
+        d = dang(a, FRONTE)
+        v = coste(w, 1.035, 1.105, 0.0105, 0.0028)                         # vita a soffietto
+        if abs(d) < 0.98 and 1.115 < w < 1.3:                             # addome trapuntato a fasce
+            v += trapunta(0.5, w - 1.115, 1.0, 0.0305, 0.0036) * finestra(d, -0.98, 0.98, 0.06) * finestra(w, 1.115, 1.3, 0.006)
+        for c in (FIANCO, -FIANCO, math.pi - FIANCO, math.pi + FIANCO):     # cuciture dei pannelli sui fianchi
+            if w > 1.1:
+                v += solco(dang(a, c) * 0.16, 0, 0.003, 0.0015)
+        if 1.105 < w < 1.46:
+            v += solco(d * 0.16, 0, 0.002, 0.0008) * (1.0 if abs(d) < 0.98 and w < 1.3 else 0.0)
+        return v
+
+    def ms(c, a, i):
+        if c.z < 1.105:
+            return TELA
+        if abs(math.cos(a)) > math.cos(FIANCO) and c.z < 1.42:
+            return TELA
+        return TES
+    P = loft(S, 56, ms, rilievo=rs, tagli=(1.105,))
+    # pettorale di ceramica, più piccolo: placca centrale con i due rilievi, scanalatura sotto il collo
+    def pett(u, v):
+        return 0.0095 + 0.005 * sum(math.exp(-((u - c) / 0.2) ** 2 - ((v - 0.5) / 0.35) ** 2) for c in (0.3, 0.7))
+    P.aggiungi(lastra(S, FRONTE - 0.66, FRONTE + 0.66, lambda a: 1.318 + 0.028 * campana(a, FRONTE, 0.66) ** 1.5,
+                      lambda a: 1.463 - 0.012 * campana(a, FRONTE, 0.66) ** 2, pett, 0.009, CER, na=30, nw=14, solchi=(0.8,)))
+    # imbragatura: due bretelle (davanti e dietro, passano sopra le spalle), cinghia sul petto con la fibbia
+    for k in (-1, 1):
+        P.aggiungi(lastra(S, FRONTE + k * 0.8 - 0.085, FRONTE + k * 0.8 + 0.085, 1.04, lambda a: 1.47, 0.0045, 0.0022, CIN,
+                          na=6, nw=30, rilievo=rs, solchi_u=(0.18, 0.82), solco=(0.0007, 0.0012)))
+        P.aggiungi(lastra(S, math.pi / 2 + k * 0.62 - 0.085, math.pi / 2 + k * 0.62 + 0.085, 1.1, 1.47, 0.0045, 0.0022, CIN,
+                          na=6, nw=24, rilievo=rs, solchi_u=(0.18, 0.82), solco=(0.0007, 0.0012)))
+        P.aggiungi(placca(superficie(S, 1.2, FRONTE + k * 0.8, rilievo=rs), 0, 0, (0.017, 0.004, 0.006), TIT, sopra=0.0045))
+    P.aggiungi(lastra(S, FRONTE - 0.9, FRONTE + 0.9, 1.274, 1.3, 0.0068, 0.0022, CIN, na=24, nw=4, rilievo=rs))
+    P.aggiungi(fibbia(superficie(S, 1.287, FRONTE, rilievo=rs), 0.026, 0.022, 0.0068))
+    # collare: anello di tenuta di titanio (il casco ci si aggancia) con la scanalatura accesa
+    P.aggiungi(lastra(S, 0, None, 1.468, 1.497, 0.014, 0.005, TIT, na=56, nw=6, solchi=(0.5,), solchi_luce=True))
+    P.aggiungi(lastra(S, 0, None, 1.497, 1.528, 0.0105, 0.004, TIT, na=56, nw=5, solchi=(0.35, 0.65), solco=(0.001, 0.0016)))
     # simbolo di Nemesi sul petto, acceso: l'arco (due aste che si incontrano in alto) e l'asta dritta a destra
     s = superficie(S, 1.392, FRONTE)
-    P.aggiungi(placca(s, -0.016, 0.0, (0.0058, 0.004, 0.027), LUC, gradi=32, sopra=0.0135))
-    P.aggiungi(placca(s, 0.013, 0.0, (0.0058, 0.004, 0.027), LUC, gradi=-32, sopra=0.0135))
-    P.aggiungi(placca(s, 0.043, -0.003, (0.0056, 0.004, 0.023), LUC, sopra=0.0135))
-    # fessure accese ai lati, sotto il pettorale
+    P.aggiungi(placca(s, -0.014, 0.0, (0.0045, 0.004, 0.022), LUC, gradi=32, sopra=0.0108))
+    P.aggiungi(placca(s, 0.0105, 0.0, (0.0045, 0.004, 0.022), LUC, gradi=-32, sopra=0.0108))
+    P.aggiungi(placca(s, 0.035, -0.0025, (0.0044, 0.004, 0.019), LUC, sopra=0.0108))
+    # connettori dei tubi sull'addome e tubi corrugati che girano sui fianchi fino allo zaino
     for k in (-1, 1):
-        P.aggiungi(placca(superficie(S, 1.262, FRONTE + k * 0.78), 0, 0, (0.03, 0.003, 0.0032), LUC, gradi=90 + k * 16))
-    # zaino: guscio di ceramica, cornice di grafite, due luci verticali, alette e due bocchette in basso
-    P.aggiungi(ellissoide((0, 0.126, 1.318), (0.112, 0.05, 0.13), (5, 4.5), (36, 16), CER))
-    P.aggiungi(ellissoide((0, 0.17, 1.33), (0.062, 0.012, 0.095), (5, 5), (20, 10), GRA))
+        s = superficie(S, 1.16, FRONTE + k * 0.42, rilievo=rs)
+        prof = [(-0.004, 0.0185), (0.004, 0.0185), (0.006, 0.0165), (0.006, 0.013), (0.0115, 0.013), (0.0125, 0.0115),
+                (0.0125, 0.0)]
+        P.aggiungi(tondo(s, prof, lambda i: (GRA if i >= 5 else (LUC if i == 2 else TIT)), n=28))
+        p, t, b, nn = s
+        a0 = p + nn * 0.012
+        P.aggiungi(tubo([a0 - nn * 0.004, a0 + nn * 0.012 + Vector((0.02 * k, 0, -0.01)), Vector((0.135 * k, -0.07, 1.125)),
+                         Vector((0.158 * k, 0.02, 1.13)), Vector((0.12 * k, 0.105, 1.165)), Vector((0.08 * k, 0.13, 1.2))],
+                        0.0105, GRA, n=14, passo=0.0065, prof=0.0019))
+    # zaino dei propulsori: guscio di ceramica, pannello di grafite con le prese d'aria, fianchi di titanio, maniglia,
+    # due luci verticali, due ugelli in basso
+    P.aggiungi(ellissoide((0, 0.138, 1.316), (0.118, 0.052, 0.146), (5, 4.2), (40, 18), CER))
+    P.aggiungi(ellissoide((0, 0.187, 1.322), (0.074, 0.009, 0.108), (6, 6), (24, 12), GRA))
+    for j in range(6):
+        P.aggiungi(ellissoide((0, 0.196, 1.262 + 0.022 * j), (0.056, 0.0035, 0.0032), (6, 4), (14, 4), TIT))
     for k in (-1, 1):
-        P.aggiungi(ellissoide((0.044 * k, 0.18, 1.335), (0.0045, 0.004, 0.072), (4, 4), (8, 6), LUC))
-        R = ruota(14 * k, 'Y', (0.085 * k, 0.15, 1.43))
-        P.aggiungi(ellissoide((0.085 * k, 0.15, 1.43), (0.009, 0.05, 0.075), (5, 5), (12, 8), CER).trasformato(R).orienta())
-        P.aggiungi(ellissoide((0.085 * k, 0.197, 1.43), (0.0055, 0.004, 0.06), (4, 4), (8, 6), TIT).trasformato(R).orienta())
-        P.aggiungi(ugello((0.052 * k, 0.13, 1.186), (0, 0.25, -1), 0.02))
+        P.aggiungi(ellissoide((0.088 * k, 0.189, 1.322), (0.0035, 0.004, 0.085), (4, 4), (8, 6), LUC))
+        P.aggiungi(ellissoide((0.117 * k, 0.138, 1.316), (0.009, 0.034, 0.105), (4, 4), (12, 8), TIT))
+        P.aggiungi(ugello((0.055 * k, 0.14, 1.17), (0, 0.25, -1), 0.022))
+    P.aggiungi(tubo([(-0.05, 0.148, 1.452), (-0.045, 0.162, 1.476), (0.045, 0.162, 1.476), (0.05, 0.148, 1.452)], 0.0055, TIT, n=12))
     return P
 
 
-SEZ_CASCO = [{'w': w, 'rx': rx, 'ry': ry, 'cy': cy, 'e': 2.35} for w, rx, ry, cy in [
-    (1.565, .056, .062, -.008), (1.585, .083, .094, -.01), (1.62, .098, .113, -.008), (1.665, .104, .122, -.005),
-    (1.715, .105, .124, -.003), (1.765, .1, .119, -.001), (1.805, .087, .104, 0.0), (1.833, .065, .079, .002),
-    (1.851, .036, .044, .004), (1.86, 0.0, 0.0, .004)]]
+SEZ_CASCO = [{'w': w, 'rx': rx, 'ry': ry, 'cy': cy, 'e': 2.3} for w, rx, ry, cy in [
+    (1.565, .056, .062, -.008), (1.585, .083, .094, -.01), (1.62, .099, .114, -.008), (1.665, .105, .122, -.005),
+    (1.715, .106, .124, -.003), (1.765, .101, .119, -.001), (1.805, .088, .104, 0.0), (1.833, .066, .079, .002),
+    (1.851, .037, .044, .004), (1.86, 0.0, 0.0, .004)]]
 
 
 def forma_casco(a, w):
@@ -529,79 +802,110 @@ def forma_casco(a, w):
 
 
 def testa():
-    P = loft([{'w': 1.49, 'rx': .05, 'ry': .05}, {'w': 1.59, 'rx': .047, 'ry': .05}], 20, TES)   # collo
+    P = loft([{'w': 1.49, 'rx': .05, 'ry': .05}, {'w': 1.59, 'rx': .047, 'ry': .05}], 20, TELA)   # collo
+
+    def rc(a, w):
+        v = coste(w, 1.567, 1.597, 0.0062, 0.0013, sfuma=0.002)        # anello del collo zigrinato
+        v += solco(w, 1.612, 0.0022, 0.001)                             # giunto fra anello e calotta
+        if fronte(a) < 0.3:
+            v += solco(w, 1.79, 0.002, 0.0008) * min(1.0, (0.3 - fronte(a)) / 0.2)   # giunto della calotta dietro
+        return v
 
     def m(c, a, i):
-        if c.z < 1.598:
+        if c.z < 1.6:
             return TIT                                   # anello del collo
         return CER
-    P.aggiungi(loft(SEZ_CASCO, 72, m, tagli=(1.598,), forma=forma_casco))
-    # visiera: vetro fumé che avvolge il viso (bordo di sotto più basso al centro), su una cornice di grafite
+    P.aggiungi(loft(SEZ_CASCO, 72, m, tagli=(1.6,), forma=forma_casco, rilievo=rc))
+    # visiera grande: vetro fumé che avvolge il viso (bordo di sotto più basso al centro), su una cornice di grafite
     def w0(a):
-        return 1.652 + 0.04 * campana(a, FRONTE, 1.15) ** 1.25
+        return 1.638 + 0.046 * campana(a, FRONTE, 1.3) ** 1.3
 
     def w1(a):
-        return 1.772 - 0.006 * (1 - campana(a, FRONTE, 0.3)) - 0.016 * campana(a, FRONTE, 1.15) ** 2
-    P.aggiungi(lastra(SEZ_CASCO, FRONTE - 1.15, FRONTE + 1.15, w0, w1, 0.0045, 0.004, GRA, na=34, nw=10, forma=forma_casco))
-    P.aggiungi(lastra(SEZ_CASCO, FRONTE - 1.1, FRONTE + 1.1, lambda a: w0(a) + 0.004, lambda a: w1(a) - 0.004, 0.0085, 0.006, VIS,
-                      na=34, nw=10, forma=forma_casco))
-    # riga accesa sotto la visiera, cresta di titanio dietro, presa sulla nuca
-    P.aggiungi(lastra(SEZ_CASCO, FRONTE - 0.5, FRONTE + 0.5, 1.632, 1.6375, 0.0025, 0.0015, LUC, na=14, nw=2, forma=forma_casco))
-    P.aggiungi(lastra(SEZ_CASCO, math.pi / 2 - 0.12, math.pi / 2 + 0.12, 1.62, 1.848, 0.006, 0.005, TIT, na=6, nw=16, forma=forma_casco))
-    P.aggiungi(lastra(SEZ_CASCO, FRONTE - 0.12, FRONTE + 0.12, 1.784, 1.848, 0.006, 0.005, TIT, na=6, nw=8, forma=forma_casco))
-    # dischi ai lati del casco con l'anello acceso
-    disco = [{'w': -0.012, 'rx': .036, 'ry': .036}, {'w': 0.005, 'rx': .036, 'ry': .036}, {'w': 0.009, 'rx': .031, 'ry': .031},
-             {'w': 0.009, 'rx': .024, 'ry': .024}, {'w': 0.012, 'rx': .02, 'ry': .02}, {'w': 0.012, 'rx': 0.0, 'ry': 0.0}]
-
-    def md(c, a, i):
-        return LUC if i == 2 else (TIT if i >= 3 else CER)
-    D = loft(disco, 28, md, tappi=(True, False))
-    for k in (-1, 1):
-        M = Matrix.Translation(Vector((0.1 * k, 0.012, 1.695))) @ Matrix.Rotation(math.radians(90 * k), 4, 'Y')
-        P.aggiungi(D.trasformato(M).orienta())
+        return 1.792 - 0.006 * (1 - campana(a, FRONTE, 0.3)) - 0.024 * campana(a, FRONTE, 1.3) ** 2
+    P.aggiungi(lastra(SEZ_CASCO, FRONTE - 1.3, FRONTE + 1.3, w0, w1, 0.005, 0.004, GRA, na=40, nw=12, forma=forma_casco))
+    P.aggiungi(lastra(SEZ_CASCO, FRONTE - 1.25, FRONTE + 1.25, lambda a: w0(a) + 0.0045, lambda a: w1(a) - 0.0045, 0.009, 0.007, VIS,
+                      na=40, nw=12, forma=forma_casco))
+    # presa d'aria sotto la visiera (grafite con le feritoie), striscia di grafite sulla cima, cresta di titanio dietro
+    P.aggiungi(lastra(SEZ_CASCO, FRONTE - 0.36, FRONTE + 0.36, 1.606, 1.631, 0.0045, 0.003, GRA, na=24, nw=4, forma=forma_casco,
+                      solchi_u=(0.2, 0.35, 0.5, 0.65, 0.8), solco=(0.0018, 0.0022)))
+    P.aggiungi(lastra(SEZ_CASCO, FRONTE - 0.1, FRONTE + 0.1, 1.8, 1.856, 0.0035, 0.003, GRA, na=6, nw=10, forma=forma_casco,
+                      solchi=(0.3, 0.5, 0.7), solco=(0.0012, 0.0018)))
+    P.aggiungi(lastra(SEZ_CASCO, math.pi / 2 - 0.1, math.pi / 2 + 0.1, 1.63, 1.84, 0.005, 0.004, TIT, na=6, nw=16, forma=forma_casco))
+    # a sinistra: lampada (corpo di titanio e lente accesa, verso il davanti); a destra: disco con l'anello acceso
+    s = superficie(SEZ_CASCO, 1.705, -0.22, forma=forma_casco)
+    P.aggiungi(placca(s, 0, 0, (0.022, 0.012, 0.016), TIT, gradi=0, sopra=0.0))
+    P.aggiungi(placca(s, -0.026, 0, (0.009, 0.0085, 0.009), GRA, sopra=0.001))
+    lente = Vector(s[0]) + s[3] * 0.006 - s[1] * 0.034
+    P.aggiungi(ellissoide(lente, (0.0062, 0.003, 0.0062), (2, 2), (12, 6), LUC,
+                          M=Vector((0, 1, 0)).rotation_difference(-s[1]).to_matrix().to_4x4()))
+    s = superficie(SEZ_CASCO, 1.698, math.pi, forma=forma_casco)
+    P.aggiungi(tondo(s, [(-0.006, 0.036), (0.004, 0.036), (0.008, 0.031), (0.008, 0.026), (0.0105, 0.022), (0.0115, 0.0)],
+                     lambda i: (LUC if i == 2 else (TIT if i >= 3 else CER)), n=36))
     return P
 
 
 def braccio():
     P = Pezzo()
-    P.aggiungi(ellissoide((0.205, 0.0, 1.445), (0.06, 0.06, 0.06), (2, 2), (20, 10), TES))
+    P.aggiungi(ellissoide((0.205, 0.0, 1.445), (0.058, 0.058, 0.058), (2, 2), (20, 10), TELA))
 
     def cx(w):
         return 0.222 + (0.207 - 0.222) * (w - 1.15) / 0.29
     sez = [{'w': w, 'rx': rx, 'ry': ry, 'cx': cx(w), 'e': 2.4} for w, rx, ry in [
-        (1.15, .046, .049), (1.20, .053, .056), (1.30, .058, .061), (1.40, .057, .06), (1.44, .048, .052), (1.455, 0, 0)]]
-    P.aggiungi(loft(sez, 32, TES))
-    P.aggiungi(lastra(sez, -1.75, 1.75, 1.205, 1.36, 0.01, 0.008, CER, na=20, nw=10, solchi=(0.5,), solchi_luce=True))
-    # spallaccio: cupola di ceramica, labbro di titanio sotto, filo acceso fra i due
-    sp = [{'w': w, 'rx': rx, 'ry': ry, 'e': 2.6} for w, rx, ry in [
-        (-0.05, .07, .074), (-0.03, .084, .088), (-0.004, .088, .092), (0.02, .085, .089), (0.045, .072, .076), (0.062, .046, .05), (0.07, 0, 0)]]
+        (1.15, .045, .048), (1.20, .051, .054), (1.30, .055, .058), (1.40, .055, .058), (1.44, .047, .05), (1.455, 0, 0)]]
 
-    def ms(c, a, i):
-        if c.z < -0.03:
-            return TIT
-        if c.z < -0.024:
-            return LUC
-        return CER
-    spalla = loft(sp, 40, ms, tagli=(-0.03, -0.024), tappi=(True, False))
-    # secondo strato: una piastra sopra la cupola, di fuori, con la sua scanalatura accesa
-    spalla.aggiungi(lastra(sp, -1.25, 1.25, -0.012, 0.05, 0.007, 0.006, CER, na=20, nw=8, solchi=(0.38,), solchi_luce=True))
-    Mspalla = Matrix.Translation(Vector((0.226, 0.0, 1.462))) @ Matrix.Rotation(math.radians(17), 4, 'Y')
+    def rb(a, w):
+        return coste(w, 1.152, 1.205, 0.0088, 0.0022) + solco(dang(a, math.pi / 2) * 0.055, 0, 0.0022, 0.0009)
+
+    def mb(c, a, i):
+        return TELA if c.z < 1.205 or fuori(a) < -0.55 else TES
+    P.aggiungi(loft(sez, 32, mb, rilievo=rb, tagli=(1.205,)))
+    # toppa sul braccio: cinghia con la riga accesa
+    s = superficie(sez, 1.315, -0.15, rilievo=rb)
+    P.aggiungi(placca(s, 0, 0, (0.024, 0.0025, 0.03), CIN, e=(6, 6)))
+    P.aggiungi(placca(s, 0, 0.016, (0.017, 0.0016, 0.0024), LUC, sopra=0.0018))
+    P.aggiungi(placca(s, 0, -0.006, (0.012, 0.0016, 0.006), CER, e=(6, 6), sopra=0.0018))
+    # spalla: cuscino trapuntato di tessuto, bordo di cinghia, piastra sottile di ceramica sopra
+    sp = [{'w': w, 'rx': rx, 'ry': ry, 'e': 2.4} for w, rx, ry in [
+        (-0.042, .057, .061), (-0.028, .066, .07), (-0.008, .069, .073), (0.012, .066, .07), (0.03, .056, .06), (0.042, .036, .04),
+        (0.048, 0, 0)]]
+
+    def rsp(a, w):
+        if w < -0.028:
+            return 0.0
+        return trapunta(a * 0.068 + 0.011, w + 0.026, 0.03, 0.022, 0.0034) * finestra(w, -0.026, 0.07, 0.004)
+
+    def msp(c, a, i):
+        return CIN if c.z < -0.028 else TES
+    spalla = loft(sp, 40, msp, tagli=(-0.028,), tappi=(True, False), rilievo=rsp)
+    spalla.aggiungi(lastra(sp, -0.85, 0.85, -0.004, 0.036, 0.0055, 0.005, CER, na=20, nw=8, solchi=(0.45,), rilievo=rsp))
+    Mspalla = Matrix.Translation(Vector((0.214, 0.0, 1.452))) @ Matrix.Rotation(math.radians(22), 4, 'Y')
     P.aggiungi(spalla.trasformato(Mspalla))
     return P
 
 
 def avambraccio():
     P = Pezzo()
-    P.aggiungi(ellissoide((0.222, 0.0, 1.15), (0.046, 0.046, 0.046), (2, 2), (18, 9), TES))
+    P.aggiungi(ellissoide((0.222, 0.0, 1.15), (0.045, 0.045, 0.045), (2, 2), (18, 9), TELA))
 
     def cx(w):
         return 0.23 + (0.223 - 0.23) * (w - 0.885) / 0.255
     sez = [{'w': w, 'rx': rx, 'ry': ry, 'cx': cx(w), 'e': 2.8} for w, rx, ry in [
-        (0.874, .036, .04), (0.9, .042, .046), (0.96, .052, .055), (1.04, .054, .056), (1.1, .047, .05), (1.135, .037, .041), (1.145, 0, 0)]]
-    P.aggiungi(loft(sez, 32, TES))
-    # bracciale di ceramica che si allarga verso il polso, anello acceso al polso, gomito di titanio
-    P.aggiungi(lastra(sez, 0, None, 0.918, 1.085, lambda u, v: 0.009 + 0.009 * (1 - v) ** 2, 0.007, CER, na=40, nw=12, solchi=(0.55,)))
-    P.aggiungi(lastra(sez, 0, None, 0.899, 0.906, 0.004, 0.002, LUC, na=32, nw=2))
+        (0.874, .036, .04), (0.9, .041, .045), (0.96, .05, .053), (1.04, .052, .054), (1.1, .046, .049), (1.135, .037, .041), (1.145, 0, 0)]]
+
+    def ra(a, w):
+        return solco(dang(a, math.pi) * 0.05, 0, 0.0022, 0.0009)
+
+    def ma(c, a, i):
+        return TELA if fuori(a) < -0.6 else TES
+    P.aggiungi(loft(sez, 32, ma, rilievo=ra))
+    # bracciale di ceramica aperto verso l'interno, con il display al polso; anello di aggancio del guanto; gomito di titanio
+    P.aggiungi(lastra(sez, -2.25, 2.25, 0.93, 1.078, lambda u, v: 0.007 + 0.006 * (1 - v) ** 2, 0.006, CER, na=34, nw=12,
+                      solchi=(0.55,)))
+    s = superficie(sez, 0.985, 0.0)
+    P.aggiungi(placca(s, 0, 0, (0.018, 0.004, 0.027), GRA, e=(6, 6), sopra=0.0105))
+    for j, L in enumerate((0.011, 0.007, 0.009)):
+        P.aggiungi(placca(s, -0.011 + L, 0.012 - 0.0085 * j, (L, 0.0014, 0.0016), LUC, sopra=0.0135))
+    P.aggiungi(lastra(sez, 0, None, 0.884, 0.917, 0.0095, 0.003, TIT, na=40, nw=6, solchi=(0.5,), solchi_luce=True))
     P.aggiungi(lastra(sez, math.pi / 2 - 0.85, math.pi / 2 + 0.85, 1.088, 1.13, 0.008, 0.006, TIT, na=12, nw=5))
     return P
 
@@ -611,16 +915,29 @@ def mano():
     P = Pezzo()
 
     def mp(c, a, i):
-        return GOM if c.x < X - 0.004 else CER
+        return GOM if c.x < X - 0.008 else TELA
     P.aggiungi(ellissoide((X, 0.0, 0.83), (0.021, 0.041, 0.047), (3.4, 3.0), (20, 10), mp))
-    for y, L in zip((-0.028, -0.0095, 0.0095, 0.028), (0.034, 0.038, 0.036, 0.03)):
-        dito = ellissoide((X - 0.002, y, 0.783 - L), (0.0125, 0.0092, L), (2.6, 2.4), (12, 8), GOM)
-        P.aggiungi(dito.trasformato(ruota(10, 'Y', (X - 0.002, y, 0.783))).orienta())
-        P.aggiungi(ellissoide((X + 0.004, y, 0.772 - L * 0.6), (0.006, 0.0075, L * 0.42), (3, 3), (8, 6), TIT).trasformato(ruota(10, 'Y', (X - 0.002, y, 0.783))).orienta())
-    pollice = ellissoide((X - 0.01, -0.044, 0.82), (0.011, 0.011, 0.026), (2.4, 2.4), (12, 8), GOM)
+    # dita a tre falangi, sempre più piegate verso il palmo; sul dorso della prima un rinforzo di titanio
+    for y, L in zip((-0.028, -0.0095, 0.0095, 0.028), (0.074, 0.082, 0.078, 0.064)):
+        p = Vector((X - 0.002, y, 0.786))
+        ang = 8.0
+        for f, seg in enumerate((L * 0.44, L * 0.31, L * 0.25)):
+            R = Matrix.Rotation(math.radians(ang), 4, 'Y')
+            d = R @ Vector((0, 0, -1))
+            c = p + d * (seg * 0.5)
+            rr = (0.0118 - 0.0012 * f, 0.0088 - 0.0008 * f)
+            P.aggiungi(ellissoide(c, (rr[0], rr[1], seg * 0.5 + 0.0028), (2.6, 2.3), (12, 6), GOM if f == 2 else TELA, M=R))
+            if f == 0:
+                P.aggiungi(ellissoide(c + R @ Vector((0.0085, 0, 0)), (0.004, 0.0068, seg * 0.36), (3, 3), (8, 6), TIT, M=R))
+            p = p + d * seg
+            ang += 13.0
+    pollice = ellissoide((X - 0.01, -0.044, 0.82), (0.0108, 0.0108, 0.026), (2.4, 2.4), (12, 8), TELA)
     P.aggiungi(pollice.trasformato(ruota(-35, 'X', (X - 0.01, -0.044, 0.842))).orienta())
-    P.aggiungi(ellissoide((X + 0.012, 0.0, 0.789), (0.012, 0.046, 0.012), (4, 3), (16, 6), TIT))       # nocche
-    P.aggiungi(ellissoide((X + 0.016, 0.0, 0.836), (0.008, 0.032, 0.03), (4, 4), (12, 6), CER))       # dorso
+    punta = ellissoide((X - 0.012, -0.044, 0.79), (0.0098, 0.0098, 0.016), (2.4, 2.4), (12, 6), GOM)
+    P.aggiungi(punta.trasformato(ruota(-35, 'X', (X - 0.01, -0.044, 0.842))).orienta())
+    P.aggiungi(ellissoide((X + 0.012, 0.0, 0.79), (0.011, 0.045, 0.011), (4, 3), (16, 6), TIT))       # nocche
+    P.aggiungi(ellissoide((X + 0.016, 0.0, 0.836), (0.0075, 0.031, 0.029), (4, 4), (12, 6), CER))      # dorso
+    P.aggiungi(ellissoide((X + 0.0235, 0.0, 0.836), (0.0015, 0.016, 0.0018), (4, 4), (8, 4), LUC))
     P.aggiungi(ugello((X - 0.0205, 0.0, 0.832), (-1, 0, 0), 0.022))
     # un poco più grande, intorno al polso (in pagina il pilota è piccolo e le mani devono leggersi)
     polso = Vector(PERNI['mano.L'][0])

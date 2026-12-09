@@ -1905,7 +1905,7 @@ function dopo(){
 }
 
 /* ════════════════════════════ caricamento ════════════════════════════ */
-var pronto = fetch('mondi/pilota.bin?v=2').then(function(r){ if (!r.ok) throw new Error('pilota.bin ' + r.status); return r.arrayBuffer(); })
+var pronto = fetch('mondi/pilota.bin?v=3').then(function(r){ if (!r.ok) throw new Error('pilota.bin ' + r.status); return r.arrayBuffer(); })
   .then(function(buf){
     costruisci(leggiModello(buf));
     /* compila gli shader prima di mostrarli (niente scatto alla prima accensione) */
