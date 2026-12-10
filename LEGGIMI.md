@@ -676,6 +676,12 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.39 — 10/12/2026
+- **Game Mode, tuta nuova dalla foto di Mark** (richiesta di Mark): rifatta in Blender (`mondi/blender/pilota.py`) la tuta del pilota come nella foto (`mondi/sorgenti/tuta-foto.jpg`, fuori dal repo): piastre bianco perla lucide con il filo d'oro intorno, sottotuta blu notte, pantaloni chiari, corazza grande sul petto con la stella a quattro punte accesa su una stella d'oro, righe e strisce azzurre (petto, fianchi, cosce, stinchi, avambracci), collare alto, spallacci grandi a due strati col distintivo azzurro, cintura blu con la fibbia d'oro e le tasche sui fianchi, ginocchiere a scudo, stivali bianchi col cinturino; casco bianco con la cornice d'oro, fascia blu, luci azzurre sulla fronte e dischi sulle orecchie. Visiera scura (scelta di Mark), niente mantello.
+- **Propulsori veri**: ugelli a campana come i motori a razzo (camera di combustione, gola, campana brunita dal calore con le costole, attuatori), nei palmi, sotto gli stivali (bocca a filo della suola) e sullo zaino.
+- **Fiamma rossa come un razzo al decollo**: fiamme, aloni, scarico, luce dei propulsori sull'armatura e sul suolo tutti rossi (`FUOCO`, `GOLA_FIAMMA`, `CODA_FIAMMA` in `gioco.js`); la fiamma parte larga quanto la bocca dell'ugello.
+- Provato: render di prova in Blender (come nella foto, tre quarti, lato, dietro, primo piano, ugelli, volo) e Chrome 1440×900 nel Game Mode (decollo e volo), nessun errore in console. `pilota.bin?v=4`, `gioco.js?v=9`.
+
 ### 4.38 — 10/12/2026
 - **Pulizia** (richiesta di Mark): spento GitHub Pages del repository (il dominio era già su Vercel) e cancellato da Cloudflare il Worker `nemesiweb-area-riservata`; tolti dal repo `worker/`, `.github/workflows/pubblica.yml` e `images/studio/studio-original.jpeg` (non usata). Nel Cestino del Mac: `.playwright-mcp/`, `artifacts/`, `.claude/settings.local.json.bak-artifact`, `worker/imposta-segreti.sh`, `__pycache__`, `.DS_Store`, `supabase/.temp/`.
 - Restano apposta: video dell'apertura e `js/apertura.js` (spenti), PNG e SVG del logo, `mondi/tex/png/` e `mondi/sorgenti/`. Cancellato da Cloudflare anche lo spazio KV `DATI` del vecchio Worker (conteneva solo la vecchia password).

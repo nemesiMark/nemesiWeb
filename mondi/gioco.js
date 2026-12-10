@@ -1,6 +1,7 @@
 /* Game Mode di Nemesi (dalla 3.90): si carica solo quando si accende lo switch «Game» nella barra (mondi/mondi.js, caricaGioco()).
-   Il pilota, personaggio originale di Nemesi (mondi/pilota.bin, fatto in Blender da mondi/blender/pilota.py: dalla 3.92 tuta
-   «ceramica e titanio», piastre di ceramica bianca su sottotuta grafite, visiera fumé, luci verdi), vola fra i mondi con i
+   Il pilota, personaggio originale di Nemesi (mondi/pilota.bin, fatto in Blender da mondi/blender/pilota.py: dalla 4.39 tuta
+   della foto di Mark: piastre bianco perla col filo d'oro su sottotuta blu notte, stella sul petto, luci azzurre, ugelli a campana
+   con la fiamma rossa), vola fra i mondi con i
    propulsori nei palmi e sotto gli stivali; a terra cammina con i piedi piantati al suolo (cinematica inversa delle gambe).
    Comandi: Spazio propulsori (sale), W S (o frecce) avanti e indietro, A D (o frecce) gira, Maiuscole turbo, C scende, E interagisce, Esc esce, M audio;
    clic sulla scena e muovendo il mouse (o trascinando col dito) si gira la visuale, Esc libera il mouse, con la rotella la si avvicina. Sul telefono: leva a sinistra, tasti a destra.
@@ -18,6 +19,7 @@ var THREE = api.THREE, V3 = THREE.Vector3, Q4 = THREE.Quaternion, gsap = api.gsa
 var d = document.documentElement, canvas = api.canvas, camera = api.camera, scene = api.scene;
 var MONDI = api.MONDI, NEMESI = api.NEMESI, R0 = api.R0, SOLE = api.SOLE, RIDOTTO = api.RIDOTTO, MOBILE = api.MOBILE;
 var VERDE = api.VERDE, CAM = api.CAM, FX = api.FX;
+var FUOCO = new V3(1.0, 0.075, 0.02);   // rosso dei propulsori (fiamme, aloni, luce sull'armatura e sul suolo; dalla 4.39)
 var TOCCO = MOBILE;   // comandi a schermo (leva e tasti)
 
 /* ════════════════════════════ misure e costanti ════════════════════════════ */
@@ -142,7 +144,7 @@ var VS_PIL = [
 ].join('\n');
 var FS_PIL = [
   'uniform sampler2D tCielo; uniform vec3 uSole; uniform vec3 uSoleCol; uniform float uSoleVis; uniform vec3 uVerde;',
-  'uniform vec4 uRimb; uniform vec3 uRimbCol; uniform vec4 uLuci[4]; uniform float uLuceR; uniform float uSpinta; uniform float uLuce; uniform float uLampo;',
+  'uniform vec4 uRimb; uniform vec3 uRimbCol; uniform vec4 uLuci[4]; uniform float uLuceR; uniform float uSpinta; uniform float uLuce; uniform float uLampo; uniform vec3 uFuoco;',
   'uniform vec3 uScanO; uniform vec3 uScanU; uniform float uScanH; uniform float uScanOn;',
   'varying vec3 vPw; varying vec3 vN; varying vec3 vCol; varying vec4 vPbr; varying float vAo;',
   'vec3 cielo(vec3 R, float ruv){',
@@ -189,14 +191,14 @@ var FS_PIL = [
   '  col += (base * (1.0 - met) + F0 * 0.5) * uRimbCol * uRimb.w * (max(dot(N, dp / lp), 0.0) * 0.85 + 0.15) * mix(1.0, ao, 0.7);',
   '  for (int i = 0; i < 4; i++){',
   '    vec3 dl = uLuci[i].xyz - vPw; float d2 = dot(dl, dl);',
-  '    col += (base * (1.0 - met) + F0) * uVerde * uLuci[i].w * max(dot(N, dl * inversesqrt(d2 + 1e-10)), 0.0) / (1.0 + d2 / uLuceR) * cav;',
+  '    col += (base * (1.0 - met) + F0) * uFuoco * uLuci[i].w * max(dot(N, dl * inversesqrt(d2 + 1e-10)), 0.0) / (1.0 + d2 / uLuceR) * cav;',
   '  }',
   '  col += vec3(0.32, 0.4, 0.55) * pow(1.0 - ndv, 3.0) * 0.26 * ao;',
   '  float em = emi * (tipo > 1.5 && tipo < 2.5 ? (0.06 + uSpinta * 1.25) : 1.0);',
   '  col += vCol * em * (1.0 + uLampo * 1.5);',
-  /* visiera: vetro fumé con il riflesso del cielo tinto verde oro (oro dove la si guarda di sbieco, verde di fronte) */
+  /* visiera: vetro fumé con il riflesso del cielo tinto oro e azzurro (oro dove la si guarda di sbieco, azzurro di fronte) */
   '  if (tipo > 0.5 && tipo < 1.5){',
-  '    vec3 tinta = mix(vec3(1.0, 0.8, 0.45), vec3(0.78, 0.95, 0.62), smoothstep(0.2, 0.85, ndv));',
+  '    vec3 tinta = mix(vec3(1.0, 0.8, 0.45), vec3(0.62, 0.86, 1.0), smoothstep(0.2, 0.85, ndv));',
   '    col += cielo(R, 0.02) * tinta * (0.2 + 0.8 * pow(1.0 - ndv, 2.0)) * 0.6 + uVerde * 0.012;',
   '  }',
   '  col *= uLuce;',
@@ -207,13 +209,13 @@ var FS_PIL = [
 var LUCI = [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()];
 var uPil = {
   tCielo: U(api.T.cielo), uSole: U(SOLE), uSoleCol: U(api.SOLE_COL), uSoleVis: U(1), uVerde: U(VERDE),
-  uRimb: U(new THREE.Vector4()), uRimbCol: U(new V3()), uLuci: U(LUCI), uLuceR: U(0.0045 * 0.0045), uSpinta: U(0), uLuce: U(1), uLampo: U(0),
+  uRimb: U(new THREE.Vector4()), uRimbCol: U(new V3()), uLuci: U(LUCI), uLuceR: U(0.0045 * 0.0045), uSpinta: U(0), uLuce: U(1), uLampo: U(0), uFuoco: U(FUOCO),
   uScanO: U(new V3()), uScanU: U(new V3(0, 1, 0)), uScanH: U(1), uScanOn: U(0)
 };
 var matPil = new THREE.ShaderMaterial({ uniforms: uPil, vertexShader: VS_PIL, fragmentShader: FS_PIL, extensions: { derivatives: true } });
 
-/* fiamma dei propulsori (dalla 3.92): un fuso di luce fatto al tornio che esce dall'ugello. Anima bianca incandescente vicino alla
-   bocca, poi il verde di Nemesi che sfuma in un verde più freddo verso la coda; diamanti d'urto fermi lungo l'asse (più netti a piena
+/* fiamma dei propulsori (dalla 3.92): un fuso di luce fatto al tornio che esce dall'ugello. Dalla 4.39 tutta rossa come un razzo
+   al decollo: anima rosso arancio vivo vicino alla bocca, poi rosso pieno che si scurisce verso la coda; diamanti d'urto fermi lungo l'asse (più netti a piena
    spinta), turbolenza che scorre via dall'ugello e strappa la coda, tremolio veloce. All'accensione si gonfia e si accende di colpo
    (uAcc); la coda resta indietro quando il pilota si muove (uPiega, nel riferimento dell'ugello). */
 var GEO_FIAMMA = (function(){
@@ -241,7 +243,7 @@ var VS_FIAMMA = [
   '}'
 ].join('\n');
 var FS_FIAMMA = [
-  'uniform float uK; uniform float uTempo; uniform float uSeme; uniform vec3 uCol; uniform vec3 uCoda; uniform float uNucleo; uniform float uForza; uniform float uAcc;',
+  'uniform float uK; uniform float uTempo; uniform float uSeme; uniform vec3 uCol; uniform vec3 uCoda; uniform vec3 uGola; uniform float uNucleo; uniform float uForza; uniform float uAcc;',
   'varying float vT; varying vec3 vN; varying vec3 vV; varying vec2 vC;',
   'float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
   'float rum(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
@@ -253,14 +255,14 @@ var FS_FIAMMA = [
   '  float strappi = mix(1.0, 0.4 + 0.95 * n, smoothstep(0.12, 0.7, vT));',
   '  float diam = 1.0 + 0.6 * pow(0.5 + 0.5 * cos(vT * 34.0 + 0.8), 6.0) * (1.0 - smoothstep(0.08, 0.5, vT)) * uK;',
   '  float tremo = 0.86 + 0.14 * sin(uTempo * 97.0 + vT * 21.0 + uSeme * 3.0);',
-  '  vec3 c = mix(vec3(1.0, 1.0, 0.92) * 1.8, uCol, smoothstep(0.0, uNucleo, vT));',
+  '  vec3 c = mix(uGola, uCol, smoothstep(0.0, uNucleo, vT));',
   '  c = mix(c, uCoda, smoothstep(uNucleo, 1.0, vT));',
   '  gl_FragColor = vec4(c * bordo * lungo * strappi * diam * tremo * uK * uForza * (1.0 + uAcc * 1.6), 1.0);',
   '}'
 ].join('\n');
-var CODA_FIAMMA = new V3(0.2, 0.85, 0.5);
+var CODA_FIAMMA = new V3(0.5, 0.015, 0.008), GOLA_FIAMMA = new V3(1.0, 0.24, 0.05);
 function fiamma(nucleo){
-  var u = { uLen: U(0.5), uRad: U(0.04), uTempo: U(0), uSeme: U(Math.random() * 10), uK: U(0), uCol: U(VERDE.clone().multiplyScalar(nucleo ? 1.6 : 1.25)),
+  var u = { uLen: U(0.5), uRad: U(0.04), uTempo: U(0), uSeme: U(Math.random() * 10), uK: U(0), uCol: U(FUOCO.clone().multiplyScalar(nucleo ? 1.6 : 1.25)), uGola: U(GOLA_FIAMMA.clone().multiplyScalar(nucleo ? 1.9 : 1.3)),
     uCoda: U(CODA_FIAMMA.clone().multiplyScalar(nucleo ? 1.1 : 0.85)), uNucleo: U(nucleo ? 0.62 : 0.26), uForza: U(nucleo ? 2.8 : 2.0), uPiega: U(new V3()), uAcc: U(0) };
   var m = new THREE.Mesh(GEO_FIAMMA, new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS_FIAMMA, fragmentShader: FS_FIAMMA,
     blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide }));
@@ -297,7 +299,7 @@ function costruisci(mod){
     gruppi[pt.parte].add(nodo);
     var sole = pt.nome.indexOf('suola') === 0, est = fiamma(false), nuc = fiamma(true);
     nodo.add(est); nodo.add(nuc);
-    PIL.prop.push({ nome: pt.nome, nodo: nodo, est: est, nuc: nuc, sole: sole, len: sole ? 0.82 : 0.62, rad: sole ? 0.066 : 0.05, k: 0, lento: 0, acc: 0, w: new V3(), dir: new V3() });
+    PIL.prop.push({ nome: pt.nome, nodo: nodo, est: est, nuc: nuc, sole: sole, len: sole ? 0.82 : 0.62, rad: sole ? 0.042 : 0.027, k: 0, lento: 0, acc: 0, w: new V3(), dir: new V3() });
   });
   PIL.pronto = true;
 }
@@ -1132,10 +1134,10 @@ function propulsori(dt){
     /* alone dell'ugello (fra le particelle, i primi quattro) */
     var i3 = i * 3, a = aP.array, c = aC.array;
     a[i3] = p.w.x + p.dir.x * 0.004; a[i3 + 1] = p.w.y + p.dir.y * 0.004; a[i3 + 2] = p.w.z + p.dir.z * 0.004;
-    c[i * 4] = VERDE.x * 1.6 + 0.4; c[i * 4 + 1] = VERDE.y * 1.6 + 0.4; c[i * 4 + 2] = VERDE.z * 1.6 + 0.3; c[i * 4 + 3] = PIL.root.visible ? kk * 0.7 : 0;
+    c[i * 4] = 2.0; c[i * 4 + 1] = 0.3; c[i * 4 + 2] = 0.1; c[i * 4 + 3] = PIL.root.visible ? kk * 0.7 : 0;
     aS.array[i] = (0.0032 + 0.0068 * kk) * (p.sole ? 1.15 : 1) * (1 + p.acc * 0.8);
     LUCI[i].set(p.w.x + p.dir.x * 0.01, p.w.y + p.dir.y * 0.01, p.w.z + p.dir.z * 0.01, kk * 1.4);
-    /* scarico: granelli verdi che escono dall'ugello e si allargano sul suolo */
+    /* scarico: granelli rossi che escono dall'ugello e si allargano sul suolo */
     if (PIL.root.visible && kk > 0.05){
       var quanti = nEm * kk * (p.sole ? 1 : 0.7); quanti = Math.floor(quanti) + (Math.random() < quanti % 1 ? 1 : 0);
       for (var q = 0; q < quanti; q++){
@@ -1144,7 +1146,7 @@ function propulsori(dt){
         rv.addScaledVector(p.dir, vel).addScaledVector(VEL, 0.55);
         var f0 = Math.random() * 0.012;
         emetti(p.w.x + p.dir.x * f0, p.w.y + p.dir.y * f0, p.w.z + p.dir.z * f0, rv.x, rv.y, rv.z, 0.17 + Math.random() * 0.2,
-          0.0024, 0.0052 + 0.003 * kk, VERDE.x * 1.2 + 0.3, VERDE.y * 1.2 + 0.3, VERDE.z * 1.2 + 0.15, 0.36 * kk, 1.8, ci);
+          0.0024, 0.0052 + 0.003 * kk, 1.5, 0.2 + 0.25 * Math.random(), 0.05, 0.36 * kk, 1.8, ci);
       }
     }
   });
@@ -1235,7 +1237,7 @@ function superficie(){
   /* la luce dei propulsori sul suolo: dalle suole, un poco sotto */
   tmp3.copy(P).addScaledVector(n, -PIEDI - 0.02);
   u.uPil.value.set(tmp3.x, tmp3.y, tmp3.z, spintaK * 1.5 * (1 - ss(0.04, 0.55, h)) * uPil.uLuce.value);
-  u.uPilCol.value.copy(c.risp);
+  u.uPilCol.value.copy(FUOCO);   // dalla 4.39 il suolo prende il rosso dei propulsori
   /* polvere sollevata dal getto vicino al suolo */
   if (spintaK > 0.3 && h < 0.22 && !terra){
     var q = (MOBILE ? 16 : 30) * spintaK * (1 - h / 0.22) * 0.016;
@@ -1928,7 +1930,7 @@ function dopo(){
 }
 
 /* ════════════════════════════ caricamento ════════════════════════════ */
-var pronto = fetch('mondi/pilota.bin?v=3').then(function(r){ if (!r.ok) throw new Error('pilota.bin ' + r.status); return r.arrayBuffer(); })
+var pronto = fetch('mondi/pilota.bin?v=4').then(function(r){ if (!r.ok) throw new Error('pilota.bin ' + r.status); return r.arrayBuffer(); })
   .then(function(buf){
     costruisci(leggiModello(buf));
     /* compila gli shader prima di mostrarli (niente scatto alla prima accensione) */
