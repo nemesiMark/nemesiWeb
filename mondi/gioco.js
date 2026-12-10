@@ -1896,6 +1896,35 @@ function pezziGeo(geo, nSemi, semeN){
     for (e = 0; e < 3; e++){ var nb = vic[t * 3 + e]; if (nb < 0 || cella[nb] !== cella[t]){
       bordo.add(cella[t] * nv + can[I0[t * 3 + e]]); bordo.add(cella[t] * nv + can[I0[t * 3 + (e + 1) % 3]]); } }
   }
+  /* bordi meno a scalini: i vertici che stanno fra due sole celle si spostano verso la media dei loro vicini di bordo
+     (tre passi, sulla sfera); i vertici dove si toccano tre celle restano fermi. Lo stesso vertice si sposta uguale in tutti i pezzi */
+  var celle = new Map(), lis = new Map();
+  for (t = 0; t < nt; t++){ if (cella[t] < 0) continue; for (e = 0; e < 3; e++){ var cv = can[I0[t * 3 + e]], cs = celle.get(cv); if (!cs) celle.set(cv, cs = []); if (cs.indexOf(cella[t]) < 0) cs.push(cella[t]); } }
+  for (t = 0; t < nt; t++){
+    if (cella[t] < 0) continue;
+    for (e = 0; e < 3; e++){ var nb2 = vic[t * 3 + e]; if (nb2 >= 0 && cella[nb2] === cella[t]) continue;
+      var u2 = can[I0[t * 3 + e]], w2 = can[I0[t * 3 + (e + 1) % 3]];
+      if (celle.get(u2).length !== 2 || celle.get(w2).length !== 2) continue;
+      if (!lis.has(u2)) lis.set(u2, new Set()); if (!lis.has(w2)) lis.set(w2, new Set()); lis.get(u2).add(w2); lis.get(w2).add(u2); }
+  }
+  /* un passo si tiene solo se nessun triangolo intorno al vertice si capovolge */
+  var SM = new Float32Array(P0), intorno = new Map();
+  for (t = 0; t < nt; t++){ if (cella[t] < 0) continue; for (e = 0; e < 3; e++){ var cv2 = can[I0[t * 3 + e]]; if (lis.has(cv2)){ var l2 = intorno.get(cv2); if (!l2) intorno.set(cv2, l2 = []); l2.push(t); } } }
+  function dritto(t){
+    var a = can[I0[t * 3]] * 3, b = can[I0[t * 3 + 1]] * 3, c = can[I0[t * 3 + 2]] * 3;
+    var ux = SM[b] - SM[a], uy = SM[b + 1] - SM[a + 1], uz = SM[b + 2] - SM[a + 2], vx = SM[c] - SM[a], vy = SM[c + 1] - SM[a + 1], vz = SM[c + 2] - SM[a + 2];
+    return (uy * vz - uz * vy) * SM[a] + (uz * vx - ux * vz) * SM[a + 1] + (ux * vy - uy * vx) * SM[a + 2] > 1e-9;
+  }
+  for (var it = 0; it < 3; it++){
+    lis.forEach(function(vs, v){
+      if (vs.size !== 2) return;
+      var x = SM[v * 3] * 0.5, y = SM[v * 3 + 1] * 0.5, z = SM[v * 3 + 2] * 0.5;
+      vs.forEach(function(o){ x += SM[o * 3] * 0.25; y += SM[o * 3 + 1] * 0.25; z += SM[o * 3 + 2] * 0.25; });
+      var l = Math.sqrt(x * x + y * y + z * z) || 1, ox = SM[v * 3], oy = SM[v * 3 + 1], oz = SM[v * 3 + 2];
+      SM[v * 3] = x / l; SM[v * 3 + 1] = y / l; SM[v * 3 + 2] = z / l;
+      if (!intorno.get(v).every(dritto)){ SM[v * 3] = ox; SM[v * 3 + 1] = oy; SM[v * 3 + 2] = oz; }
+    });
+  }
   /* costruzione: per ogni cella la superficie (vertici propri) e le pareti verso la punta */
   var pos = [], nor = [], uv = [], pez = [], par = [], bo = [], idx = [];
   var perCella = []; for (i = 0; i < nSemi; i++) perCella.push([]);
@@ -1903,7 +1932,8 @@ function pezziGeo(geo, nSemi, semeN){
   var pa = new V3(), pb = new V3(), pc = new V3(), fn = new V3(), e1 = new V3(), e2 = new V3();
   function vert(vi, ci, nx, ny, nz, tipo, b, px, py, pz){
     var n = pos.length / 3;
-    if (px === undefined){ pos.push(P0[vi * 3], P0[vi * 3 + 1], P0[vi * 3 + 2]); nor.push(N0[vi * 3], N0[vi * 3 + 1], N0[vi * 3 + 2]); }
+    if (px === undefined){ var cv = can[vi], mx = SM[cv * 3], my = SM[cv * 3 + 1], mz = SM[cv * 3 + 2];
+      if (lis.has(cv)){ pos.push(mx, my, mz); nor.push(mx, my, mz); } else { pos.push(P0[vi * 3], P0[vi * 3 + 1], P0[vi * 3 + 2]); nor.push(N0[vi * 3], N0[vi * 3 + 1], N0[vi * 3 + 2]); } }
     else { pos.push(px, py, pz); nor.push(0, 0, 0); }
     uv.push(T0[vi * 2], T0[vi * 2 + 1]);
     pez.push(S[ci].x, S[ci].y, S[ci].z, sem[ci]); par.push(nx, ny, nz, tipo); bo.push(b);
@@ -1922,7 +1952,7 @@ function pezziGeo(geo, nSemi, semeN){
       for (e = 0; e < 3; e++){
         var nb = vic[t * 3 + e]; if (nb >= 0 && cella[nb] === ci) continue;
         var va = I0[t * 3 + e], vb = I0[t * 3 + (e + 1) % 3];
-        pa.fromArray(P0, va * 3); pb.fromArray(P0, vb * 3);
+        pa.fromArray(SM, can[va] * 3); pb.fromArray(SM, can[vb] * 3);
         /* parete (vb, va, punta), rivolta fuori dal pezzo */
         e1.subVectors(pa, pb); e2.subVectors(ap, pb); fn.crossVectors(e1, e2).normalize();
         pc.addVectors(pa, pb).multiplyScalar(0.5).sub(ap);
