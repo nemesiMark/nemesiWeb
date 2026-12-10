@@ -2274,7 +2274,7 @@ Promise.all([caricaTexture(), caricaNomi()]).then(function(){
 });
 
 /* ════════════════════════════ Game Mode (dalla 3.90) ════════════════════════════
-   Lo switch «Game» nella barra carica mondi/gioco.js (solo la prima volta, con il pilota mondi/pilota.bin) e accende il gioco:
+   Lo switch «Game» nella barra carica mondi/gioco.js (solo la prima volta, con il pilota: mondi/pilota.bin sul telefono, mondi/pilota-pc.bin sul computer) e accende il gioco:
    il pilota vola fra i mondi. Il gioco usa la scena attraverso apiGioco(); qui restano lo stato (GIOCO.on, la classe «gioco» su
    <html>) e i ganci in ciclo(), applicaCamera(), aggiorna(), vai(), nel puntatore e nella tastiera. */
 var swGioco = document.getElementById('gioco');
@@ -2323,7 +2323,7 @@ function apiGioco(){
 function caricaGioco(){
   if (GIOCO.carica) return GIOCO.carica;
   GIOCO.carica = new Promise(function(res, rej){
-    var s = document.createElement('script'); s.src = 'mondi/gioco.js?v=9'; s.async = true;
+    var s = document.createElement('script'); s.src = 'mondi/gioco.js?v=10'; s.async = true;
     s.onload = function(){ try { GIOCO.ctrl = window.GiocoNemesi(apiGioco()); res(GIOCO.ctrl.pronto); } catch (e){ rej(e); } };
     s.onerror = function(){ rej(new Error('mondi/gioco.js non si carica')); };
     document.head.appendChild(s);

@@ -12,6 +12,10 @@
 # Uso (dalla cartella mondi/blender):
 #   B=/Applications/Blender.app/Contents/MacOS/Blender
 #   $B -b --factory-startup --python pilota.py -- out=../pilota.bin [anteprima=/tmp/pilota] [campioni=64] [viste=foto,tre,lato,dietro,volo,viso,ugelli]
+#   computer (dalla 4.40): $B -b --factory-startup --python pilota.py -- livello=pc out=../pilota-pc.bin anteprima=/tmp/pc \
+#                          posa=foto/posa.json viste=fotocamera,codici,gioco,tre,lato,dietro,volo,ugelli
+#   Con posa= e le viste 'fotocamera' e 'codici' fa il render con la camera ricostruita dalla foto (e i colori in codice per
+#   zona, per misurare lo scostamento con foto/confronta.py); 'gioco' è la vista da dietro come nel Game Mode (prova della sagoma).
 # Con anteprima= salva anche i render di prova (Cycles): come nella foto, davanti di tre quarti, di lato, dietro, in volo e il primo piano.
 # livello=sito (normale, per la pagina) o livello=alto (per il gioco in Unreal, nemesiGame/strumenti/pilota_fbx.py: circa 7 volte i
 # triangoli, sezioni lisce più fitte e i dettagli del tessuto: trapunte, cuciture, soffietti, tubi corrugati).
@@ -44,11 +48,17 @@ VISTE = A.get('viste', 'foto,tre,lato,dietro,volo,viso,ugelli').split(',')
 MANO = 1.2           # scala delle mani
 LISCIO = 40          # gradi: sotto quest'angolo le facce si raccordano (normali lisce), sopra lo spigolo resta vivo
 ALTEZZA = 1.86       # suole → cima del casco (metri); in pagina si scala all'altezza del pilota nel gioco
-LIVELLO = A.get('livello', 'sito')   # 'sito' (leggero, per la pagina) o 'alto' (per Unreal: più segmenti e i dettagli fini)
+# 'sito' (telefono: pilota.bin, fermo alla 4.39), 'pc' (computer: pilota-pc.bin, dalla 4.40, fedele alla foto),
+# 'alto' (per Unreal: più segmenti e i dettagli fini)
+LIVELLO = A.get('livello', 'sito')
 ALTO = LIVELLO == 'alto'
-FA = 3.0 if ALTO else 1.0            # moltiplicatore dei segmenti
-PASSO_W = 0.005 if ALTO else 0.03    # distanza massima fra le sezioni dei loft (metri): le sezioni in mezzo seguono una curva liscia
-AO_RAGGI = 20 if ALTO else 40        # occlusione: raggi per vertice
+PC = LIVELLO == 'pc'
+DETT = ALTO or PC                    # dettagli del tessuto (trapunte, cuciture, soffietti, tubi corrugati)
+FA = 3.0 if ALTO else 1.8 if PC else 1.0            # moltiplicatore dei segmenti
+PASSO_W = 0.005 if ALTO else 0.014 if PC else 0.03  # distanza massima fra le sezioni dei loft (metri)
+AO_RAGGI = 20 if ALTO else 28 if PC else 40         # occlusione: raggi per vertice
+LUCE_FOTO = float(A.get('luce', '1'))   # dalla 4.40: forza delle luci della vista 'fotocamera' (tarata sull'esposizione della foto)
+POSA = A.get('posa', '')             # posa.json (camera e posa della foto, da mondi/blender/foto/adatta.py) per la vista 'fotocamera'
 AO_DIST = 0.11       # occlusione: fin dove si guarda (metri)
 
 
@@ -81,7 +91,23 @@ MATERIALI = [
     ('campana', '#4E5674', 1.0, 0.32, 0.0, 0),
     ('fuliggine', '#17130F', 0.0, 0.85, 0.0, 0),
 ]
+if PC or ALTO:
+    # dalla 4.40: colori misurati sulla foto (zone in luce, corrette per la luce) e approvati da Mark
+    NUOVI = {'ceramica': '#DEDCD6', 'tessuto': '#D2D1CC', 'blu': '#1C2737', 'tela': '#18202E', 'cinghia': '#121A26',
+             'oro': '#B8995F', 'luce': '#6FD8EE', 'stella': '#EAFAFC'}
+    MATERIALI = [(n, NUOVI.get(n, c), *r) for n, c, *r in MATERIALI]
+    # luci meno bruciate: nella foto l'azzurro è colorato (#76ADC4) e la stella ha l'alone azzurrino
+    MATERIALI = [(n, c, me, r, {'luce': 1.2, 'stella': 2.0}.get(n, e), t) for n, c, me, r, e, t in MATERIALI]
+    MATERIALI = [(n, '#D4F2F8' if n == 'stella' else c, *r) for n, c, *r in MATERIALI]
 MI = {m[0]: i for i, m in enumerate(MATERIALI)}
+# collo più corto (dalla 4.40, terzo giro sulla foto): casco più basso, dentro la gorgiera
+COLLO = -0.035 if (PC or ALTO) else 0.0
+ALTEZZA += COLLO
+# righe azzurre e stella più larghe (computer e Unreal): nella foto coprono più pixel
+K_RIGA = 2.0 if (PC or ALTO) else 1.0
+# proporzioni della foto (dalla 4.40, solo computer e Unreal): casco più grande, busto e cosce più larghi, spallacci grandi e alti
+K_CASCO, K_BUSTO, K_COSCIA = (1.12, 1.08, 1.06) if (PC or ALTO) else (1.0, 1.0, 1.0)
+SPALLA = (1.5, 1.47, 28) if (PC or ALTO) else (1.28, 1.452, 22)   # scala, quota, inclinazione dello spallaccio
 CER, TIT, TES, GOM, VIS, LUC, UGE, SOL, BLU, TELA, CIN, ORO, STE, BRO, CAM, FUL = (MI[k] for k in (
     'ceramica', 'titanio', 'tessuto', 'gomma', 'visiera', 'luce', 'ugello', 'solco', 'blu', 'tela', 'cinghia', 'oro', 'stella',
     'bronzo', 'campana', 'fuliggine'))
@@ -214,7 +240,7 @@ def loft(sezioni, n=32, mat=0, tagli=(), forma=None, asse='z', tappi=(True, True
     liscio: fra le sezioni si aggiungono quelle della curva liscia (passo PASSO_W) se le quote vanno sempre nello stesso verso."""
     n = NA(n)
     sez = [dict(DEF, **s) for s in sezioni]
-    if not ALTO:
+    if not DETT:
         rilievo = None
     if liscio and _curva(sez) is not None:
         base = sez
@@ -312,7 +338,7 @@ def superficie(sezioni, w, a, forma=None, asse='z', rilievo=None):
     if k not in _SEZ or _SEZ[k][0] is not sezioni:
         _SEZ[k] = (sezioni, [dict(DEF, **s) for s in sezioni])
     sez = _SEZ[k][1]
-    if not ALTO:
+    if not DETT:
         rilievo = None
     lo, hi = min(s['w'] for s in sez), max(s['w'] for s in sez)
 
@@ -605,7 +631,7 @@ def tubo(punti, r, mat, n=12, passo=0.0, prof=0.0, tratto=0.008):
         B = T.cross(N)
         if i:
             s += (c - cam[i - 1]).length
-        rr = r - (prof * 0.5 * (1 - math.cos(2 * math.pi * s / passo)) if passo and ALTO else 0.0)
+        rr = r - (prof * 0.5 * (1 - math.cos(2 * math.pi * s / passo)) if passo and DETT else 0.0)
         anelli.append([P.vert(c + (N * math.cos(2 * math.pi * j / n) + B * math.sin(2 * math.pi * j / n)) * rr) for j in range(n)])
     for A0, A1 in zip(anelli, anelli[1:]):
         for j in range(n):
@@ -750,21 +776,25 @@ def coscia():
     sez = [{'w': w, 'rx': rx, 'ry': ry, 'cx': cx(w), 'cy': cy, 'e': 2.4} for w, rx, ry, cy in [
         (0.53, .048, .052, 0.0), (0.58, .057, .063, -.002), (0.70, .07, .076, -.004), (0.82, .079, .085, -.006),
         (0.91, .08, .084, -.002), (0.965, .066, .07, 0.0), (0.99, 0.0, 0.0, 0.0)]]
+    for s_ in sez:
+        s_['rx'] *= K_COSCIA
+        s_['ry'] *= K_COSCIA
+    FASCIA = 0.45 if (PC or ALTO) else 0.68      # nella foto il pannello blu sul fianco della coscia è largo
 
     def rc(a, w):
         return solco(dang(a, FRONTE - 0.45) * 0.075, 0, 0.003, 0.0015) + solco(dang(a, math.pi / 2 - 0.3) * 0.075, 0, 0.003, 0.0015)
 
     def mc(c, a, i):
-        if fuori(a) > 0.68 or fuori(a) < -0.62:
+        if fuori(a) > FASCIA or fuori(a) < -0.62:
             return TELA                      # fascia blu sul fianco esterno e interno della coscia
         return TES
     P = loft(sez, 36, mc, rilievo=rc)
     # piastra bianca sul davanti della coscia, col filo d'oro
     P.aggiungi(piastra(sez, FRONTE - 0.7, FRONTE + 0.62, 0.7, 0.9, 0.0075, 0.006, na=18, nw=10, rilievo=rc, rim=0.004))
     # fianco esterno: due fili d'oro ai bordi della fascia blu e la luce azzurra al centro
-    for a0 in (-0.86, 0.79):
+    for a0 in ((-1.134, 1.074) if (PC or ALTO) else (-0.86, 0.79)):
         P.aggiungi(lastra(sez, a0, a0 + 0.06, 0.58, 0.9, 0.004, 0.0015, ORO, na=3, nw=16))
-    P.aggiungi(lastra(sez, -0.045, 0.045, 0.6, 0.86, 0.0045, 0.0015, LUC, na=4, nw=16))
+    P.aggiungi(lastra(sez, -0.045 * K_RIGA, 0.045 * K_RIGA, 0.6, 0.86, 0.0045, 0.0015, LUC, na=4, nw=16))
     P.aggiungi(ellissoide((X0, 0.0, 0.935), (0.068, 0.068, 0.068), (2, 2), (20, 10), TELA))
     return P
 
@@ -809,6 +839,10 @@ SEZ_BUSTO = [{'w': w, 'rx': rx, 'ry': ry, 'cy': cy, 'e': e} for w, rx, ry, cy, e
     (1.03, .122, .086, 0.0, 2.6), (1.10, .126, .088, -.004, 2.6), (1.18, .14, .095, -.008, 2.7), (1.26, .163, .105, -.012, 2.8),
     (1.34, .184, .115, -.014, 3.0), (1.41, .194, .118, -.012, 3.2), (1.46, .183, .108, -.004, 3.0), (1.50, .126, .083, 0.0, 2.6),
     (1.53, .068, .057, 0.0, 2.4), (1.545, .058, .05, 0.0, 2.2), (1.55, 0.0, 0.0, 0.0, 2.0)]]
+for _s in SEZ_BUSTO:
+    _k = 1 + (K_BUSTO - 1) * max(0.0, min(1.0, (_s['w'] - 1.18) / 0.1)) * max(0.0, min(1.0, (1.5 - _s['w']) / 0.04))
+    _s['rx'] *= _k
+    _s['ry'] *= 1 + (_k - 1) * 0.6
 
 
 def busto():
@@ -830,10 +864,10 @@ def busto():
         a = FRONTE + k * 1.02
         P.aggiungi(piastra(S, a - 0.17, a + 0.17, 1.16, 1.272, 0.007, 0.005, na=8, nw=8, rilievo=rs, rim=0.0))
         a = FRONTE + k * 0.69
-        P.aggiungi(lastra(S, a - 0.022, a + 0.022, 1.14, 1.27, 0.0045, 0.0015, LUC, na=4, nw=12))
+        P.aggiungi(lastra(S, a - 0.022 * K_RIGA, a + 0.022 * K_RIGA, 1.14, 1.27, 0.0045, 0.0015, LUC, na=4, nw=12))
         # due righe azzurre sui pettorali, dalla stella verso le spalle, e due trattini sotto
-        P.aggiungi(placca(superficie(S, 1.408, FRONTE + k * 0.6), 0, 0, (0.0034, 0.0022, 0.068), LUC, gradi=k * 64, sopra=0.0135))
-        P.aggiungi(placca(superficie(S, 1.322, FRONTE + k * 0.74), 0, 0, (0.003, 0.002, 0.014), LUC, gradi=k * 75, sopra=0.009))
+        P.aggiungi(placca(superficie(S, 1.408, FRONTE + k * 0.6), 0, 0, (0.0034 * K_RIGA, 0.0022, 0.068 * (1 + (K_RIGA - 1) * 0.15)), LUC, gradi=k * 64, sopra=0.0135))
+        P.aggiungi(placca(superficie(S, 1.322, FRONTE + k * 0.74), 0, 0, (0.003 * K_RIGA, 0.002, 0.014 * K_RIGA), LUC, gradi=k * 75, sopra=0.009))
         # agganci del casco sulle spalle, vicino al collo
         s = superficie(S, 1.452, FRONTE + k * 0.78)
         P.aggiungi(placca(s, 0, 0, (0.016, 0.008, 0.022), TIT, e=(5, 5), sopra=0.008))
@@ -853,8 +887,11 @@ def busto():
     # la stella accesa sul petto (quattro punte lunghe, quella in basso più lunga) sulla sua stella d'oro
     s = superficie(S, 1.372, FRONTE)
     raggi = [0.046, 0.022, 0.056, 0.022, 0.074, 0.022, 0.056, 0.022]
-    P.aggiungi(stella(s, [r * 1.2 + 0.004 for r in raggi], 0.026, 0.006, ORO, sopra=0.0135))
-    P.aggiungi(stella(s, raggi, 0.02, 0.011, STE, sopra=0.0158))
+    dentro = 0.02
+    if PC or ALTO:     # come nella foto: più grande, con le quattro punte diagonali ben visibili
+        raggi, dentro = [0.056, 0.036, 0.066, 0.036, 0.084, 0.036, 0.066, 0.036], 0.017
+    P.aggiungi(stella(s, [r * 1.2 + 0.004 for r in raggi], dentro + 0.006, 0.006, ORO, sopra=0.0135))
+    P.aggiungi(stella(s, raggi, dentro, 0.011, STE, sopra=0.0158))
     # zaino dei propulsori: guscio bianco col filo d'oro, pannello blu con le prese d'aria, due luci azzurre, due ugelli a campana
     P.aggiungi(ellissoide((0, 0.138, 1.316), (0.122, 0.05, 0.15), (5, 4.2), (40, 18), ORO))
     P.aggiungi(ellissoide((0, 0.141, 1.316), (0.118, 0.052, 0.146), (5, 4.2), (40, 18), CER))
@@ -873,6 +910,9 @@ SEZ_CASCO = [{'w': w, 'rx': rx, 'ry': ry, 'cy': cy, 'e': 2.3} for w, rx, ry, cy 
     (1.565, .056, .062, -.008), (1.585, .083, .094, -.01), (1.62, .099, .114, -.008), (1.665, .105, .122, -.005),
     (1.715, .106, .124, -.003), (1.765, .101, .119, -.001), (1.805, .088, .104, 0.0), (1.833, .066, .079, .002),
     (1.851, .037, .044, .004), (1.86, 0.0, 0.0, .004)]]
+for _s in SEZ_CASCO:
+    _s['rx'] *= K_CASCO
+    _s['ry'] *= K_CASCO
 
 
 def forma_casco(a, w):
@@ -894,16 +934,28 @@ def testa():
         return CER
     P.aggiungi(loft(SEZ_CASCO, 72, m, tagli=(1.6,), forma=forma_casco, rilievo=rc))
     # visiera grande: vetro fumé che avvolge il viso, dentro una cornice d'oro spessa
-    def w0(a):
-        return 1.636 + 0.046 * campana(a, FRONTE, 1.3) ** 1.3
+    if PC or ALTO:
+        # dalla 4.40 (terzo giro): visiera grande come nella foto, dalla fronte al mento, nella cornice d'oro spessa
+        def w0(a):
+            return 1.614 + 0.034 * campana(a, FRONTE, 1.46) ** 1.6
 
-    def w1(a):
-        return 1.792 - 0.006 * (1 - campana(a, FRONTE, 0.3)) - 0.024 * campana(a, FRONTE, 1.3) ** 2
-    P.aggiungi(lastra(SEZ_CASCO, FRONTE - 1.32, FRONTE + 1.32, w0, w1, 0.0075, 0.004, ORO, na=40, nw=12, forma=forma_casco))
-    P.aggiungi(lastra(SEZ_CASCO, FRONTE - 1.24, FRONTE + 1.24, lambda a: w0(a) + 0.0065, lambda a: w1(a) - 0.0065, 0.011, 0.007, VIS,
+        def w1(a):
+            return 1.818 - 0.004 * (1 - campana(a, FRONTE, 0.3)) - 0.03 * campana(a, FRONTE, 1.46) ** 2
+        AV, AO_, BV, SV = 1.46, 1.36, 0.013, 0.0095
+        MENTO = (1.589, 1.612)
+    else:
+        def w0(a):
+            return 1.636 + 0.046 * campana(a, FRONTE, 1.3) ** 1.3
+
+        def w1(a):
+            return 1.792 - 0.006 * (1 - campana(a, FRONTE, 0.3)) - 0.024 * campana(a, FRONTE, 1.3) ** 2
+        AV, AO_, BV, SV = 1.32, 1.24, 0.0065, 0.0075
+        MENTO = (1.603, 1.633)
+    P.aggiungi(lastra(SEZ_CASCO, FRONTE - AV, FRONTE + AV, w0, w1, SV, 0.004, ORO, na=40, nw=12, forma=forma_casco))
+    P.aggiungi(lastra(SEZ_CASCO, FRONTE - AO_, FRONTE + AO_, lambda a: w0(a) + BV, lambda a: w1(a) - BV, 0.011, 0.007, VIS,
                       na=40, nw=12, forma=forma_casco))
     # mentoniera bianca con le feritoie sotto la visiera
-    P.aggiungi(lastra(SEZ_CASCO, FRONTE - 0.42, FRONTE + 0.42, 1.603, 1.633, 0.0065, 0.003, CER, na=24, nw=4, forma=forma_casco,
+    P.aggiungi(lastra(SEZ_CASCO, FRONTE - 0.42, FRONTE + 0.42, MENTO[0], MENTO[1], 0.0065, 0.003, CER, na=24, nw=4, forma=forma_casco,
                       solchi_u=(0.3, 0.4, 0.5, 0.6, 0.7), solco=(0.0025, 0.0028)))
     # fascia blu sulla cima, dalla fronte alla nuca, con due luci azzurre sulla fronte
     P.aggiungi(lastra(SEZ_CASCO, FRONTE - 0.14, FRONTE + 0.14, 1.799, 1.857, 0.004, 0.003, BLU, na=6, nw=10, forma=forma_casco))
@@ -944,7 +996,7 @@ def braccio():
     spalla.aggiungi(piastra(sp, -1.2, 1.2, -0.036, -0.013, 0.0075, 0.005, na=20, nw=5, rim=0.0035))
     spalla.aggiungi(tondo(superficie(sp, 0.012, 0.0), [(-0.003, 0.016), (0.008, 0.016), (0.011, 0.0135), (0.011, 0.0105), (0.0135, 0.0)],
                           lambda i: ORO if i < 3 else LUC, n=24))
-    Mspalla = Matrix.Translation(Vector((0.222, 0.0, 1.452))) @ Matrix.Rotation(math.radians(22), 4, 'Y') @ Matrix.Scale(1.28, 4)
+    Mspalla = Matrix.Translation(Vector((0.222, 0.0, SPALLA[1]))) @ Matrix.Rotation(math.radians(SPALLA[2]), 4, 'Y') @ Matrix.Scale(SPALLA[0], 4)
     P.aggiungi(spalla.trasformato(Mspalla))
     return P
 
@@ -1228,6 +1280,69 @@ def esporta(parti, ogg):
     print('salvato', OUT, len(dati), 'byte,', tri_tot, 'triangoli')
 
 
+def fotocamera(sc, cam, cd, ogg):
+    """Render con la camera ricostruita dalla foto (posa.json) e il pilota nella posa della foto: 'fotocamera' (Cycles, luce
+    come nella foto) e 'codici' (Workbench, ogni materiale in un colore fisso, senza sfumature: serve a dividere le zone e a
+    misurare la sagoma). Alla fine rimette la posa a riposo."""
+    import json
+    d = json.load(open(POSA))
+    c = d['camera']
+    W2, H2 = c['W'] // 2, c['H'] // 2
+    for nome, e in d['posa'].items():
+        ogg[nome].rotation_euler = tuple(e)
+    cam.location = c['pos']
+    cam.rotation_euler = c['euler']
+    cd.lens, cd.sensor_width, cd.sensor_fit = c['lente'], c['sensore'], 'HORIZONTAL'
+    r = sc.render
+    r.resolution_x, r.resolution_y = W2, H2
+    for o in sc.objects:          # il pavimento non c'è nella foto
+        if o.type == 'MESH' and o.name not in ogg:
+            o.hide_render = True
+    # luce della foto: sole dall'alto a sinistra davanti, la Terra sotto che rimanda azzurro, contorno freddo da destra
+    for o in [o for o in sc.objects if o.type == 'LIGHT']:
+        o.hide_render = True
+    luci = []
+    for nome, pos, en, col, dim in (('sole', (-3.0, -4.0, 5.5), 1400, (1.0, 0.96, 0.9), 2.5),
+                                    ('terra', (-1.5, -3.0, -2.5), 500, (0.6, 0.75, 1.0), 6.0),
+                                    ('contorno', (3.0, 1.5, 2.5), 450, (0.75, 0.88, 1.0), 1.5)):
+        ld = bpy.data.lights.new('f_' + nome, 'AREA')
+        ld.energy, ld.color, ld.size = en * LUCE_FOTO, col, dim
+        lo = bpy.data.objects.new('f_' + nome, ld)
+        sc.collection.objects.link(lo)
+        lo.location = pos
+        lo.rotation_euler = (Vector((0, 0, 1.1)) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
+        luci.append(lo)
+    if 'fotocamera' in VISTE:
+        r.film_transparent = True
+        r.filepath = os.path.join(ANTEPRIMA, 'fotocamera.png')
+        bpy.ops.render.render(write_still=True)
+        print('anteprima', r.filepath)
+    if 'codici' in VISTE:
+        motore, vista = r.engine, sc.view_settings.view_transform
+        r.engine = 'BLENDER_WORKBENCH'
+        sc.display.shading.light = 'FLAT'
+        sc.display.shading.color_type = 'MATERIAL'
+        sc.display.render_aa = 'OFF'
+        sc.view_settings.view_transform = 'Standard'
+        r.film_transparent = True
+        for i, (n, *_) in enumerate(MATERIALI):
+            m = bpy.data.materials.get(n)
+            m.diffuse_color = (((i * 16 + 8) / 255) ** 2.2, ((255 - i * 16) / 255) ** 2.2, (128 / 255) ** 2.2, 1)
+        r.filepath = os.path.join(ANTEPRIMA, 'codici.png')
+        bpy.ops.render.render(write_still=True)
+        print('anteprima', r.filepath)
+        r.engine, sc.view_settings.view_transform = motore, vista
+    for lo in luci:
+        bpy.data.objects.remove(lo, do_unlink=True)
+    for o in sc.objects:
+        o.hide_render = False
+    for o in ogg.values():
+        o.rotation_euler = (0, 0, 0)
+    r.film_transparent = False
+    r.resolution_x, r.resolution_y = 800, 1100
+    cd.sensor_fit, cd.sensor_width = 'AUTO', 36
+
+
 def anteprima(ogg):
     os.makedirs(ANTEPRIMA, exist_ok=True)
     sc = cycles(CAMPIONI, gpu=True)
@@ -1293,6 +1408,23 @@ def anteprima(ogg):
         sc.render.filepath = os.path.join(ANTEPRIMA, nome + '.png')
         bpy.ops.render.render(write_still=True)
         print('anteprima', sc.render.filepath)
+    if POSA and ('fotocamera' in VISTE or 'codici' in VISTE):
+        fotocamera(sc, cam, cd, ogg)
+    if 'gioco' in VISTE:
+        # come nel Game Mode: da dietro e un poco dall'alto (PITCH0 = -0,3), alla distanza della camera del gioco
+        # (DIST 0,33 con HP 0,07 → 8,8 m); a teleobiettivo, poi foto/confronta.py lo rimpicciolisce alla misura vera
+        cd.sensor_fit = 'VERTICAL'
+        cd.sensor_height = 24
+        sc.render.resolution_x, sc.render.resolution_y = 800, 900
+        sc.render.film_transparent = True
+        pav.hide_render = True
+        d = 8.8
+        scatta('gioco', (0, d * math.cos(0.3), 0.93 + d * math.sin(0.3)), (0, 0, 0.93), 105)
+        scatta('gioco-davanti', (0, -d * math.cos(0.3), 0.93 + d * math.sin(0.3)), (0, 0, 0.93), 105)
+        cd.sensor_fit = 'AUTO'
+        sc.render.resolution_x, sc.render.resolution_y = 800, 1100
+        sc.render.film_transparent = False
+        pav.hide_render = False
     if 'foto' in VISTE:
         scatta('foto', (-1.0, -3.3, 2.0), (0, 0, 1.2), 62)
     if 'tre' in VISTE:
@@ -1337,6 +1469,9 @@ def main():
         via = togli_nascoste(P)
         print('%-14s %5d facce nascoste tolte' % (nome, via))
         perno, gen = PERNI[nome]
+        if nome == 'testa' and COLLO:
+            P = P.trasformato(Matrix.Translation(Vector((0, 0, COLLO))))
+            perno = (perno[0], perno[1], perno[2] + COLLO)
         parti[nome] = (P, perno, gen, ao)
         if nome.endswith('.L'):
             nr = nome[:-2] + '.R'

@@ -676,6 +676,12 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.40 — 10/12/2026
+- **Game Mode, due piloti** (richiesta di Mark): sul telefono resta il pilota leggero della 4.39 (`pilota.bin?v=4`); sul computer un pilota nuovo più fedele alla foto (`mondi/pilota-pc.bin?v=1`, circa 217.000 triangoli, 1,74 MB compressi, fatto con `livello=pc` in `pilota.py`). Se il file del computer non arriva, il gioco usa quello leggero. `gioco.js?v=10`, `mondi.js?v=24`.
+- Pilota del computer: dettagli del tessuto, colori misurati sulla foto e approvati da Mark, casco, busto e cosce più grandi, collo più corto, visiera grande dalla fronte al mento con la cornice d'oro spessa, righe azzurre e stella a otto punte più larghe, luci meno bruciate.
+- Confronto oggettivo con la foto in `mondi/blender/foto/` (`adatta.py` ricostruisce camera e posa, `confronta.py` misura sagoma e colori). Terzo giro: sagoma in comune 0,799 (prima 0,781), contorni 20,7 px (prima 22,7), ΔE bianco/blu/oro 9,9/9,0/8,3, azzurro/stella 19,1/15,2.
+- Non ancora provato nel gioco in Chrome (scelta di Mark): da provare.
+
 ### 4.39 — 10/12/2026
 - **Game Mode, tuta nuova dalla foto di Mark** (richiesta di Mark): rifatta in Blender (`mondi/blender/pilota.py`) la tuta del pilota come nella foto (`mondi/sorgenti/tuta-foto.jpg`, fuori dal repo): piastre bianco perla lucide con il filo d'oro intorno, sottotuta blu notte, pantaloni chiari, corazza grande sul petto con la stella a quattro punte accesa su una stella d'oro, righe e strisce azzurre (petto, fianchi, cosce, stinchi, avambracci), collare alto, spallacci grandi a due strati col distintivo azzurro, cintura blu con la fibbia d'oro e le tasche sui fianchi, ginocchiere a scudo, stivali bianchi col cinturino; casco bianco con la cornice d'oro, fascia blu, luci azzurre sulla fronte e dischi sulle orecchie. Visiera scura (scelta di Mark), niente mantello.
 - **Propulsori veri**: ugelli a campana come i motori a razzo (camera di combustione, gola, campana brunita dal calore con le costole, attuatori), nei palmi, sotto gli stivali (bocca a filo della suola) e sullo zaino.
