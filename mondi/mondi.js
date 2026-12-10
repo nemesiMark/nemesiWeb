@@ -2487,7 +2487,7 @@ function apiGioco(){
 function caricaGioco(){
   if (GIOCO.carica) return GIOCO.carica;
   GIOCO.carica = new Promise(function(res, rej){
-    var s = document.createElement('script'); s.src = 'mondi/gioco.js?v=13'; s.async = true;
+    var s = document.createElement('script'); s.src = 'mondi/gioco.js?v=14'; s.async = true;
     s.onload = function(){ try { GIOCO.ctrl = window.GiocoNemesi(apiGioco()); res(GIOCO.ctrl.pronto); } catch (e){ rej(e); } };
     s.onerror = function(){ rej(new Error('mondi/gioco.js non si carica')); };
     document.head.appendChild(s);
@@ -2495,12 +2495,21 @@ function caricaGioco(){
   GIOCO.carica.catch(function(e){ GIOCO.carica = null; GIOCO.ctrl = null; try { console.warn('Game Mode: ' + (e && e.message)); } catch (er){} });
   return GIOCO.carica;
 }
+/* 4.48: lo switch non perde più i clic. Durante l'uscita il clic riaccende il gioco appena la camera è tornata; un secondo clic
+   entro 350 ms (doppio clic involontario) non lo rispegne; se l'avvio non parte lo switch non resta bloccato in carica */
+var ultimoSw = 0;
+function swLibero(){ swGioco.classList.remove('carica'); swGioco.removeAttribute('aria-busy'); }
 if (swGioco) swGioco.addEventListener('click', function(){
+  var ora = performance.now(), vicino = ora - ultimoSw < 350; ultimoSw = ora;
   if (!pronto || entrando) return;
-  if (GIOCO.ctrl && GIOCO.ctrl.attivo()){ GIOCO.ctrl.ferma(); return; }
+  if (GIOCO.ctrl && GIOCO.ctrl.attivo()){
+    if (GIOCO.ctrl.inUscita()){ if (GIOCO.ctrl.riavvia()){ swGioco.classList.add('carica'); swGioco.setAttribute('aria-busy', 'true'); } }
+    else if (!vicino) GIOCO.ctrl.ferma();
+    return;
+  }
   if (swGioco.classList.contains('carica')) return;
   swGioco.classList.add('carica'); swGioco.setAttribute('aria-busy', 'true');
-  caricaGioco().then(function(c){ c.avvia(); }, function(){ swGioco.classList.remove('carica'); swGioco.removeAttribute('aria-busy'); });
+  caricaGioco().then(function(c){ if (!c.avvia()) swLibero(); }, swLibero);
 });
 
 /* ════════════════════════════ prove ════════════════════════════ */

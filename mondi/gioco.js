@@ -2475,8 +2475,11 @@ function scan(da, a, dur, poi){
     onComplete: function(){ if (a > HP) uPil.uScanOn.value = 0; if (poi) poi(); } });
 }
 function aggiornaScan(){ uPil.uScanO.value.copy(P).addScaledVector(tmp.set(0, 1, 0).applyQuaternion(QB), -PIEDI - 0.002); uPil.uScanU.value.set(0, 1, 0).applyQuaternion(QB); }
+/* 4.48: un clic sullo switch mentre il gioco si sta spegnendo lo riaccende appena la camera è tornata (prima il clic andava perso) */
+var riavvio = false;
 function avvia(){
   if (stato !== 'spento' || !api.pronto() || !PIL.pronto) return false;
+  riavvio = false;
   api.modoGioco(true);
   stato = 'entrata'; pannello = null; rilascia(); visto = {}; cool = {}; camPronta = false; AUTO.volo = null; AUTO.mira = null; autoK = 0; AVANTI.set(0, 0, 0);
   avviaAudio(); if (AU.ctx && SALVA.audio && AU.ctx.state !== 'running') AU.ctx.resume();
@@ -2537,7 +2540,8 @@ function ferma(poi){
     api.modoGioco(false);
     CAM.pos.copy(fin.pos); CAM.tgt.copy(fin.tgt); CAM.fov = fin.fov; CAM.ox = 0; CAM.oy = 0;
     if (AU.ctx){ var a = AU.ctx; setTimeout(function(){ if (stato === 'spento' && a.state === 'running') a.suspend(); }, 1200); }
-    if (poi) poi(); else api.riaccendiLinee();
+    if (poi){ riavvio = false; poi(); } else api.riaccendiLinee();
+    if (riavvio && !avvia()){ riavvio = false; api.modoGioco(false); }
   };
   if (RIDOTTO){ finisci(); return; }
   var T = { k: 0 };
@@ -2556,7 +2560,7 @@ function esciVerso(id){
   aggiornaScan();
   var cu = CU.clone(), T = { k: 0 };
   tlUscita = gsap.timeline({ onComplete: function(){
-    tlUscita = null; mostraPilota(false); stato = 'spento'; laserVia(); api.modoGioco(false); api.vai(id);
+    tlUscita = null; mostraPilota(false); stato = 'spento'; laserVia(); riavvio = false; api.modoGioco(false); api.vai(id);
   } });
   tlUscita.add(scan(HP * 1.15, -0.004, 0.45), 0);
   tlUscita.to(T, { k: 1, duration: 0.6, ease: 'power2.inOut', onUpdate: function(){ CU.copy(cu).lerp(SU0, T.k).normalize(); } }, 0);
@@ -2680,6 +2684,9 @@ return {
   avvia: avvia,
   ferma: function(){ ferma(); },
   attivo: function(){ return stato !== 'spento'; },
+  /* 4.48: true se il gioco si sta spegnendo; allora il clic sullo switch chiede di riaccenderlo alla fine dell'uscita */
+  inUscita: function(){ return stato === 'uscita'; },
+  riavvia: function(){ if (stato === 'uscita' && tlUscita) riavvio = true; return riavvio; },
   passo: passo,
   dopo: dopo,
   /* vai() di mondi.js passa di qui mentre si gioca: «Indietro» chiude il pannello, il logo esce dal gioco,

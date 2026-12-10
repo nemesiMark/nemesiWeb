@@ -676,6 +676,12 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.48 — 10/12/2026
+- **Switch «Game» più affidabile** (segnalazione di Mark: a volte va premuto più volte). Prima un clic durante l'uscita dal gioco (circa 2 s) andava perso. Ora quel clic riaccende il gioco appena la camera è tornata al centro.
+- Un secondo clic entro 350 ms (doppio clic involontario) non spegne più il gioco appena acceso.
+- Se l'avvio non parte, lo switch non resta bloccato in carica e il clic dopo funziona.
+- `mondi/gioco.js?v=14`, `mondi/mondi.js?v=28`. Scritto e controllato con `node --check`, non ancora provato nel browser.
+
 ### 4.47 — 10/12/2026
 - **Laser, carica più ampia** (richiesta di Mark): la carica dura 0,55 s invece di 0,3 (`LASER_ARMA`). La mano va più indietro, quasi sulla spalla; il gomito va più indietro; il busto gira di più. Poi lo slancio (0,1 s) e il raggio.
 - **Laser, si può smettere** (richiesta di Mark): il raggio resta acceso finché tieni premuto F o il tasto del mouse. Quando lasci, si spegne (con un colpo secco dura almeno 0,3 s, `LASER_MIN`).
