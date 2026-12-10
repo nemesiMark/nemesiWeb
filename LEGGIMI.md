@@ -678,7 +678,7 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 
 ### 4.38 — 10/12/2026
 - **Pulizia** (richiesta di Mark): spento GitHub Pages del repository (il dominio era già su Vercel) e cancellato da Cloudflare il Worker `nemesiweb-area-riservata`; tolti dal repo `worker/`, `.github/workflows/pubblica.yml` e `images/studio/studio-original.jpeg` (non usata). Nel Cestino del Mac: `.playwright-mcp/`, `artifacts/`, `.claude/settings.local.json.bak-artifact`, `worker/imposta-segreti.sh`, `__pycache__`, `.DS_Store`, `supabase/.temp/`.
-- Restano apposta: video dell'apertura e `js/apertura.js` (spenti), PNG e SVG del logo, `mondi/tex/png/` e `mondi/sorgenti/`. Resta su Cloudflare lo spazio KV `DATI` del vecchio Worker (solo la vecchia password), da cancellare con l'ok di Mark.
+- Restano apposta: video dell'apertura e `js/apertura.js` (spenti), PNG e SVG del logo, `mondi/tex/png/` e `mondi/sorgenti/`. Cancellato da Cloudflare anche lo spazio KV `DATI` del vecchio Worker (conteneva solo la vecchia password).
 - Controllato: https://nemesiweb.it risponde 200, l'indirizzo del Worker 404.
 
 ### 4.37 — 10/12/2026
