@@ -1539,7 +1539,7 @@ var hud = (function(){
     '<div class="gm-msg" role="status" aria-live="polite"></div>' +
     '<div class="gm-tasti"><span><kbd>Spazio</kbd><em>Propulsori</em></span><span><kbd>W</kbd><kbd>S</kbd><em>Avanti, indietro</em></span><span><kbd>A</kbd><kbd>D</kbd><em>Gira</em></span>' +
       '<span><kbd>⇧</kbd><em>Turbo</em></span><span><kbd>C</kbd><em>Scendi</em></span><span><kbd>E</kbd><em>Interagisci</em></span><span><kbd>V</kbd><em>Volo manuale o automatico</em></span>' +
-      '<span><kbd>Clic</kbd><em>Visuale col mouse</em></span>' + (MOBILE ? '' : '<span><kbd>F</kbd><em>Laser in volo (anche col clic)</em></span>') + '<span><kbd>Esc</kbd><em>Esci</em></span></div>' +
+      '<span><kbd>Clic</kbd><em>Visuale col mouse</em></span>' + (MOBILE ? '' : '<span><kbd>F</kbd><em>Laser in volo, tieni premuto (anche col clic)</em></span>') + '<span><kbd>Esc</kbd><em>Esci</em></span></div>' +
     '<div class="gm-aiuto"><kbd>H</kbd></div>' +
     '<div class="gm-tocco"><div class="gm-leva" aria-label="Direzioni"><i></i></div>' +
       '<div class="gm-pul"><button class="gm-b grande" type="button" data-t="su" aria-label="Propulsori">' + SU_ + '<path d="M12 19V5M5 12l7-7 7 7"/></svg></button>' +
@@ -1674,8 +1674,8 @@ function tastoGiu(e){
   else if (e.code === 'KeyF'){ if (!e.repeat) spara(); }
   else if (e.code === 'KeyH'){ hud.tasti(); }
 }
-function tastoSu(e){ var k = TASTI[e.code]; if (k){ IN[k] = 0; if (stato === 'gioco') e.preventDefault(); } }
-function rilascia(){ Object.keys(IN).forEach(function(k){ IN[k] = 0; }); trascina = null; levaFine(); hud.el.querySelectorAll('.gm-b.on').forEach(function(b){ b.classList.remove('on'); }); }
+function tastoSu(e){ if (e.code === 'KeyF') smetti(); var k = TASTI[e.code]; if (k){ IN[k] = 0; if (stato === 'gioco') e.preventDefault(); } }
+function rilascia(){ smetti(); Object.keys(IN).forEach(function(k){ IN[k] = 0; }); trascina = null; levaFine(); hud.el.querySelectorAll('.gm-b.on').forEach(function(b){ b.classList.remove('on'); }); }
 addEventListener('keydown', tastoGiu, true);
 addEventListener('keyup', tastoSu, true);
 addEventListener('blur', function(){ rilascia(); });
@@ -1716,6 +1716,7 @@ canvas.addEventListener('pointermove', function(e){
   giraVisuale(dx, dy);
 });
 function fineTrascina(e){ if (trascina && (!e || e.pointerId === trascina.id)){ trascina = null; ultimoTrascina = orologio; canvas.style.cursor = stato === 'gioco' ? 'grab' : ''; } }
+canvas.addEventListener('pointerup', function(e){ if (e.pointerType === 'mouse' && e.button === 0) smetti(); });   // 4.47: lasciando il clic il raggio si spegne
 canvas.addEventListener('pointerup', fineTrascina); canvas.addEventListener('pointercancel', fineTrascina); canvas.addEventListener('lostpointercapture', fineTrascina);
 canvas.addEventListener('wheel', function(e){ if (stato !== 'gioco' || pannello) return; e.preventDefault(); DIST = clamp(DIST * Math.exp(e.deltaY * 0.0012), 0.17, 1.1); }, { passive: false });
 /* leva e tasti del telefono */
@@ -1798,6 +1799,7 @@ function soffio(dur, f0, f1, vol, tipo, rit){
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(fl); fl.connect(g); g.connect(AU.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
 }
+function fermaSuonoRaggio(){ var g = AU.raggio; if (!g) return; AU.raggio = null; try { g.gain.setTargetAtTime(0, AU.ctx.currentTime, 0.06); setTimeout(function(){ g.disconnect(); }, 600); } catch (e){} }
 function suono(n, x){
   switch (n){
     case 'frammento': nota(1318.5, 0.35, 'sine', 0.16); nota(1975.5, 0.5, 'sine', 0.12, 0.07); nota(2637, 0.6, 'triangle', 0.05, 0.12); break;
@@ -1820,10 +1822,15 @@ function suono(n, x){
     case 'accendi': soffio(1.4, 120, 2600, 0.14); nota(110, 1.2, 'sine', 0.14, 0.2, 220); nota(1318.5, 0.5, 'sine', 0.05, 0.9); break;
     case 'spegni': soffio(0.9, 2400, 120, 0.12); nota(330, 0.8, 'sine', 0.08, 0, 110); break;
     /* laser (4.41) */
-    case 'arma': soffio(0.32, 160, 700, 0.03, 'bandpass'); nota(330, 0.34, 'sine', 0.025, 0, 880); break;   // carica del colpo (4.46)
+    case 'arma': soffio(0.6, 140, 900, 0.035, 'bandpass'); nota(220, 0.64, 'sine', 0.03, 0, 880); break;   // carica del colpo (4.46)
     case 'laser': soffio(0.14, 600, 4200, 0.07, 'bandpass'); nota(1760, 0.12, 'sine', 0.04, 0, 3520); nota(92, 1.0, 'sawtooth', 0.08, 0.1, 80);
       nota(740, 0.95, 'square', 0.02, 0.1, 620); soffio(1.0, 3000, 2200, 0.09, 'bandpass', 0.1); break;
-    case 'raggio': var dr = x || 3; nota(70, dr, 'sawtooth', 0.07, 0, 140); nota(523, dr, 'square', 0.018, 0, 1046); soffio(dr, 900, 5200, 0.1, 'bandpass'); break;   // raggio che resta sul mondo (4.42)
+    case 'raggio':
+      if (!AU.ctx || AU.ctx.state !== 'running') break;
+      fermaSuonoRaggio();
+      var dr = Math.min(x || 3, 30), mm = AU.master, gr = AU.ctx.createGain(); gr.connect(mm); AU.master = gr;   // 4.47: su un volume proprio, per spegnerlo quando si smette
+      nota(70, dr, 'sawtooth', 0.07, 0, 140); nota(523, dr, 'square', 0.018, 0, 1046); soffio(dr, 900, 5200, 0.1, 'bandpass');
+      AU.master = mm; AU.raggio = gr; break;   // raggio che resta sul mondo (4.42)
     case 'colpo': var cv = x || 1; soffio(0.8, 4000, 7000, 0.06 * cv, 'highpass'); nota(180, 0.7, 'sawtooth', 0.04 * cv, 0, 120); nota(62, 0.45, 'sine', 0.22 * cv, 0, 34); break;   // 4.43: col tonfo, più piano da lontano
     case 'frantuma': var fv = x || 1; nota(46, 2.8, 'sine', 0.6 * fv, 0, 24); nota(92, 1.4, 'triangle', 0.22 * fv, 0, 38);
       soffio(3.0, 2400, 70, 0.6 * fv, 'lowpass'); soffio(1.4, 6000, 1500, 0.14 * fv, 'highpass', 0.05); break;
@@ -1850,8 +1857,10 @@ var LASER_AIUTO = 18;           // aiuto alla mira (pixel): se il centro dello s
 var LASER_VEL = 90;             // velocità della punta del raggio (al secondo): parte dal palmo e il colpo arriva con lei...
 var LASER_VIAGGIO = 0.3;        // ...ma mai in più di questi secondi, anche verso i mondi lontanissimi
 var LASER_PX = 5;               // da lontano il raggio non è mai più sottile di questi pixel (metà larghezza); l'anima bianca mai sotto un pixel
-var LASER_ARMA = 0.3;           // 4.46: il pilota carica il colpo (gomito indietro, mano vicino alla spalla, busto che gira)...
-var LASER_SLANCIO = 0.09;       // ...poi distende il braccio di scatto: il raggio parte a braccio teso
+var LASER_ARMA = 0.55;          // 4.46: il pilota carica il colpo (gomito indietro, mano vicino alla spalla, busto che gira); 4.47 più lunga e più ampia...
+var LASER_SLANCIO = 0.1;        // ...poi distende il braccio di scatto: il raggio parte a braccio teso
+var LASER_MIN = 0.3;            // 4.47: il raggio resta acceso finché si tiene premuto F o il tasto del mouse; con un colpo secco dura almeno questo
+var FR_RAFFREDDA_CREPE = 1.6;   // 4.47: se si smette prima che il mondo ceda, le crepe si richiudono in questi secondi
 var LASER_CARICA = LASER_ARMA + LASER_SLANCIO;   // il palmo si accende mentre carica; il raggio parte dopo lo slancio
 var LASER_DUR = 1.15 + LASER_CARICA - 0.12;      // durata di un colpo (secondi): carica, raggio pieno, spegnimento (raggio lungo come prima)
 var LASER_PAUSA = 0.3;          // fra un colpo e l'altro
@@ -2148,9 +2157,11 @@ function bagliore(i, p, col, s, a){
 function puoSparare(){ return LASER && stato === 'gioco' && !pannello && !terra && carica < 0 && PIL.pronto; }
 function spara(){
   if (!puoSparare() || LZ.t >= 0 || orologio < LZ.pausa) return false;
-  LZ.t = 0; LZ.colpo = null; LZ.fronte = 0; LZ.arrivato = false; LZ.botto = 0; LZ.vuotoK = LZ.corpo ? 0 : 1; suono('arma'); hud.laser(null, true);
+  LZ.t = 0; LZ.colpo = null; LZ.fronte = 0; LZ.arrivato = false; LZ.botto = 0; LZ.vuotoK = LZ.corpo ? 0 : 1; LZ.tiene = true; LZ.basta = false; suono('arma'); hud.laser(null, true);
   return true;
 }
+/* 4.47: si lascia F o il tasto del mouse: il raggio si spegne (dopo LASER_MIN) e il mondo colpito, se non ha ancora ceduto, si raffredda */
+function smetti(){ LZ.tiene = false; }
 /* dove punta il mirino: il primo mondo intero lungo la linea dal centro dello schermo, a qualunque distanza (entro LASER_PORTATA dal
    pilota). Dalla 4.43, se la linea non tocca nessun mondo, aiuto alla mira: vale il mondo il cui bordo sta entro LASER_AIUTO pixel
    dal centro (da lontano i mondi sono piccoli), preso nel punto del lato visibile più vicino al mirino, se nessun altro mondo lo copre */
@@ -2200,8 +2211,12 @@ function laser(dt){
   if (LZ.t < 0) return;
   LZ.t += dt;
   var t = LZ.t, fine = LASER_DUR;
-  /* 4.42: finché il mondo colpito si crepa il raggio non si spegne; si spegne poco dopo che il mondo cede */
-  if (LZ.colpo && LZ.colpo.fr && LZ.colpo.fr.fase === 'crepe' && t > fine - 0.3) LZ.t = t = fine - 0.3;
+  /* 4.47: il raggio resta acceso finché si tiene premuto (anche sul mondo che si crepa: dopo FR_T.crepe secondi cede); lasciando, o
+     quando il mondo cede, si spegne (prima almeno LASER_MIN secondi di raggio) */
+  if (LZ.colpo && LZ.colpo.rotto) LZ.basta = true;
+  if (LZ.tiene && !LZ.basta){ if (t > fine - 0.3) LZ.t = t = fine - 0.3; }
+  else if (t >= LASER_CARICA + LASER_MIN && t < fine - 0.28) LZ.t = t = fine - 0.28;
+  if (LZ.k > 0 && t >= fine - 0.28) fermaSuonoRaggio();
   LZ.k = t < LASER_CARICA ? 0 : t < LASER_CARICA + 0.07 ? ss(LASER_CARICA, LASER_CARICA + 0.07, t) : 1 - ss(fine - 0.28, fine, t);
   if (t >= fine){ LZ.t = -1; LZ.k = 0; LZ.pausa = orologio + LASER_PAUSA; return; }
   if (t - dt < LASER_CARICA && t >= LASER_CARICA) suono('laser');   // 4.46: il colpo suona quando il braccio si distende
@@ -2211,13 +2226,13 @@ function laser(dt){
   /* colpo: il primo mondo preso comincia a rompersi; il raggio resta sul punto colpito (anche se il raggio arriva girando sul mondo) */
   if (LZ.arrivato && !LZ.colpo && LZ.corpo && LZ.corpo.fr && !LZ.corpo.rotto){
     var fa = LZ.corpo.fr.fase;
-    if (!fa || fa === 'raffredda') colpisci(LZ.corpo, LZ.mira); else if (fa === 'crepe') LZ.colpo = LZ.corpo;   // già colpito: il raggio resta sul primo punto
+    if (!fa || fa === 'raffredda') colpisci(LZ.corpo, LZ.mira); else if (fa === 'crepe'){ LZ.colpo = LZ.corpo; suono('raggio', 30); }   // già colpito: il raggio resta sul primo punto e le crepe riprendono da dove erano
   }
 }
 /* dopo la posa: braccio destro teso verso il mirino, palmo rivolto al bersaglio; poi raggio, bagliori e scintille */
 var qW = new Q4(), qP = new Q4(), qA2 = new Q4(), qD2 = new Q4(), qBu = new Q4(), dirB = new V3(), poloA = new V3();
 /* forza del raggio: cresce mentre il mondo colpito si crepa (4.42) */
-function forza(){ return LZ.colpo && LZ.colpo.fr.fase === 'crepe' ? clamp01(LZ.colpo.fr.t / FR_T.crepe) : LZ.colpo ? 1 : 0; }
+function forza(){ return LZ.colpo && LZ.colpo.fr.fase === 'crepe' ? clamp01(LZ.colpo.fr.k || 0) : LZ.colpo ? 1 : 0; }
 /* scintille rosse e bianche dal punto p del mondo cc (q quante, vel = quanto veloci); dalla 4.43 da lontano sono più grandi, così sullo
    schermo restano di un pixel o due invece di sparire */
 function scintilleColpo(cc, p, q, fo, vel){
@@ -2239,7 +2254,7 @@ function miraBraccio(dt){
     var tl = LZ.t < 0 ? 1 : LZ.t, x = clamp01((tl - LASER_ARMA) / LASER_SLANCIO), sl = 1 - Math.pow(1 - x, 3);
     var arma = LZ.t < 0 ? 0 : ss(0, LASER_ARMA * 0.7, tl) * (1 - sl);
     var bu = PIL.parti.busto;
-    var giro = lato * (0.32 * arma - 0.09 * sl * (1 - ss(LASER_CARICA, LASER_CARICA + 0.35, tl))) * w;
+    var giro = lato * (0.55 * arma - 0.09 * sl * (1 - ss(LASER_CARICA, LASER_CARICA + 0.35, tl))) * w;
     if (Math.abs(giro) > 1e-4){ bu.quaternion.multiply(qBu.setFromAxisAngle(tmp3.set(0, 1, 0), giro)); PIL.root.updateMatrixWorld(true); }
     mI.copy(bu.matrixWorld).invert();
     dirB.copy(LZ.mira).applyMatrix4(mI).sub(C.h).normalize();
@@ -2250,8 +2265,8 @@ function miraBraccio(dt){
     qD.copy(qA).invert().multiply(qB);
     /* braccio carico: mano davanti alla spalla, un poco in basso e verso il mirino; gomito indietro, in fuori e in basso */
     if (sl < 1){
-      tmp.copy(C.h).addScaledVector(dirB, L * 0.16); tmp.x -= lato * L * 0.06; tmp.y -= L * 0.14; tmp.z -= L * 0.1;
-      poloA.set(lato * 0.45, -0.35, -1);
+      tmp.copy(C.h).addScaledVector(dirB, L * 0.06); tmp.x -= lato * L * 0.03; tmp.y -= L * 0.1; tmp.z -= L * 0.24;   // 4.47: mano più indietro, quasi sulla spalla
+      poloA.set(lato * 0.4, -0.2, -1);
       ik2(C, tmp, poloA, qA2, qB, 0.02);
       qD2.copy(qA2).invert().multiply(qB);
       qA.copy(qA2).slerp(qA, sl); qD.copy(qD2).slerp(qD, sl);
@@ -2338,14 +2353,14 @@ function colpisci(c, punto){
   f.colpoO.copy(punto); f.mesh.worldToLocal(f.colpoO);
   tmp.copy(f.colpoO).normalize(); f.u.uColpoO.value.copy(tmp); f.u.uCrepa.value.set(tmp.x, tmp.y, tmp.z, 0);
   f.colpoO.copy(tmp).multiplyScalar(1.0);   // il punto colpito sulla sfera di raggio 1 (ruota col mondo)
-  f.fase = 'crepe'; f.t = 0; f.esp = 0; f.giro = 0; c.rotto = false;
+  f.fase = 'crepe'; f.t = 0; f.k = 0; f.prova = false; f.esp = 0; f.giro = 0; c.rotto = false;
   f.M.sfera.visible = false; f.mesh.visible = true;
   ROTTE.indexOf(c) < 0 && ROTTE.push(c);
   /* 4.43: botta del primo contatto (lampo più forte, getto di scintille veloci); il suono del colpo cala con la distanza.
      Il punto si rifà da colpoO: «punto» può essere un vettore di lavoro già cambiato qui sopra (rompi() delle prove passa tmp) */
   var pw = lv1.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld);
   LZ.botto = 1; scintilleColpo(c, pw, 60, 0.4, 1.7);
-  suono('colpo', clamp(2.2 / Math.max(camera.position.distanceTo(pw), 0.3), 0.3, 1)); suono('raggio', FR_T.crepe);
+  suono('colpo', clamp(2.2 / Math.max(camera.position.distanceTo(pw), 0.3), 0.3, 1)); suono('raggio', 30);
 }
 function frantuma(c){
   var f = c.fr; f.fase = 'sospesi'; f.t = 0; c.rotto = true;
@@ -2375,15 +2390,19 @@ function aggiornaRotture(dt){
   for (var i = ROTTE.length - 1; i >= 0; i--){
     var c = ROTTE[i], f = c.fr, u = f.u; f.t += dt;
     var colpito = LZ.colpo === c && LZ.k > 0.05;
-    u.uColpo.value.w = c.r * (0.07 + 0.06 * (colpito ? LZ.k : 0) + (f.fase === 'crepe' ? 0.16 * clamp01(f.t / FR_T.crepe) : 0));   // la macchia rovente si allarga (4.42)
+    u.uColpo.value.w = c.r * (0.07 + 0.06 * (colpito ? LZ.k : 0) + (f.fase === 'crepe' ? 0.16 * clamp01(f.k) : 0));   // la macchia rovente si allarga (4.42)
     if (colpito){ tmp.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld); u.uColpo.value.x = tmp.x; u.uColpo.value.y = tmp.y; u.uColpo.value.z = tmp.z; }
     u.uColpoF.value += ((colpito ? 1 : 0) - u.uColpoF.value) * smorza(colpito ? 12 : 1.5, dt);
     if (f.fase === 'crepe'){
-      var k = f.t / FR_T.crepe;
+      /* 4.47: le crepe crescono solo mentre il raggio è sul mondo; senza raggio si richiudono e il mondo torna intero */
+      var cresce = colpito || f.prova;   // f.prova: rompi() delle prove, si rompe senza raggio
+      f.k = clamp01((f.k || 0) + (cresce ? dt / FR_T.crepe : -dt / FR_RAFFREDDA_CREPE));
+      if (!cresce && f.k <= 0){ rimetti(c); continue; }
+      var k = f.k;
       u.uCrepa.value.w = 3.6 * Math.pow(ss(0, 1, k), 0.8);
       u.uCalore.value = 0.4 + 1.2 * k;
       u.uEsp.value = RIDOTTO ? 0 : 0.006 * k * k * Math.sin(f.t * 63);   // il mondo trema
-      if (f.t >= FR_T.crepe) frantuma(c);
+      if (f.k >= 1) frantuma(c);
     } else if (f.fase === 'sospesi'){
       var t = f.t, kk = 1 - Math.exp(-t * 5);
       f.esp = FR_ESP * kk + FR_DERIVA * t; f.giro = 0.75 * (1 - Math.exp(-t * 3)) + 0.1 * t;
@@ -2435,7 +2454,7 @@ function rimetti(c){
 }
 /* uscendo dal gioco: tutti i mondi interi, raggio spento */
 function laserVia(){
-  ROTTE.slice().forEach(rimetti); LZ.t = -1; LZ.k = 0; LZ.braccio = 0; LZ.colpo = null; raggio.visible = false;
+  ROTTE.slice().forEach(rimetti); LZ.t = -1; LZ.k = 0; LZ.braccio = 0; LZ.colpo = null; LZ.tiene = false; raggio.visible = false; fermaSuonoRaggio();
   LZ.fronte = 0; LZ.arrivato = false; LZ.botto = 0; LM.lampo = 0; LM.lampoC = null; lampi.visible = false;
   for (var j = 0; j < NLM; j++) lmC.array[j * 4 + 3] = 0; lmC.needsUpdate = true;
   for (var i = 0; i < NL; i++){ PL.vita[i] = 0; lS.array[i] = 0; } lS.needsUpdate = true; scheggeL.visible = false;
@@ -2637,7 +2656,7 @@ window.__gioco = {
   volo: function(){ return AUTO.volo ? { verso: AUTO.volo.c.id, t: +AUTO.volo.t.toFixed(2), crociera: AUTO.volo.crociera, giu: AUTO.volo.giu, libera: !!AUTO.volo.libera } : null; },
   /* laser (4.41): spara() come F; rompi(id) rompe subito un mondo (come se fosse stato colpito); rotture() = fasi in corso */
   spara: function(){ return spara(); },
-  rompi: function(id){ var c = PER_ID[id]; if (!c || !c.fr) return false; c.fr.mesh.updateMatrixWorld(true); colpisci(c, tmp.copy(CAM.pos).sub(c.c).setLength(c.r).add(c.c)); LZ.colpo = null; return true; },
+  rompi: function(id){ var c = PER_ID[id]; if (!c || !c.fr) return false; c.fr.mesh.updateMatrixWorld(true); colpisci(c, tmp.copy(CAM.pos).sub(c.c).setLength(c.r).add(c.c)); LZ.colpo = null; c.fr.prova = true; return true; },
   rotture: function(){ return ROTTE.map(function(c){ return { id: c.id, fase: c.fr.fase, t: +c.fr.t.toFixed(2), rotto: !!c.rotto }; }); },
   mirino: function(){ var c = punta(); return c ? c.id : null; },
   /* 4.43: gira la visuale verso il mondo id (chiamarla più volte, aspettando qualche fotogramma): alla fine il mondo sta dx, dy pixel

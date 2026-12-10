@@ -676,6 +676,13 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.47 — 10/12/2026
+- **Laser, carica più ampia** (richiesta di Mark): la carica dura 0,55 s invece di 0,3 (`LASER_ARMA`). La mano va più indietro, quasi sulla spalla; il gomito va più indietro; il busto gira di più. Poi lo slancio (0,1 s) e il raggio.
+- **Laser, si può smettere** (richiesta di Mark): il raggio resta acceso finché tieni premuto F o il tasto del mouse. Quando lasci, si spegne (con un colpo secco dura almeno 0,3 s, `LASER_MIN`).
+- Le crepe del mondo crescono solo mentre il raggio lo colpisce: servono 3 s di raggio continuo per frantumarlo. Se smetti prima, le crepe si richiudono in 1,6 s (`FR_RAFFREDDA_CREPE`) e il mondo torna intero. Se lo colpisci di nuovo prima, le crepe riprendono da dove erano.
+- Il suono del raggio sul mondo si spegne quando smetti. La guida dei tasti dice «tieni premuto».
+- Controllato nella sintassi, non ancora provato nel browser.
+
 ### 4.46 — 10/12/2026
 - **Laser, carica e slancio del braccio** (richiesta di Mark): con F o clic il pilota prima piega il braccio destro e porta il gomito indietro per caricare il colpo (0,3 s, `LASER_ARMA`); il busto gira e porta indietro la spalla; il palmo si accende piano. Poi distende il braccio di scatto verso il mirino (0,09 s, `LASER_SLANCIO`) e il busto torna avanti: il raggio parte a braccio teso.
 - Suoni: un soffio che sale durante la carica (`arma`); il suono del laser parte con il raggio, non più con il tasto.
