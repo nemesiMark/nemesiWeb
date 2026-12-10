@@ -676,6 +676,13 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.53 — 11/12/2026
+- **Laser anche a terra** (richiesta di Mark): ora si spara anche dopo l'atterraggio su un mondo, camminando o fermi. Non si spara mentre si carica il decollo e nella posa su un ginocchio.
+- Il mondo su cui si sta non si rompe (si cadrebbe dentro): se il mirino punta il suolo, il raggio si ferma lì. Gli altri mondi si colpiscono come in volo; l'aiuto alla mira ignora il mondo sotto i piedi.
+- Nella guida dei tasti: «Laser, tieni premuto» (prima «Laser in volo»).
+- `mondi/gioco.js?v=19`, `mondi/mondi.js?v=33`.
+- Non ancora provato dal vero: da provare da Mark.
+
 ### 4.52 — 10/12/2026
 - **Suoni nuovi del laser** (richiesta di Mark). Braccio che si arma: fischio che sale e si taglia netto quando parte il raggio. Partenza del raggio: «zap» che scende, con un colpo basso. Raggio acceso: ronzio basso che pulsa, con un canto acuto che vibra e un crepitio; mentre il mondo si crepa il ronzio si apre e diventa più brillante. Raggio che tocca il mondo: sfrigolio e tonfo, più piano da lontano.
 - Quando si smette di sparare, le sorgenti del raggio si fermano subito (prima restavano accese, senza volume, fino a 30 s).

@@ -1551,7 +1551,7 @@ var hud = (function(){
     '<div class="gm-msg" role="status" aria-live="polite"></div>' +
     '<div class="gm-tasti"><span><kbd>Spazio</kbd><em>Propulsori</em></span><span><kbd>W</kbd><kbd>S</kbd><em>Avanti, indietro</em></span><span><kbd>A</kbd><kbd>D</kbd><em>Gira</em></span>' +
       '<span><kbd>⇧</kbd><em>Turbo</em></span><span><kbd>C</kbd><em>Scendi</em></span><span><kbd>E</kbd><em>Interagisci</em></span><span><kbd>V</kbd><em>Volo manuale o automatico</em></span>' +
-      '<span><kbd>Clic</kbd><em>Visuale col mouse</em></span>' + (MOBILE ? '' : '<span><kbd>F</kbd><em>Laser in volo, tieni premuto (anche col clic)</em></span>') + '<span><kbd>Esc</kbd><em>Esci</em></span></div>' +
+      '<span><kbd>Clic</kbd><em>Visuale col mouse</em></span>' + (MOBILE ? '' : '<span><kbd>F</kbd><em>Laser, tieni premuto (anche col clic)</em></span>') + '<span><kbd>Esc</kbd><em>Esci</em></span></div>' +
     '<div class="gm-aiuto"><kbd>H</kbd></div>' +
     '<div class="gm-tocco"><div class="gm-leva" aria-label="Direzioni"><i></i></div>' +
       '<div class="gm-pul"><button class="gm-b grande" type="button" data-t="su" aria-label="Propulsori">' + SU_ + '<path d="M12 19V5M5 12l7-7 7 7"/></svg></button>' +
@@ -2194,8 +2194,8 @@ function bagliore(i, p, col, s, a){
   lC.array[i * 4] = col.x; lC.array[i * 4 + 1] = col.y; lC.array[i * 4 + 2] = col.z; lC.array[i * 4 + 3] = a; lS.array[i] = a > 0.001 ? s : 0;
 }
 
-/* sparare: solo in volo, a gioco attivo, senza pannelli */
-function puoSparare(){ return LASER && stato === 'gioco' && !pannello && !terra && carica < 0 && PIL.pronto; }
+/* sparare: a gioco attivo, senza pannelli; dalla 4.53 anche a terra (non mentre carica il decollo né nella posa su un ginocchio) */
+function puoSparare(){ return LASER && stato === 'gioco' && !pannello && carica < 0 && eroeK < 0.25 && PIL.pronto; }
 function spara(){
   if (!puoSparare() || LZ.t >= 0 || orologio < LZ.pausa) return false;
   LZ.t = 0; LZ.colpo = null; LZ.fronte = 0; LZ.arrivato = false; LZ.botto = 0; LZ.vuotoK = LZ.corpo ? 0 : 1; LZ.tiene = true; LZ.basta = false; suono('arma'); hud.laser(null, true);
@@ -2216,7 +2216,7 @@ function punta(){
     if (b < oltre * 0.6) continue;   // dietro la camera o fra la camera e il pilota
     if (q > r * r){
       var gap = (Math.sqrt(q) - r) / b;   // radianti fra il centro dello schermo e il bordo del mondo
-      if (gap < bg){ bg = gap; quasi = c; }
+      if (gap < bg && !(terra && c === terraC)){ bg = gap; quasi = c; }   // 4.53: niente aiuto alla mira verso il mondo su cui si sta
       continue;
     }
     var tt = b - Math.sqrt(r * r - q); if (tt < oltre * 0.6 || tt >= bt) continue;
@@ -2224,6 +2224,8 @@ function punta(){
     best = c; bt = tt;
   }
   LZ.aiuto = false;
+  /* 4.53: a terra il mondo su cui si sta non si rompe (si cadrebbe dentro): il raggio si ferma sul suolo, come nel vuoto */
+  if (best && terra && best === terraC){ LZ.mira.copy(o).addScaledVector(d, bt); LZ.corpo = null; return null; }
   if (best){ LZ.mira.copy(o).addScaledVector(d, bt); LZ.corpo = best; return best; }
   if (quasi){
     /* il punto della sfera più vicino alla linea del mirino, girato un poco verso la camera: si vede e il raggio non lo prende di taglio */
@@ -2244,7 +2246,7 @@ function laser(dt){
   /* 4.49: il raggio segue sempre il mirino, anche sul mondo colpito (prima restava fermo sul primo punto). Se il mirino lascia il mondo,
      il mondo si raffredda e il raggio va dove punta il mirino: nel vuoto o su un altro mondo, che comincia a creparsi */
   if (LZ.t >= 0 && LZ.colpo && LZ.arrivato && LZ.corpo !== LZ.colpo){ LZ.colpo = null; fermaSuonoRaggio(); }
-  hud.laser(su && stato === 'gioco' && !pannello && !terra ? c || false : undefined, LZ.t >= 0);
+  hud.laser(su && stato === 'gioco' && !pannello ? c || false : undefined, LZ.t >= 0);
   /* il braccio si alza mentre si spara; il pilota si gira verso il mirino */
   LZ.braccio += ((LZ.t >= 0 ? 1 : 0) - LZ.braccio) * smorza(LZ.t >= 0 ? 16 : 4, dt);
   if (LZ.t >= 0){
