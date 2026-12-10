@@ -1823,7 +1823,7 @@ function suono(n, x){
     case 'laser': soffio(0.14, 600, 4200, 0.07, 'bandpass'); nota(1760, 0.12, 'sine', 0.04, 0, 3520); nota(92, 1.0, 'sawtooth', 0.08, 0.1, 80);
       nota(740, 0.95, 'square', 0.02, 0.1, 620); soffio(1.0, 3000, 2200, 0.09, 'bandpass', 0.1); break;
     case 'raggio': var dr = x || 3; nota(70, dr, 'sawtooth', 0.07, 0, 140); nota(523, dr, 'square', 0.018, 0, 1046); soffio(dr, 900, 5200, 0.1, 'bandpass'); break;   // raggio che resta sul mondo (4.42)
-    case 'colpo': soffio(0.8, 4000, 7000, 0.06, 'highpass'); nota(180, 0.7, 'sawtooth', 0.04, 0, 120); break;
+    case 'colpo': var cv = x || 1; soffio(0.8, 4000, 7000, 0.06 * cv, 'highpass'); nota(180, 0.7, 'sawtooth', 0.04 * cv, 0, 120); nota(62, 0.45, 'sine', 0.22 * cv, 0, 34); break;   // 4.43: col tonfo, più piano da lontano
     case 'frantuma': var fv = x || 1; nota(46, 2.8, 'sine', 0.6 * fv, 0, 24); nota(92, 1.4, 'triangle', 0.22 * fv, 0, 38);
       soffio(3.0, 2400, 70, 0.6 * fv, 'lowpass'); soffio(1.4, 6000, 1500, 0.14 * fv, 'highpass', 0.05); break;
     case 'ricompone': soffio(2.3, 80, 2200, 0.14, 'lowpass'); [261.63, 392, 523.25, 783.99].forEach(function(f, i){ nota(f, 1.3, 'triangle', 0.05, 1.5 + i * 0.12); });
@@ -1838,9 +1838,17 @@ function suono(n, x){
    intorno al nucleo acceso, poi tornano al loro posto e il mondo si ricompone (le crepe si spengono piano). Vale per tutti i mondi.
    I pezzi si fanno al caricamento (pezziGeo) dalla sfera di ogni mondo, divisa in FR_PEZZI celle sulla sfera (Voronoi con i bordi mossi):
    ogni pezzo è la sua parte di superficie più le pareti che scendono a una punta verso il centro. Si muovono nello shader dei pianeti
-   (VS_PIANETA e FS_PIANETA di mondi.js con FRANTUMA), con gli stessi uniform del mondo intero più i loro. */
+   (VS_PIANETA e FS_PIANETA di mondi.js con FRANTUMA), con gli stessi uniform del mondo intero più i loro.
+   Dalla 4.43 il raggio arriva a qualunque distanza: aiuto alla mira per i mondi piccoli e lontani (punta), punta del raggio che corre
+   dal palmo al bersaglio (il colpo arriva con lei), raggio misurato anche in pixel (da lontano resta nitido e non sfarfalla), lampi
+   con la striscia anamorfica disegnati in pixel (palmo, punta e punto colpito, mondo che si frantuma), scintille che non spariscono da lontano. */
 var LASER = !MOBILE;
-var LASER_PORTATA = 6;          // fin dove arriva il raggio (dal pilota); i mondi stanno a 4–5 dal centro
+var LASER_PORTATA = 400;        // fin dove arriva il raggio (dal pilota): dalla 4.43 in pratica tutto il cielo (prima 6: i mondi lontani non si prendevano)
+var LASER_VUOTO = 60;           // senza un mondo nel mirino il raggio corre nello spazio fin qui e sfuma
+var LASER_AIUTO = 18;           // aiuto alla mira (pixel): se il centro dello schermo non tocca un mondo, vale quello col bordo dentro il cerchio del mirino
+var LASER_VEL = 90;             // velocità della punta del raggio (al secondo): parte dal palmo e il colpo arriva con lei...
+var LASER_VIAGGIO = 0.3;        // ...ma mai in più di questi secondi, anche verso i mondi lontanissimi
+var LASER_PX = 5;               // da lontano il raggio non è mai più sottile di questi pixel (metà larghezza); l'anima bianca mai sotto un pixel
 var LASER_DUR = 1.15;           // durata di un colpo (secondi): carica, raggio pieno, spegnimento
 var LASER_CARICA = 0.12;        // il palmo si accende prima che parta il raggio
 var LASER_PAUSA = 0.3;          // fra un colpo e l'altro
@@ -1850,7 +1858,12 @@ var FR_ESP = 1.35;              // di quanto si allontanano i pezzi nel colpo (r
 var FR_DERIVA = 0.08;
 var LASER_COL = '#FF1E14';      // colore del raggio (4.42: rosso)
 var NUCLEO = { centro: '#CDFD67', portfolio: '#FF9A50', studio: '#FF6A1E', tool: '#B8FF5A', contatti: '#4FF0E4', area: '#FF5A10', bio: '#B98CFF' };
-var LZ = { colLin: api.lin(LASER_COL).multiplyScalar(2.4), t: -1, pausa: -1, k: 0, braccio: 0, scossa: 0, mira: new V3(), da: new V3(), a: new V3(), dir: new V3(), corpo: null, punto: new V3(), colpo: null, flash: 0, palmo: null, rc: new THREE.Raycaster(), c0: new THREE.Vector2() };
+var LZ = { colLin: api.lin(LASER_COL).multiplyScalar(2.4), t: -1, pausa: -1, k: 0, braccio: 0, scossa: 0, mira: new V3(), da: new V3(), a: new V3(), dir: new V3(), corpo: null, punto: new V3(), colpo: null, flash: 0, palmo: null, rc: new THREE.Raycaster(), c0: new THREE.Vector2(),
+  /* 4.43: punta che corre (fronte = distanza dal palmo, lungo = lunghezza del raggio), mondo preso con l'aiuto alla mira, raggio nel vuoto (0..1), botta del primo contatto */
+  fronte: 0, lungo: 1, arrivato: false, aiuto: false, vuotoK: 1, botto: 0 };
+var lv1 = new V3(), lv2 = new V3(), lv3 = new V3();   // vettori di lavoro del laser
+/* radianti per pixel CSS al centro dello schermo (per misurare in pixel il raggio, i lampi e l'aiuto alla mira) */
+function pxA(){ return 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, api.schermo().H); }
 var ROTTE = [];
 
 /* geometria dei pezzi di una sfera (SphereGeometry di Three: stesse UV, così le texture restano al loro posto) */
@@ -2001,30 +2014,95 @@ function creaRottura(c){
 }
 var GEO_BB = new THREE.PlaneGeometry(2, 2);
 
-/* il raggio: nastro rivolto alla camera fra il palmo e il punto colpito, mai più sottile di qualche pixel; anima bianca e rosa, alone rosso
-   largo che pulsa (4.42); uFor cresce mentre il mondo si crepa */
-var geoRaggio = new THREE.PlaneGeometry(2, 1, 1, 24); geoRaggio.translate(0, 0.5, 0);
+/* il raggio: nastro rivolto alla camera fra il palmo e la punta; anima bianca e rosa, alone rosso largo che pulsa (4.42); uFor cresce
+   mentre il mondo si crepa. Dalla 4.43, come nei giochi fatti bene, il raggio è misurato anche in pixel (uPxA = radianti per pixel):
+   vicino al pilota è largo uLarg (mondo), lontano mai sotto LASER_PX pixel e l'anima mai sotto un pixel; onde, spirale e impulsi che
+   scorrono verso il bersaglio si spengono dove diventerebbero più fitti di qualche pixel (fwidth), così da lontano non sfarfallano.
+   uFronte = fin dove è arrivata la punta (0..1), con la sua testa accesa finché non arriva (uArr); uVuoto = senza bersaglio sfuma nello spazio */
+var geoRaggio = new THREE.PlaneGeometry(2, 1, 1, 48); geoRaggio.translate(0, 0.5, 0);
 var raggio = new THREE.Mesh(geoRaggio, new THREE.ShaderMaterial({
-  uniforms: { uDa: U(new V3()), uA: U(new V3()), uLarg: U(0.05), uPx: U(0.0075), uK: U(0), uTempo: U(0), uCol: U(api.lin(LASER_COL)), uFor: U(0) },
+  uniforms: { uDa: U(new V3()), uA: U(new V3()), uLarg: U(0.05), uPxA: U(0.001), uMinPx: U(LASER_PX), uK: U(0), uTempo: U(0), uCol: U(api.lin(LASER_COL)), uFor: U(0),
+    uFronte: U(1), uArr: U(1), uVuoto: U(0) },
   vertexShader: [
-    'uniform vec3 uDa; uniform vec3 uA; uniform float uLarg; uniform float uPx; uniform float uK; uniform float uTempo; uniform float uFor; varying vec2 vQ; varying float vL;',
-    'void main(){ vec3 p = mix(uDa, uA, position.y); vec3 ax = uA - uDa; float L = length(ax); ax /= max(L, 1e-5);',
-    '  vec3 lato = normalize(cross(ax, normalize(cameraPosition - p)) + 1e-6);',
-    '  float d = length(cameraPosition - p); float larg = max(uLarg * (0.55 + 0.45 * uK), uPx * d) * (1.0 + 0.6 * smoothstep(0.85, 1.0, position.y));',
-    '  larg *= (1.0 + 0.35 * uFor) * (1.0 + 0.1 * sin(position.y * L * 60.0 - uTempo * 50.0) + 0.06 * sin(uTempo * 37.0));',
-    '  vQ = vec2(position.x, position.y); vL = L; gl_Position = projectionMatrix * viewMatrix * vec4(p + lato * position.x * larg, 1.0); }'].join('\n'),
+    'uniform vec3 uDa; uniform vec3 uA; uniform float uLarg; uniform float uPxA; uniform float uMinPx; uniform float uK; uniform float uTempo; uniform float uFor; uniform float uFronte;',
+    'varying vec2 vQ; varying float vS; varying float vPx; varying float vL;',
+    'void main(){ vec3 ax = uA - uDa; float L = length(ax); ax /= max(L, 1e-5);',
+    '  float s = position.y * position.y * uFronte * L; vec3 p = uDa + ax * s;',   // s = distanza dal palmo lungo il raggio (tratti più fitti vicino al palmo, dove il raggio è grande sullo schermo)
+    '  vec3 vc = cameraPosition - p; float d = max(length(vc), 1e-4);',
+    '  vec3 lato = cross(ax, vc / d); float ll = length(lato); lato = ll > 1e-6 ? lato / ll : vec3(0.0, 1.0, 0.0);',
+    '  float wpp = d * uPxA;',   // quanto mondo sta in un pixel a questa distanza
+    /* visto di punta (il raggio va verso il mirino, quasi lungo lo sguardo) l'alone largo diventerebbe un disco che copre il bersaglio:
+       la larghezza del mondo scende fino al 45 %; ll = seno dell'angolo fra raggio e sguardo */
+    '  float punta = mix(0.45, 1.0, smoothstep(0.15, 0.7, ll));',
+    '  float larg = max(uLarg * punta * (0.55 + 0.45 * uK) * (1.0 + 0.35 * uFor) * (1.0 + 0.06 * sin(uTempo * 37.0)), uMinPx * wpp);',
+    '  larg *= mix(0.4, 1.0, smoothstep(0.0, 0.07, s));',   // esce stretto dal palmo e si apre subito
+    '  vQ = position.xy; vS = s; vPx = larg / wpp; vL = L;',
+    '  gl_Position = projectionMatrix * viewMatrix * vec4(p + lato * position.x * larg, 1.0); }'].join('\n'),
   fragmentShader: [
-    'uniform float uK; uniform float uTempo; uniform vec3 uCol; uniform float uFor; varying vec2 vQ; varying float vL;',
-    'void main(){ float x = vQ.x; float y = vQ.y;',
-    '  float onde = 0.7 + 0.3 * sin(y * vL * 90.0 - uTempo * 70.0) * sin(y * vL * 23.0 - uTempo * 31.0);',
-    '  float spirale = 0.5 + 0.5 * sin(y * vL * 140.0 - uTempo * 90.0 + x * 6.0);',
-    '  float anima = exp(-x * x * 70.0), mezzo = exp(-x * x * 14.0) * (0.8 + 0.4 * spirale), alone = exp(-x * x * 3.0) * onde;',
-    '  float capi = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.985, 1.0, y) * 0.3);',
-    '  vec3 c = vec3(1.0, 0.9, 0.85) * anima * 9.0 + uCol * (alone * (3.6 + 2.0 * uFor) + mezzo * 4.5 + anima * 3.0);',
-    '  gl_FragColor = vec4(c * uK * capi, 1.0); }'].join('\n'),
-  blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide
+    'uniform float uK; uniform float uTempo; uniform vec3 uCol; uniform float uFor; uniform float uFronte; uniform float uArr; uniform float uVuoto;',
+    'varying vec2 vQ; varying float vS; varying float vPx; varying float vL;',
+    /* 1 se l'onda (w radianti per unità del mondo) è larga almeno 7 pixel sullo schermo, 0 sotto i 2,5 pixel */
+    'float lod(float w, float spp){ return smoothstep(2.5, 7.0, 6.2832 / max(w * spp, 1e-6)); }',
+    'void main(){ float x = vQ.x, ax = abs(x), spp = max(fwidth(vS), 1e-6);',
+    '  float onde = 0.7 + 0.3 * lod(90.0, spp) * sin(vS * 90.0 - uTempo * 70.0) * sin(vS * 23.0 - uTempo * 31.0);',
+    '  float spirale = 0.5 + 0.5 * lod(140.0, spp) * sin(vS * 140.0 - uTempo * 90.0 + x * 6.0);',
+    '  float imp = lod(16.0, spp) * pow(max(0.5 + 0.5 * sin(vS * 16.0 - uTempo * 55.0), 0.0), 8.0);',   // impulsi di energia che corrono verso il bersaglio
+    '  float xw = ax * (1.0 + 0.1 * lod(60.0, spp) * sin(vS * 60.0 - uTempo * 50.0));',     // il raggio respira lungo la sua lunghezza
+    '  float cA = max(0.12, 1.1 / vPx), cM = max(0.27, 2.4 / vPx);',                       // anima almeno 1 pixel, parte rosa almeno 2
+    '  float anima = exp(-xw * xw / (cA * cA)), mezzo = exp(-xw * xw / (cM * cM)) * (0.8 + 0.4 * spirale);',
+    '  float alone = exp(-xw * xw * 3.0) * onde * (1.0 - smoothstep(0.7, 1.0, ax)) * mix(1.0, 0.45, smoothstep(25.0, 90.0, vPx));',   // vicino alla camera l'alone è più tenue
+    '  vec3 c = vec3(1.0, 0.9, 0.85) * anima * (9.0 + 5.0 * imp) + uCol * (alone * (3.6 + 2.0 * uFor) + mezzo * (4.5 + 3.0 * imp) + anima * 3.0);',
+    '  float testa = (1.0 - uArr) * exp(-max(uFronte * vL - vS, 0.0) / (12.0 * spp));',    // la testa della punta che corre (12 pixel di scia)
+    '  c += (vec3(1.0, 0.85, 0.8) * anima * 4.0 + uCol * (mezzo * 3.5 + alone * 1.2)) * testa;',
+    '  float sfuma = smoothstep(0.0, 0.025, vS) * mix(1.0, 1.0 - smoothstep(0.08, 1.0, vS / max(vL, 1e-3)), uVuoto);',
+    '  gl_FragColor = vec4(c * uK * sfuma, 1.0); }'].join('\n'),
+  blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide, extensions: { derivatives: true }
 }));
 raggio.frustumCulled = false; raggio.visible = false; raggio.renderOrder = 9; scene.add(raggio);
+
+/* lampi del laser (4.43): bagliori misurati in pixel dello schermo (da lontano si vedono come da vicino) con la striscia orizzontale delle
+   lenti anamorfiche dei film; si disegnano sopra la scena e si spengono quando un mondo li copre (copertoPunto).
+   0 = palmo, 1 = punta del raggio e poi punto colpito, 2 = mondo che si frantuma. aS = raggio del bagliore e mezza striscia (pixel), forza della striscia */
+var NLM = 3, LM = { vis: [1, 0, 0], lampo: 0, lampoC: null };
+var geoLm = new THREE.InstancedBufferGeometry();
+geoLm.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geoLm.setIndex([0, 1, 2, 0, 2, 3]);
+var lmP = new THREE.InstancedBufferAttribute(new Float32Array(NLM * 3), 3), lmC = new THREE.InstancedBufferAttribute(new Float32Array(NLM * 4), 4), lmS = new THREE.InstancedBufferAttribute(new Float32Array(NLM * 3), 3);
+[lmP, lmC, lmS].forEach(function(a){ a.setUsage(THREE.DynamicDrawUsage); });
+geoLm.setAttribute('aP', lmP); geoLm.setAttribute('aC', lmC); geoLm.setAttribute('aS', lmS); geoLm.instanceCount = NLM;
+var lampi = new THREE.Mesh(geoLm, new THREE.ShaderMaterial({
+  uniforms: { uRis: U(new THREE.Vector2(1440, 900)) },
+  vertexShader: [
+    'attribute vec3 aP; attribute vec4 aC; attribute vec3 aS; uniform vec2 uRis; varying vec2 vPx; varying vec4 vC; varying vec3 vS;',
+    'void main(){ vec4 c = projectionMatrix * viewMatrix * vec4(aP, 1.0); vec2 ext = vec2(max(aS.x * 3.0, aS.y), aS.x * 3.0);',
+    '  vPx = position.xy * ext; vC = aC; vS = aS; c.xy += position.xy * ext * 2.0 / uRis * c.w;',
+    '  gl_Position = aC.a < 1e-4 || c.w < 1e-4 ? vec4(2.0, 2.0, 2.0, 1.0) : c; }'].join('\n'),
+  fragmentShader: [
+    'varying vec2 vPx; varying vec4 vC; varying vec3 vS;',
+    'void main(){ float r = length(vPx) / max(vS.x, 1e-3);',
+    '  float alone = exp(-r * r * 1.6) * 0.9 + exp(-r * 1.3) * 0.22, nucleo = exp(-r * r * 7.0) * 2.0;',
+    '  float sy2 = vPx.y * vPx.y, lungo = pow(max(1.0 - abs(vPx.x) / max(vS.y, 1.0), 0.0), 2.4);',
+    '  float striscia = (exp(-sy2 * 0.9) + exp(-sy2 * 0.05) * 0.2) * lungo * vS.z;',
+    '  vec2 e = abs(vPx) / vec2(max(vS.x * 3.0, vS.y), vS.x * 3.0); float bordo = 1.0 - smoothstep(0.85, 1.0, max(e.x, e.y));',
+    '  vec3 col = vC.rgb * (alone + striscia) + vec3(1.0, 0.92, 0.88) * (nucleo + striscia * 0.35 * exp(-sy2 * 2.5));',
+    '  gl_FragColor = vec4(col * vC.a * bordo, 1.0); }'].join('\n'),
+  blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true
+}));
+lampi.frustumCulled = false; lampi.renderOrder = 10; lampi.visible = false; scene.add(lampi);
+function lampo(i, p, col, a, rPx, lPx, str){
+  lmP.array[i * 3] = p.x; lmP.array[i * 3 + 1] = p.y; lmP.array[i * 3 + 2] = p.z;
+  lmC.array[i * 4] = col.x; lmC.array[i * 4 + 1] = col.y; lmC.array[i * 4 + 2] = col.z; lmC.array[i * 4 + 3] = a;
+  lmS.array[i * 3] = rPx; lmS.array[i * 3 + 1] = lPx; lmS.array[i * 3 + 2] = str;
+}
+/* il segmento da o a p passa dentro un mondo intero (tranne escluso)? Per spegnere i lampi coperti e per l'aiuto alla mira */
+function copertoPunto(p, o, escluso){
+  var dir = lv3.copy(p).sub(o), dist = dir.length(); if (dist < 1e-4) return false; dir.multiplyScalar(1 / dist);
+  for (var k = 0; k < CORPI.length; k++){
+    var b = CORPI[k]; if (b === escluso || b.rotto) continue;
+    var t = av6.copy(b.c).sub(o).dot(dir); if (t <= 0 || t >= dist) continue;
+    if (av6.copy(o).addScaledVector(dir, t).distanceTo(b.c) < b.r) return true;
+  }
+  return false;
+}
 
 /* schegge, scintille e bagliori del laser: come le particelle del pilota, con un disegno proprio (non tolgono posto allo scarico) */
 var NL = LASER ? 1400 : 4, NLA = 2;   // i primi due: bagliore del palmo, bagliore del colpo
@@ -2068,25 +2146,42 @@ function bagliore(i, p, col, s, a){
 function puoSparare(){ return LASER && stato === 'gioco' && !pannello && !terra && carica < 0 && PIL.pronto; }
 function spara(){
   if (!puoSparare() || LZ.t >= 0 || orologio < LZ.pausa) return false;
-  LZ.t = 0; LZ.colpo = null; suono('laser'); hud.laser(null, true);
+  LZ.t = 0; LZ.colpo = null; LZ.fronte = 0; LZ.arrivato = false; LZ.botto = 0; LZ.vuotoK = LZ.corpo ? 0 : 1; suono('laser'); hud.laser(null, true);
   return true;
 }
-/* dove punta il mirino: il primo mondo intero lungo la linea dal centro dello schermo, entro la portata dal pilota */
+/* dove punta il mirino: il primo mondo intero lungo la linea dal centro dello schermo, a qualunque distanza (entro LASER_PORTATA dal
+   pilota). Dalla 4.43, se la linea non tocca nessun mondo, aiuto alla mira: vale il mondo il cui bordo sta entro LASER_AIUTO pixel
+   dal centro (da lontano i mondi sono piccoli), preso nel punto del lato visibile più vicino al mirino, se nessun altro mondo lo copre */
 var colpoTmp = new V3();
 function punta(){
   LZ.rc.setFromCamera(LZ.c0, camera);
-  var o = LZ.rc.ray.origin, d = LZ.rc.ray.direction, oltre = o.distanceTo(P), best = null, bt = Infinity;
+  var o = LZ.rc.ray.origin, d = LZ.rc.ray.direction, oltre = o.distanceTo(P), best = null, bt = Infinity, quasi = null, bg = LASER_AIUTO * pxA();
   for (var i = 0; i < CORPI.length; i++){
     var c = CORPI[i]; if (c.rotto) continue;
-    tmp.copy(c.c).sub(o); var b = tmp.dot(d), q = tmp.lengthSq() - b * b, r = c.r * 1.01;
-    if (q > r * r) continue;
+    lv1.copy(c.c).sub(o); var b = lv1.dot(d), q = lv1.lengthSq() - b * b, r = c.r * 1.01;
+    if (b < oltre * 0.6) continue;   // dietro la camera o fra la camera e il pilota
+    if (q > r * r){
+      var gap = (Math.sqrt(q) - r) / b;   // radianti fra il centro dello schermo e il bordo del mondo
+      if (gap < bg){ bg = gap; quasi = c; }
+      continue;
+    }
     var tt = b - Math.sqrt(r * r - q); if (tt < oltre * 0.6 || tt >= bt) continue;
     colpoTmp.copy(o).addScaledVector(d, tt); if (colpoTmp.distanceTo(P) > LASER_PORTATA) continue;
     best = c; bt = tt;
   }
-  if (best){ LZ.mira.copy(o).addScaledVector(d, bt); LZ.corpo = best; }
-  else { LZ.mira.copy(o).addScaledVector(d, oltre + LASER_PORTATA); LZ.corpo = null; }
-  return best;
+  LZ.aiuto = false;
+  if (best){ LZ.mira.copy(o).addScaledVector(d, bt); LZ.corpo = best; return best; }
+  if (quasi){
+    /* il punto della sfera più vicino alla linea del mirino, girato un poco verso la camera: si vede e il raggio non lo prende di taglio */
+    var b2 = lv1.copy(quasi.c).sub(o).dot(d);
+    lv1.copy(o).addScaledVector(d, b2).sub(quasi.c).normalize();
+    lv2.copy(o).sub(quasi.c).normalize();
+    lv1.addScaledVector(lv2, 0.45).normalize();
+    colpoTmp.copy(quasi.c).addScaledVector(lv1, quasi.r);
+    if (colpoTmp.distanceTo(P) <= LASER_PORTATA && !copertoPunto(colpoTmp, o, quasi)){ LZ.mira.copy(colpoTmp); LZ.corpo = quasi; LZ.aiuto = true; return quasi; }
+  }
+  LZ.mira.copy(o).addScaledVector(d, LASER_VUOTO); LZ.corpo = null;
+  return null;
 }
 function laser(dt){
   if (!LASER) return;
@@ -2107,15 +2202,30 @@ function laser(dt){
   if (LZ.colpo && LZ.colpo.fr && LZ.colpo.fr.fase === 'crepe' && t > fine - 0.3) LZ.t = t = fine - 0.3;
   LZ.k = t < LASER_CARICA ? 0 : t < LASER_CARICA + 0.07 ? ss(LASER_CARICA, LASER_CARICA + 0.07, t) : 1 - ss(fine - 0.28, fine, t);
   if (t >= fine){ LZ.t = -1; LZ.k = 0; LZ.pausa = orologio + LASER_PAUSA; return; }
-  /* colpo: il primo mondo preso comincia a rompersi; il raggio resta sul punto colpito */
-  if (LZ.k > 0.5 && !LZ.colpo && LZ.corpo && LZ.corpo.fr && !LZ.corpo.rotto){
+  /* 4.43: dopo la carica la punta corre dal palmo al bersaglio (LASER_VEL, mai più di LASER_VIAGGIO secondi): il colpo arriva con lei */
+  LZ.lungo = Math.max(LZ.mira.distanceTo(P), 1e-3);
+  if (t >= LASER_CARICA && !LZ.arrivato){ LZ.fronte += Math.max(LASER_VEL, LZ.lungo / LASER_VIAGGIO) * dt; if (LZ.fronte >= LZ.lungo) LZ.arrivato = true; }
+  /* colpo: il primo mondo preso comincia a rompersi; il raggio resta sul punto colpito (anche se il raggio arriva girando sul mondo) */
+  if (LZ.arrivato && !LZ.colpo && LZ.corpo && LZ.corpo.fr && !LZ.corpo.rotto){
     var fa = LZ.corpo.fr.fase;
     if (!fa || fa === 'raffredda') colpisci(LZ.corpo, LZ.mira); else if (fa === 'crepe') LZ.colpo = LZ.corpo;   // già colpito: il raggio resta sul primo punto
   }
 }
 /* dopo la posa: braccio destro teso verso il mirino, palmo rivolto al bersaglio; poi raggio, bagliori e scintille */
 var qW = new Q4(), qP = new Q4();
-function miraBraccio(){
+/* forza del raggio: cresce mentre il mondo colpito si crepa (4.42) */
+function forza(){ return LZ.colpo && LZ.colpo.fr.fase === 'crepe' ? clamp01(LZ.colpo.fr.t / FR_T.crepe) : LZ.colpo ? 1 : 0; }
+/* scintille rosse e bianche dal punto p del mondo cc (q quante, vel = quanto veloci); dalla 4.43 da lontano sono più grandi, così sullo
+   schermo restano di un pixel o due invece di sparire */
+function scintilleColpo(cc, p, q, fo, vel){
+  var n = lv2.copy(p).sub(cc.c).normalize(), kd = clamp(camera.position.distanceTo(p) / 2.5, 1, 14), ka = Math.pow(kd, -0.3);
+  for (var i = 0; i < q; i++){
+    casuale(0.6 * vel); rv.addScaledVector(n, (0.5 + Math.random() * (0.7 + 0.6 * fo)) * vel);
+    var bianca = Math.random() < 0.3;
+    emettiL(lv3.copy(p).addScaledVector(n, 0.004), rv, 0.3 + Math.random() * 0.6, (bianca ? 0.004 : 0.007) * kd, 0.0012 * kd, bianca ? tmp5.set(2.2, 1.6, 1.2) : LZ.colLin, 1.8 * ka, 2.2);
+  }
+}
+function miraBraccio(dt){
   if (!LASER) return;
   if (!LZ.palmo) LZ.palmo = PIL.prop.filter(function(p){ return p.nome === 'palmo.R'; })[0] || null;
   var w = LZ.braccio, pr = LZ.palmo;
@@ -2143,26 +2253,62 @@ function miraBraccio(){
     pr.nodo.getWorldPosition(LZ.da); tmp3.set(0, 1, 0).applyQuaternion(pr.nodo.getWorldQuaternion(qP));
     LZ.da.addScaledVector(tmp3, 0.003);
     if (LZ.colpo){ var f = LZ.colpo.fr; LZ.a.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld); } else LZ.a.copy(LZ.mira);
+    /* 4.43: fin dove è arrivata la punta; senza bersaglio il raggio sfuma nello spazio (si passa piano da un caso all'altro) */
+    var lung = Math.max(LZ.a.distanceTo(LZ.da), 1e-3);
+    LZ.vuotoK += ((LZ.colpo || LZ.corpo ? 0 : 1) - LZ.vuotoK) * smorza(12, dt);
     var ru = raggio.material.uniforms; ru.uDa.value.copy(LZ.da); ru.uA.value.copy(LZ.a); ru.uK.value = LZ.k; ru.uTempo.value = orologio;
-    /* forza del raggio: cresce mentre il mondo colpito si crepa (4.42) */
-    var fo = LZ.colpo && LZ.colpo.fr.fase === 'crepe' ? clamp01(LZ.colpo.fr.t / FR_T.crepe) : LZ.colpo ? 1 : 0;
+    ru.uPxA.value = pxA(); ru.uFronte.value = LZ.arrivato ? 1 : clamp01(LZ.fronte / lung); ru.uArr.value = LZ.arrivato ? 1 : 0; ru.uVuoto.value = LZ.vuotoK;
+    var fo = forza();
     ru.uFor.value = fo;
     raggio.visible = LZ.k > 0.003;
-    var car = LZ.t < LASER_CARICA ? LZ.t / LASER_CARICA : 1;
-    bagliore(0, LZ.da, tmp4.set(3.2, 0.55, 0.4), 0.02 + 0.03 * LZ.k + 0.01 * car * (1 - LZ.k) + 0.006 * Math.sin(orologio * 45), Math.max(car, LZ.k));
-    bagliore(1, LZ.a, tmp4.set(3.4, 0.9, 0.6), (0.08 + 0.1 * fo) * (1 + 0.15 * Math.sin(orologio * 40)), LZ.k * (LZ.colpo ? 1 : 0.4));
-    /* scintille rosse e bianche dal punto colpito, sempre di più finché il mondo cede */
-    if (LZ.colpo && LZ.k > 0.3){
-      var cc = LZ.colpo, n = tmp2.copy(LZ.a).sub(cc.c).normalize(), q = Math.floor((140 + 260 * fo) * 0.016 * LZ.k + Math.random());
-      for (var i = 0; i < q; i++){
-        casuale(0.6); rv.addScaledVector(n, 0.5 + Math.random() * (0.7 + 0.6 * fo));
-        var bianca = Math.random() < 0.3;
-        emettiL(tmp3.copy(LZ.a).addScaledVector(n, 0.004), rv, 0.3 + Math.random() * 0.6, bianca ? 0.004 : 0.007, 0.0012, bianca ? tmp5.set(2.2, 1.6, 1.2) : LZ.colLin, 1.8, 2.2);
-      }
+    /* bagliore del palmo: 4.43 molto più piccolo (prima fino a 0,05, un disco rosa largo quanto mezzo schermo che copriva il bersaglio);
+       cresce nella carica, fa un lampo quando parte il raggio e poi resta piccolo; il resto lo fa il lampo in pixel del palmo */
+    var car = LZ.t < LASER_CARICA ? LZ.t / LASER_CARICA : 1, parte = LZ.t >= LASER_CARICA ? Math.exp(-(LZ.t - LASER_CARICA) * 12) : 0;
+    bagliore(0, LZ.da, tmp4.set(3.2, 0.55, 0.4), 0.006 + 0.01 * car + 0.012 * parte + 0.002 * Math.sin(orologio * 45) * LZ.k, Math.max(car, LZ.k) * 0.9);
+    /* bagliore del punto colpito (misura del mondo; da lontano ci pensano i lampi): un poco verso la camera, così il mondo non lo taglia a metà */
+    var tocca = LZ.colpo && LZ.arrivato, sb = (0.08 + 0.1 * fo) * (1 + 0.15 * Math.sin(orologio * 40)), dC = Math.max(camera.position.distanceTo(LZ.a), 1e-4);
+    lv1.copy(camera.position).sub(LZ.a).multiplyScalar(Math.min(sb * 0.8, dC * 0.3) / dC).add(LZ.a);
+    bagliore(1, lv1, tmp4.set(3.4, 0.9, 0.6), sb, tocca ? LZ.k : 0);
+    /* scintille dal punto colpito, sempre di più finché il mondo cede */
+    if (tocca && LZ.k > 0.3){
+      scintilleColpo(LZ.colpo, LZ.a, Math.floor((140 + 260 * fo) * 0.016 * LZ.k + Math.random()), fo, 1);
       if (!RIDOTTO) LZ.scossa = Math.max(LZ.scossa, 0.0009 + 0.0018 * fo);   // la camera vibra col raggio
     }
   } else { raggio.visible = false; bagliore(0, LZ.da, tmp4, 0, 0); bagliore(1, LZ.a, tmp4, 0, 0); }
   lS.needsUpdate = true;
+}
+/* lampi (4.43): palmo, punta del raggio e punto colpito, mondo che si frantuma; misure in pixel, un poco più grandi sugli schermi alti */
+function aggiornaLampi(dt){
+  if (!LASER) return;
+  var sc = api.schermo(), esc = clamp(sc.H / 900, 0.75, 1.5), cp = camera.position, vede = LZ.t >= 0 && LZ.palmo && PIL.root.visible;
+  lampi.material.uniforms.uRis.value.set(sc.W, sc.H);
+  LZ.botto *= Math.exp(-dt * 6);
+  /* 0: palmo, si accende nella carica e resta più tenue sotto il raggio */
+  var car = LZ.t < 0 ? 0 : LZ.t < LASER_CARICA ? LZ.t / LASER_CARICA : 1, a0 = vede ? Math.max(car * (1 - 0.45 * LZ.k), 0.55 * LZ.k) : 0;
+  lampo(0, LZ.da, LZ.colLin, a0, (6 + 6 * car + 3 * LZ.k) * esc, (40 + 50 * LZ.k) * esc, 0.35);
+  /* 1: la punta che corre, poi il punto colpito (più forte mentre il mondo si crepa, con la botta del primo contatto); spento se un mondo
+     lo copre o se il punto è passato dietro al suo mondo */
+  var a1 = 0, r1 = 8, l1 = 60, s1 = 0.6;
+  if (vede && LZ.k > 0.003){
+    var lung = Math.max(LZ.a.distanceTo(LZ.da), 1e-3), arr = LZ.arrivato ? 1 : clamp01(LZ.fronte / lung), bers = LZ.colpo;
+    lv1.copy(LZ.da).lerp(LZ.a, arr);
+    var vis = !copertoPunto(lv1, cp, bers) && !(bers && lv2.copy(lv1).sub(bers.c).dot(tmp.copy(cp).sub(lv1)) < 0);
+    LM.vis[1] += ((vis ? 1 : 0) - LM.vis[1]) * smorza(20, dt);
+    if (!LZ.arrivato){ a1 = LZ.k * 0.8 * (1 - 0.7 * LZ.vuotoK * arr); r1 = 7; }   // nel vuoto la punta si spegne mentre si allontana
+    else if (bers){ var fo = forza(); a1 = LZ.k * (0.8 + 0.12 * Math.sin(orologio * 40)) * (1 + 1.3 * LZ.botto); r1 = (10 + 7 * fo) * (1 + 0.6 * LZ.botto); l1 = (140 + 120 * fo) * (1 + 0.4 * LZ.botto); s1 = 0.9; }
+    lampo(1, lv1, LZ.colLin, a1 * LM.vis[1], r1 * esc, l1 * esc, s1);
+  } else lampo(1, cp, LZ.colLin, 0, 1, 1, 0);
+  /* 2: lampo del mondo che si frantuma, col colore del suo nucleo; grande almeno quanto il mondo sullo schermo */
+  var a2 = 0;
+  if (LM.lampo > 0.002 && LM.lampoC){
+    LM.lampo *= Math.exp(-dt * 2.6);
+    var c2 = LM.lampoC, rpx = c2.r / (Math.max(cp.distanceTo(c2.c), 1e-3) * pxA());
+    LM.vis[2] += ((copertoPunto(c2.c, cp, c2) ? 0 : 1) - LM.vis[2]) * smorza(20, dt);
+    a2 = LM.lampo * LM.vis[2] * (RIDOTTO ? 0.35 : 1);
+    lampo(2, c2.c, lv2.copy(c2.fr.col).multiplyScalar(2), a2, Math.max(26 * esc, rpx * 0.7), Math.max(380 * esc, rpx * 4), 1.2);
+  } else { LM.lampo = 0; lampo(2, cp, LZ.colLin, 0, 1, 1, 0); }
+  lmP.needsUpdate = true; lmC.needsUpdate = true; lmS.needsUpdate = true;
+  lampi.visible = a0 > 0.001 || a1 > 0.001 || a2 > 0.001;
 }
 function colpisci(c, punto){
   if (!c.fr) return;
@@ -2174,7 +2320,11 @@ function colpisci(c, punto){
   f.fase = 'crepe'; f.t = 0; f.esp = 0; f.giro = 0; c.rotto = false;
   f.M.sfera.visible = false; f.mesh.visible = true;
   ROTTE.indexOf(c) < 0 && ROTTE.push(c);
-  suono('colpo'); suono('raggio', FR_T.crepe);
+  /* 4.43: botta del primo contatto (lampo più forte, getto di scintille veloci); il suono del colpo cala con la distanza.
+     Il punto si rifà da colpoO: «punto» può essere un vettore di lavoro già cambiato qui sopra (rompi() delle prove passa tmp) */
+  var pw = lv1.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld);
+  LZ.botto = 1; scintilleColpo(c, pw, 60, 0.4, 1.7);
+  suono('colpo', clamp(2.2 / Math.max(camera.position.distanceTo(pw), 0.3), 0.3, 1)); suono('raggio', FR_T.crepe);
 }
 function frantuma(c){
   var f = c.fr; f.fase = 'sospesi'; f.t = 0; c.rotto = true;
@@ -2183,16 +2333,18 @@ function frantuma(c){
   f.nuc.visible = true; f.onda.visible = true;
   var dist = P.distanceTo(c.c), vicinanza = clamp(1.6 / Math.max(dist, 0.3), 0.25, 1);
   if (!RIDOTTO){ LZ.scossa = Math.max(LZ.scossa, 0.0075 * vicinanza); LZ.flash = Math.max(LZ.flash, 0.07 * vicinanza); }
-  /* schegge: dalla superficie, più veloci dalla parte del colpo */
+  /* 4.43: lampo con la striscia anamorfica, che si vede a qualunque distanza */
+  LM.lampo = 1; LM.lampoC = c; LM.vis[2] = copertoPunto(c.c, camera.position, c) ? 0 : 1;
+  /* schegge: dalla superficie, più veloci dalla parte del colpo; da lontano più grandi (4.43), così non spariscono */
   tmp5.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld).sub(c.c).normalize();
-  var quante = 900;
+  var quante = 900, kd = clamp(camera.position.distanceTo(c.c) / 3, 1, 10), ka = Math.pow(kd, -0.3);
   for (var i = 0; i < quante; i++){
     casuale(1).normalize(); if (Math.random() < 0.35) rv.lerp(tmp5, 0.6).normalize();
     var dir = tmp4.copy(rv), vk = (0.4 + Math.pow(Math.random(), 2) * 2.6) * c.r * (1 + 0.8 * Math.max(0, dir.dot(tmp5)));
     tmp3.copy(c.c).addScaledVector(dir, c.r * (0.75 + Math.random() * 0.3));
     tmp2.copy(dir).multiplyScalar(vk); casuale(0.08 * c.r); tmp2.add(rv);
     var calda = Math.random() < 0.6;
-    emettiL(tmp3, tmp2, 1.2 + Math.random() * 2.6, (calda ? 0.006 : 0.012) + Math.random() * 0.01, 0.0015, calda ? f.col : tmp.set(0.9, 0.75, 0.6), calda ? 1.4 : 0.5, 0.9 + Math.random() * 0.8);
+    emettiL(tmp3, tmp2, 1.2 + Math.random() * 2.6, ((calda ? 0.006 : 0.012) + Math.random() * 0.01) * kd, 0.0015 * kd, calda ? f.col : tmp.set(0.9, 0.75, 0.6), (calda ? 1.4 : 0.5) * ka, 0.9 + Math.random() * 0.8);
   }
   suono('frantuma', vicinanza);
 }
@@ -2243,6 +2395,7 @@ function aggiornaRotture(dt){
     f.nuc.material.uniforms.uPos.value.copy(c.c); f.nuc.material.uniforms.uR.value = c.r * 1.25; f.nuc.material.uniforms.uTempo.value = orologio;
     f.onda.material.uniforms.uPos.value.copy(c.c);
   }
+  aggiornaLampi(dt);
   aggiornaL(dt);
 }
 /* ricomposto: se il pilota è rimasto dentro il mondo, esce sulla superficie */
@@ -2262,6 +2415,8 @@ function rimetti(c){
 /* uscendo dal gioco: tutti i mondi interi, raggio spento */
 function laserVia(){
   ROTTE.slice().forEach(rimetti); LZ.t = -1; LZ.k = 0; LZ.braccio = 0; LZ.colpo = null; raggio.visible = false;
+  LZ.fronte = 0; LZ.arrivato = false; LZ.botto = 0; LM.lampo = 0; LM.lampoC = null; lampi.visible = false;
+  for (var j = 0; j < NLM; j++) lmC.array[j * 4 + 3] = 0; lmC.needsUpdate = true;
   for (var i = 0; i < NL; i++){ PL.vita[i] = 0; lS.array[i] = 0; } lS.needsUpdate = true; scheggeL.visible = false;
   if (LZ.flash){ LZ.flash = 0; FX.flash = 0; } LZ.scossa = 0;
   if (hud.laser) hud.laser(undefined, false);
@@ -2382,7 +2537,7 @@ function passo(dt){
   orienta(dt);
   posa(dt);
   PIL.root.position.copy(P); PIL.root.quaternion.copy(QB); PIL.root.updateMatrixWorld(true);
-  miraBraccio();
+  miraBraccio(dt);
   aggiornaRotture(dt);
   if (uPil.uScanOn.value > 0.5) aggiornaScan();
   if (stato === 'gioco') telecamera(dt);
@@ -2412,9 +2567,9 @@ var pronto = (MOBILE ? scarica(PILOTA_LEGGERO) : scarica(PILOTA_PC).catch(functi
     PIL.root.visible = true; particelle.visible = true; cristalli.visible = true; colonne.visible = true;
     PIL.prop.forEach(function(p){ p.est.visible = p.nuc.visible = true; });
     var fr = CORPI.filter(function(c){ return c.fr; });
-    fr.forEach(function(c){ c.fr.mesh.visible = c.fr.nuc.visible = c.fr.onda.visible = true; }); if (LASER){ raggio.visible = true; scheggeL.visible = true; }
+    fr.forEach(function(c){ c.fr.mesh.visible = c.fr.nuc.visible = c.fr.onda.visible = true; }); if (LASER){ raggio.visible = true; scheggeL.visible = true; lampi.visible = true; }
     try { api.renderer.compile(scene, camera); } catch (e){}
-    fr.forEach(function(c){ c.fr.mesh.visible = c.fr.nuc.visible = c.fr.onda.visible = false; }); raggio.visible = false; scheggeL.visible = false;
+    fr.forEach(function(c){ c.fr.mesh.visible = c.fr.nuc.visible = c.fr.onda.visible = false; }); raggio.visible = false; scheggeL.visible = false; lampi.visible = false;
     mostraPilota(false);
   });
 
@@ -2464,6 +2619,19 @@ window.__gioco = {
   rompi: function(id){ var c = PER_ID[id]; if (!c || !c.fr) return false; c.fr.mesh.updateMatrixWorld(true); colpisci(c, tmp.copy(CAM.pos).sub(c.c).setLength(c.r).add(c.c)); LZ.colpo = null; return true; },
   rotture: function(){ return ROTTE.map(function(c){ return { id: c.id, fase: c.fr.fase, t: +c.fr.t.toFixed(2), rotto: !!c.rotto }; }); },
   mirino: function(){ var c = punta(); return c ? c.id : null; },
+  /* 4.43: gira la visuale verso il mondo id (chiamarla più volte, aspettando qualche fotogramma): alla fine il mondo sta dx, dy pixel
+     a destra e in alto rispetto al mirino (0, 0 = al centro; per provare l'aiuto alla mira). Restituisce lo scarto prima del passo */
+  guarda: function(id, dx, dy){
+    var c = PER_ID[id]; if (!c) return null;
+    var s = api.schermo(), v = new V3().copy(c.c).project(camera);
+    if (v.z > 1){ CF.negate(); camPronta = false; return { dietro: true }; }
+    var ex = v.x * s.W / 2 - (dx || 0), ey = v.y * s.H / 2 - (dy || 0), a = pxA(), rpx = c.r / (camera.position.distanceTo(c.c) * a);
+    CF.applyAxisAngle(SU, -ex * a); PITCH = clamp(PITCH + ey * a, -1.3, 0.75); camPronta = false;
+    return { x: +ex.toFixed(1), y: +ey.toFixed(1), r: +rpx.toFixed(1), c: c.c.toArray(), cam: camera.position.toArray() };   // r = raggio del mondo sullo schermo (pixel)
+  },
+  /* 4.43: stato del colpo in corso (punta che corre, mondo preso, aiuto alla mira) e distanza del mondo nel mirino */
+  laser: function(){ var c = punta(); return { t: +LZ.t.toFixed(2), k: +LZ.k.toFixed(2), fronte: +LZ.fronte.toFixed(2), lungo: +LZ.lungo.toFixed(2), arrivato: LZ.arrivato,
+    mira: c ? c.id : null, aiuto: LZ.aiuto, dist: c ? +LZ.mira.distanceTo(P).toFixed(2) : null, colpo: LZ.colpo ? LZ.colpo.id : null, lampi: lampi.visible }; },
   cam: function(){ return { cf: CF.toArray().map(function(x){ return +x.toFixed(3); }), pitch: +PITCH.toFixed(3) }; }
 };
 

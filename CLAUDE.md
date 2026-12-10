@@ -43,7 +43,7 @@ Da `file://` le texture non si caricano. Server in background e poi chiuso; Node
 
 ## In sospeso
 - **Sicurezza**: fra qualche settimana leggere nei log di Vercel le segnalazioni «csp» e, se pulite, passare da `Content-Security-Policy-Report-Only` a `Content-Security-Policy`. HSTS sui sottodomini sconsigliato (Aruba).
-- **Da far provare a Mark e chiedere come gli sembrano**: Game Mode (laser e mondi in pezzi della 4.41, tuta, fiamme, movimenti, comandi, camera, suoni; costanti in testa a `mondi/gioco.js`, tuta in `mondi/blender/pilota.py`), volo automatico (`V_AUTO`, mira, atterraggio), vulcani della lava, velocità della giostra e luce dello sfondo, nomi in marmo; area dal vero (password e codice, foto, Word ed Excel, password dimenticata). Comandi funzionano: seguire solo se Mark segnala problemi.
+- **Da far provare a Mark e chiedere come gli sembrano**: Game Mode (laser della 4.43, anche da lontano con l'aiuto alla mira, e mondi in pezzi; tuta, fiamme, movimenti, comandi, camera, suoni; costanti in testa a `mondi/gioco.js`, tuta in `mondi/blender/pilota.py`), volo automatico (`V_AUTO`, mira, atterraggio), vulcani della lava, velocità della giostra e luce dello sfondo, nomi in marmo; area dal vero (password e codice, foto, Word ed Excel, password dimenticata). Comandi funzionano: seguire solo se Mark segnala problemi.
 - **Resend**: verificare `nemesiweb.it` (chiave con accesso completo + record DNS su Aruba), poi mittente `noreply@nemesiweb.it` in `supabase/config.jsonc` (`supabase config push`) e `MITTENTE` su Vercel.
 - Bio: titolo e frase provvisori, da riscrivere con Mark.
 - Search Console: controllare che la home sia indicizzata.

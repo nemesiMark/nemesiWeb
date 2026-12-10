@@ -676,6 +676,19 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.43 — 10/12/2026
+- **Game Mode, laser a qualunque distanza** (richiesta di Mark: da lontano il raggio non arrivava ai mondi; «miglioralo come farebbe un professionista»):
+  - Portata da 6 a 400 (`LASER_PORTATA`): si colpisce qualunque mondo nel mirino, anche dall'altra parte del sistema. Senza bersaglio il raggio corre per 60 (`LASER_VUOTO`) e sfuma nello spazio.
+  - **Aiuto alla mira** (`LASER_AIUTO` = 18 pixel): da lontano i mondi sono piccoli. Se il centro dello schermo non tocca nessun mondo, vale il mondo con il bordo dentro il cerchio del mirino, preso nel punto visibile più vicino al mirino (non se un altro mondo lo copre). Il mirino si accende col colore del mondo, come prima.
+  - **Punta che corre**: dopo la carica la punta del raggio parte dal palmo con la testa accesa e il colpo arriva con lei (90 al secondo, mai più di 0,3 s).
+  - **Raggio misurato anche in pixel**: vicino al pilota è largo come prima; lontano non scende mai sotto 5 pixel e l'anima bianca mai sotto un pixel. Onde, spirale e impulsi nuovi che corrono verso il bersaglio si spengono dove diventerebbero troppo fitti, così da lontano il raggio non sfarfalla.
+  - **Niente più disco rosa sul bersaglio**: nella 4.42 il bagliore del palmo (un disco largo circa 260 pixel) e l'alone del raggio visto di punta coprivano il mondo colpito. Ora il bagliore del palmo è piccolo (lampo breve quando parte il raggio) e il raggio visto di punta scende fino al 45 % della larghezza.
+  - **Lampi in pixel** con la striscia orizzontale delle lenti anamorfiche dei film, sopra la scena e spenti se un mondo li copre: palmo, punta del raggio e punto colpito (più forte al primo contatto e mentre il mondo si crepa), mondo che si frantuma (col colore del suo nucleo, grande almeno quanto il mondo).
+  - Scintille e schegge più grandi da lontano (restano di un pixel o due); getto di scintille al primo contatto; suono del colpo con un tonfo, più piano da lontano.
+- Prove nuove: `__gioco.guarda(id, dx, dy)` gira la visuale verso un mondo (dx, dy = pixel di scarto dal mirino); `__gioco.laser()` dà lo stato del colpo, il mondo nel mirino, l'aiuto e la distanza.
+- `mondi.js?v=27`, `gioco.js?v=13`.
+- Provato in Chrome 1440×900, due giri con il sì di Mark: Portfolio colpito da 23 (prima il raggio arrivava a 6), Contatti da 22, Tool da vicino; aiuto alla mira su Studio (bordo a 9 pixel dal mirino: preso; a 32 pixel: no); raggio nel vuoto; nessun errore in console, 60 fps mentre si spara.
+
 ### 4.42 — 10/12/2026
 - **Game Mode, laser più forte** (richiesta di Mark dopo la prova della 4.41):
   - Raggio **rosso** (`LASER_COL` = `#FF1E14`), più largo, con anima bianca e rosa, alone rosso che pulsa e onde che scorrono. Palmo e punto colpito con bagliori rossi più grandi; scintille rosse e bianche, sempre di più finché il mondo cede; la camera vibra col raggio. La macchia rovente sul mondo è rossa e si allarga (`mondi.js`).
