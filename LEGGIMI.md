@@ -676,6 +676,10 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.34 — 10/12/2026
+- **Studio: foto nuova** (richiesta di Mark): `images/studio/studio.jpg` rifatta da `new-studio.jpg` (2720×1530 → 1600×900, 365 KB); stesso percorso, quindi la voce `studio-foto` su Supabase resta valida. L'originale è in `mondi/sorgenti/studio-nuovo-originale.jpg`, fuori dal repo. Misure dell'`<img>` in `index.html` aggiornate a 1600×900.
+- Aggiunta anche `images/studio/studio-original.jpeg` (già messa da Mark nel commit).
+
 ### 4.33 — 09/12/2026
 - **Game Mode, pilota più premium** (richiesta di Mark, approvato): da tuta «ceramica e titanio» a **tuta da pilota spaziale**. Tessuto tecnico chiaro con l'addome trapuntato, cuciture e soffietti; tela scura su fianchi, interno di braccia e cosce e guanti; imbragatura di cinghie con fibbie di titanio; pettorale di ceramica più piccolo col simbolo acceso; anello del collo con la scanalatura accesa; tubi corrugati dall'addome allo zaino; zaino con prese d'aria, maniglia e luci; casco con visiera più grande, presa d'aria, lampada e disco acceso; spalle trapuntate più piccole; display al polso; dita a tre falangi; tasca sulla coscia; stivali da volo col cinturino. Nuovi materiali `tela` e `cinghia`.
 - `mondi/blender/pilota.py` ha due livelli: `livello=sito` (questo `pilota.bin`, circa 49.000 vertici) e `livello=alto` per il gioco in Unreal (`~/Documents/work/Apps/nemesiGame`), con sezioni lisce (Hermite) più fitte e i dettagli del tessuto nella geometria. Stessi perni e stesse parti: `gioco.js` non cambia.
