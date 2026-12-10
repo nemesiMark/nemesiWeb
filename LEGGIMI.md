@@ -676,6 +676,13 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.50 — 10/12/2026
+- **Nuovo personaggio del Game Mode** (richiesta di Mark, dal video del blockout in Unreal): al posto del pilota con la tuta c'è un **androide** originale. Corpo bianco lucido, testa ovale senza viso con due fasce grigie, righe scure sul corpo, giunti grigi a sfera, mani grigio scuro.
+- I propulsori sono nascosti: un piccolo foro nel palmo e nella suola. Le fiamme, il volo, la camminata e il laser restano come prima.
+- Nuovo script `mondi/blender/androide.py`: usa le funzioni di `pilota.py` e scrive `pilota.bin` (telefono, 45 mila triangoli) e `pilota-pc.bin` (computer, 114 mila). Braccia 2 cm più vicine al corpo. `pilota.py` resta per nemesiGame.
+- `pilota.bin?v=5`, `pilota-pc.bin?v=2`, `mondi/gioco.js?v=16`, `mondi/mondi.js?v=30`.
+- Provato in Chrome a 1440×900 e 390×844: in piedi, camminata, volo con le fiamme, nessun errore in console.
+
 ### 4.49 — 10/12/2026
 - **Laser, il raggio segue la visuale** (richiesta di Mark): quando il raggio colpisce un mondo e giri la visuale col mouse, il raggio segue il mirino. Prima restava fermo sul primo punto colpito.
 - La macchia rovente e le scintille si spostano con il raggio. Le crepe continuano a crescere dal primo punto colpito.

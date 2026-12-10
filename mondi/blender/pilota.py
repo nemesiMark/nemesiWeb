@@ -1489,4 +1489,6 @@ def main():
         anteprima(ogg)
 
 
-main()
+# eseguito da Blender ('__main__') o da nemesiGame ('pilota_sito'); importato da androide.py usa solo le funzioni
+if __name__ in ('__main__', 'pilota_sito'):
+    main()

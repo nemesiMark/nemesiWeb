@@ -1,5 +1,5 @@
 /* Game Mode di Nemesi (dalla 3.90): si carica solo quando si accende lo switch «Game» nella barra (mondi/mondi.js, caricaGioco()).
-   Il pilota, personaggio originale di Nemesi (mondi/pilota.bin, fatto in Blender da mondi/blender/pilota.py: dalla 4.39 tuta
+   Il pilota, personaggio originale di Nemesi (mondi/pilota.bin; dalla 4.50 l'androide bianco di mondi/blender/androide.py; prima pilota.py: dalla 4.39 tuta
    della foto di Mark: piastre bianco perla col filo d'oro su sottotuta blu notte, stella sul petto, luci azzurre, ugelli a campana
    con la fiamma rossa), vola fra i mondi con i
    propulsori nei palmi e sotto gli stivali; a terra cammina con i piedi piantati al suolo (cinematica inversa delle gambe).
@@ -2603,7 +2603,7 @@ function dopo(){
 /* dalla 4.40 due piloti: sul telefono quello leggero (pilota.bin, come nella 4.39), sul computer quello fedele alla foto
    (pilota-pc.bin, molti più triangoli); se il file del computer non arriva si usa quello leggero */
 function scarica(url){ return fetch(url).then(function(r){ if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); }); }
-var PILOTA_LEGGERO = 'mondi/pilota.bin?v=4', PILOTA_PC = 'mondi/pilota-pc.bin?v=1';
+var PILOTA_LEGGERO = 'mondi/pilota.bin?v=5', PILOTA_PC = 'mondi/pilota-pc.bin?v=2';
 var pronto = (MOBILE ? scarica(PILOTA_LEGGERO) : scarica(PILOTA_PC).catch(function(){ return scarica(PILOTA_LEGGERO); }))
   .then(function(buf){
     costruisci(leggiModello(buf));
