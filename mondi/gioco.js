@@ -2200,7 +2200,9 @@ function laser(dt){
   if (!LASER) return;
   var su = puoSparare() || LZ.t >= 0;
   var c = su ? punta() : null;
-  if (LZ.t >= 0 && LZ.colpo && LZ.colpo.fr) LZ.mira.copy(LZ.colpo.fr.colpoO).applyMatrix4(LZ.colpo.fr.mesh.matrixWorld);   // il braccio resta sul punto colpito
+  /* 4.49: il raggio segue sempre il mirino, anche sul mondo colpito (prima restava fermo sul primo punto). Se il mirino lascia il mondo,
+     il mondo si raffredda e il raggio va dove punta il mirino: nel vuoto o su un altro mondo, che comincia a creparsi */
+  if (LZ.t >= 0 && LZ.colpo && LZ.arrivato && LZ.corpo !== LZ.colpo){ LZ.colpo = null; fermaSuonoRaggio(); }
   hud.laser(su && stato === 'gioco' && !pannello && !terra ? c || false : undefined, LZ.t >= 0);
   /* il braccio si alza mentre si spara; il pilota si gira verso il mirino */
   LZ.braccio += ((LZ.t >= 0 ? 1 : 0) - LZ.braccio) * smorza(LZ.t >= 0 ? 16 : 4, dt);
@@ -2226,7 +2228,7 @@ function laser(dt){
   /* colpo: il primo mondo preso comincia a rompersi; il raggio resta sul punto colpito (anche se il raggio arriva girando sul mondo) */
   if (LZ.arrivato && !LZ.colpo && LZ.corpo && LZ.corpo.fr && !LZ.corpo.rotto){
     var fa = LZ.corpo.fr.fase;
-    if (!fa || fa === 'raffredda') colpisci(LZ.corpo, LZ.mira); else if (fa === 'crepe'){ LZ.colpo = LZ.corpo; suono('raggio', 30); }   // già colpito: il raggio resta sul primo punto e le crepe riprendono da dove erano
+    if (!fa || fa === 'raffredda') colpisci(LZ.corpo, LZ.mira); else if (fa === 'crepe'){ LZ.colpo = LZ.corpo; suono('raggio', 30); }   // già colpito: le crepe riprendono da dove erano
   }
 }
 /* dopo la posa: braccio destro teso verso il mirino, palmo rivolto al bersaglio; poi raggio, bagliori e scintille */
@@ -2288,7 +2290,7 @@ function miraBraccio(dt){
   if (vede){
     pr.nodo.getWorldPosition(LZ.da); tmp3.set(0, 1, 0).applyQuaternion(pr.nodo.getWorldQuaternion(qP));
     LZ.da.addScaledVector(tmp3, 0.003);
-    if (LZ.colpo){ var f = LZ.colpo.fr; LZ.a.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld); } else LZ.a.copy(LZ.mira);
+    LZ.a.copy(LZ.mira);   // 4.49: la punta del raggio sta sempre sul mirino
     /* 4.43: fin dove è arrivata la punta; senza bersaglio il raggio sfuma nello spazio (si passa piano da un caso all'altro) */
     var lung = Math.max(LZ.a.distanceTo(LZ.da), 1e-3);
     LZ.vuotoK += ((LZ.colpo || LZ.corpo ? 0 : 1) - LZ.vuotoK) * smorza(12, dt);
@@ -2391,7 +2393,7 @@ function aggiornaRotture(dt){
     var c = ROTTE[i], f = c.fr, u = f.u; f.t += dt;
     var colpito = LZ.colpo === c && LZ.k > 0.05;
     u.uColpo.value.w = c.r * (0.07 + 0.06 * (colpito ? LZ.k : 0) + (f.fase === 'crepe' ? 0.16 * clamp01(f.k) : 0));   // la macchia rovente si allarga (4.42)
-    if (colpito){ tmp.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld); u.uColpo.value.x = tmp.x; u.uColpo.value.y = tmp.y; u.uColpo.value.z = tmp.z; }
+    if (colpito){ u.uColpo.value.x = LZ.mira.x; u.uColpo.value.y = LZ.mira.y; u.uColpo.value.z = LZ.mira.z; }   // 4.49: la macchia rovente segue il raggio
     u.uColpoF.value += ((colpito ? 1 : 0) - u.uColpoF.value) * smorza(colpito ? 12 : 1.5, dt);
     if (f.fase === 'crepe'){
       /* 4.47: le crepe crescono solo mentre il raggio è sul mondo; senza raggio si richiudono e il mondo torna intero */

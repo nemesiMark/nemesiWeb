@@ -676,6 +676,12 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.49 — 10/12/2026
+- **Laser, il raggio segue la visuale** (richiesta di Mark): quando il raggio colpisce un mondo e giri la visuale col mouse, il raggio segue il mirino. Prima restava fermo sul primo punto colpito.
+- La macchia rovente e le scintille si spostano con il raggio. Le crepe continuano a crescere dal primo punto colpito.
+- Se il mirino lascia il mondo, il mondo si raffredda e le crepe si richiudono. Il raggio va nel vuoto o sul mondo nuovo, che comincia a creparsi.
+- `mondi/gioco.js?v=15`, `mondi/mondi.js?v=29`. Scritto e controllato con `node --check`, non ancora provato nel browser.
+
 ### 4.48 — 10/12/2026
 - **Switch «Game» più affidabile** (segnalazione di Mark: a volte va premuto più volte). Prima un clic durante l'uscita dal gioco (circa 2 s) andava perso. Ora quel clic riaccende il gioco appena la camera è tornata al centro.
 - Un secondo clic entro 350 ms (doppio clic involontario) non spegne più il gioco appena acceso.
