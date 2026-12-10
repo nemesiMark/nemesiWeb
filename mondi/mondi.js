@@ -2499,6 +2499,7 @@ function caricaGioco(){
    entro 350 ms (doppio clic involontario) non lo rispegne; se l'avvio non parte lo switch non resta bloccato in carica */
 var ultimoSw = 0;
 function swLibero(){ swGioco.classList.remove('carica'); swGioco.removeAttribute('aria-busy'); }
+if (swGioco && MOBILE){ swGioco.remove(); swGioco = null; }   // 4.54: niente Game Mode sugli schermi a tocco (lo switch è nascosto anche dal CSS)
 if (swGioco) swGioco.addEventListener('click', function(){
   var ora = performance.now(), vicino = ora - ultimoSw < 350; ultimoSw = ora;
   if (!pronto || entrando) return;

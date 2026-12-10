@@ -676,6 +676,12 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.54 — 11/12/2026
+- **Niente Game Mode sul telefono** (richiesta di Mark): sugli schermi a tocco (telefoni e tablet, `pointer: coarse`) lo switch «Game» non c'è più e il menu torna all'angolo destro della barra. Il CSS lo nasconde subito; `mondi/mondi.js` lo toglie dalla pagina, così il gioco non si carica.
+- Il codice dei comandi a tocco in `mondi/gioco.js` (leva e tasti) resta, ma non si usa più.
+- `mondi/mondi.js?v=34`.
+- Non ancora provato su un telefono vero.
+
 ### 4.53 — 11/12/2026
 - **Laser anche a terra** (richiesta di Mark): ora si spara anche dopo l'atterraggio su un mondo, camminando o fermi. Non si spara mentre si carica il decollo e nella posa su un ginocchio.
 - Il mondo su cui si sta non si rompe (si cadrebbe dentro): se il mirino punta il suolo, il raggio si ferma lì. Gli altri mondi si colpiscono come in volo; l'aiuto alla mira ignora il mondo sotto i piedi.

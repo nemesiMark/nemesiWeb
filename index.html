@@ -156,6 +156,11 @@ button{ font:inherit; color:inherit; }
   .links a{ padding:13px 14px; font-size:15px; }
   .links a::before{ right:auto; width:28px; }
 }
+/* 4.54: niente Game Mode sugli schermi a tocco (telefoni e tablet): lo switch non c'è, il menu torna a destra */
+@media (pointer:coarse){
+  .gioco-sw{ display:none; }
+  .burger{ margin-left:auto; }
+}
 
 /* ═════════ scena ═════════ */
 .gl-canvas{ position:fixed; inset:0; width:100%; height:100%; display:block; z-index:0; touch-action:none; outline:none; }
@@ -491,7 +496,7 @@ body:has(.pannello.on)::before{ opacity:1; }
 <script src="vendor/three/three.min.js"></script>
 <script src="js/strumenti-icone.js"></script>
 <!-- <script src="js/apertura.js"></script>  video dell'apertura spento dalla 3.81 -->
-<script src="mondi/mondi.js?v=33"></script>
+<script src="mondi/mondi.js?v=34"></script>
 <script src="js/contatti.js"></script>
 </body>
 </html>
