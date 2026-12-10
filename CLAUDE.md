@@ -37,7 +37,7 @@ Da `file://` le texture non si caricano. Server in background e poi chiuso; Node
 ## Regole di lavoro
 - Testi in italiano; il copy non descrive mai il meccanismo della pagina (copy-gate); niente «non X, ma Y», niente lineette nei testi brevi.
 - Ogni modifica → nuova versione in `LEGGIMI.md`.
-- Commit solo su richiesta; «g» = commit e push su `origin main`. Prima: `python3 scripts/genera_contenuti.py --check` (deve passare) e niente file di prova `_*.html`.
+- Commit e push automatici a fine lavoro (regola generale), «g» per farli a mano, su `origin main`. Prima: `python3 scripts/genera_contenuti.py --check` (deve passare) e niente file di prova `_*.html`.
 - **Ogni pagina HTML nuova va resa modificabile nell'area riservata, subito**: scheda in `PAGINE` e `ORDINE_PRIMA` di `js/area-riservata.js`, `data-testo`/`data-slot`, voci nei JSON (pagina = nome del file), video se ne ha.
 - Rispettare `prefers-reduced-motion` (niente video né salti, solo stacchi).
 - L'area non segue più alla lettera il modello ar 1.0 della skill `area-ris` (servizio su Vercel + Supabase, sezioni personali in più): le correzioni comuni vanno prima nel modello, poi qui; verifica con `bash ~/.claude/skills/area-ris/strumenti/verifica.sh .`.
