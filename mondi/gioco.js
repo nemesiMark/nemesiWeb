@@ -1852,7 +1852,6 @@ var LASER_PX = 5;               // da lontano il raggio non è mai più sottile 
 var LASER_DUR = 1.15;           // durata di un colpo (secondi): carica, raggio pieno, spegnimento
 var LASER_CARICA = 0.12;        // il palmo si accende prima che parta il raggio
 var LASER_PAUSA = 0.3;          // fra un colpo e l'altro
-var LASER_VIA = 0.2;            // 4.44: dopo il colpo il raggio si spegne in questi secondi
 var FR_PEZZI = 54;              // pezzi di un mondo
 var FR_T = { crepe: 3.0, sospesi: 5.0, ritorno: 3.0, raffredda: 1.4 };   // tempi della rottura: crepe (il raggio resta acceso finché il mondo non cede, 4.42), pezzi sospesi, ritorno, crepe che si spengono
 var FR_ESP = 1.35;              // di quanto si allontanano i pezzi nel colpo (raggi del mondo), poi continuano piano (FR_DERIVA al secondo); 4.42: più distanti
@@ -2074,17 +2073,16 @@ var lampi = new THREE.Mesh(geoLm, new THREE.ShaderMaterial({
   uniforms: { uRis: U(new THREE.Vector2(1440, 900)) },
   vertexShader: [
     'attribute vec3 aP; attribute vec4 aC; attribute vec3 aS; uniform vec2 uRis; varying vec2 vPx; varying vec4 vC; varying vec3 vS;',
-    'void main(){ vec4 c = projectionMatrix * viewMatrix * vec4(aP, 1.0); vec2 ext = vec2(max(aS.x * 3.0, aS.y), aS.x * 3.0);',
+    'void main(){ vec4 c = projectionMatrix * viewMatrix * vec4(aP, 1.0); vec2 ext = vec2(aS.x * 3.0);',
     '  vPx = position.xy * ext; vC = aC; vS = aS; c.xy += position.xy * ext * 2.0 / uRis * c.w;',
     '  gl_Position = aC.a < 1e-4 || c.w < 1e-4 ? vec4(2.0, 2.0, 2.0, 1.0) : c; }'].join('\n'),
   fragmentShader: [
     'varying vec2 vPx; varying vec4 vC; varying vec3 vS;',
     'void main(){ float r = length(vPx) / max(vS.x, 1e-3);',
     '  float alone = exp(-r * r * 1.6) * 0.9 + exp(-r * 1.3) * 0.22, nucleo = exp(-r * r * 7.0) * 2.0;',
-    '  float sy2 = vPx.y * vPx.y, lungo = pow(max(1.0 - abs(vPx.x) / max(vS.y, 1.0), 0.0), 2.4);',
-    '  float striscia = (exp(-sy2 * 0.9) + exp(-sy2 * 0.05) * 0.2) * lungo * vS.z;',
-    '  vec2 e = abs(vPx) / vec2(max(vS.x * 3.0, vS.y), vS.x * 3.0); float bordo = 1.0 - smoothstep(0.85, 1.0, max(e.x, e.y));',
-    '  vec3 col = vC.rgb * (alone + striscia) + vec3(1.0, 0.92, 0.88) * (nucleo + striscia * 0.35 * exp(-sy2 * 2.5));',
+    /* 4.44: tolta la striscia orizzontale anamorfica (la linea rossa che attraversava lo schermo), resta il lampo tondo */
+    '  vec2 e = abs(vPx) / vec2(vS.x * 3.0); float bordo = 1.0 - smoothstep(0.85, 1.0, max(e.x, e.y));',
+    '  vec3 col = vC.rgb * alone + vec3(1.0, 0.92, 0.88) * nucleo;',
     '  gl_FragColor = vec4(col * vC.a * bordo, 1.0); }'].join('\n'),
   blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true
 }));
@@ -2199,9 +2197,8 @@ function laser(dt){
   if (LZ.t < 0) return;
   LZ.t += dt;
   var t = LZ.t, fine = LASER_DUR;
-  /* 4.44: appena il raggio colpisce il mondo si spegne in LASER_VIA secondi; le crepe vanno avanti da sole (prima, dalla 4.42, il raggio
-     restava sul mondo finché cedeva) */
-  if (LZ.colpo && LZ.arrivato && t < fine - LASER_VIA) LZ.t = t = fine - LASER_VIA;
+  /* 4.42: finché il mondo colpito si crepa il raggio non si spegne; si spegne poco dopo che il mondo cede */
+  if (LZ.colpo && LZ.colpo.fr && LZ.colpo.fr.fase === 'crepe' && t > fine - 0.3) LZ.t = t = fine - 0.3;
   LZ.k = t < LASER_CARICA ? 0 : t < LASER_CARICA + 0.07 ? ss(LASER_CARICA, LASER_CARICA + 0.07, t) : 1 - ss(fine - 0.28, fine, t);
   if (t >= fine){ LZ.t = -1; LZ.k = 0; LZ.pausa = orologio + LASER_PAUSA; return; }
   /* 4.43: dopo la carica la punta corre dal palmo al bersaglio (LASER_VEL, mai più di LASER_VIAGGIO secondi): il colpo arriva con lei */
@@ -2326,7 +2323,7 @@ function colpisci(c, punto){
      Il punto si rifà da colpoO: «punto» può essere un vettore di lavoro già cambiato qui sopra (rompi() delle prove passa tmp) */
   var pw = lv1.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld);
   LZ.botto = 1; scintilleColpo(c, pw, 60, 0.4, 1.7);
-  suono('colpo', clamp(2.2 / Math.max(camera.position.distanceTo(pw), 0.3), 0.3, 1));   // 4.44: niente più suono del raggio che resta
+  suono('colpo', clamp(2.2 / Math.max(camera.position.distanceTo(pw), 0.3), 0.3, 1)); suono('raggio', FR_T.crepe);
 }
 function frantuma(c){
   var f = c.fr; f.fase = 'sospesi'; f.t = 0; c.rotto = true;

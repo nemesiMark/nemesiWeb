@@ -676,12 +676,17 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.45 — 10/12/2026
+- **Laser, tolta la linea rossa orizzontale** (correzione di Mark: il raggio andava bene). La linea era la striscia orizzontale «anamorfica» dei lampi della 4.43, che attraversava lo schermo sul punto colpito. Ora i lampi (palmo, punta, punto colpito, mondo che si frantuma) restano tondi, senza striscia.
+- Rimesso il raggio come nella 4.43: resta sul mondo finché si crepa, con il suo suono (la 4.44 lo spegneva subito dopo il colpo, per errore).
+- Controllato nella sintassi, non ancora provato nel browser.
+
 ### 4.44 — 10/12/2026
 - **Nebulosa viva** (brain dump, punto 4), in `mondi/mondi.js` (`FS_CIELO`, `NEB`, `aggiornaNebulosa()`):
   - **Plasma**: filamenti viola e azzurri che scorrono piano dentro la nebulosa, solo dove la texture del cielo è accesa. Sul telefono il rumore ha un'ottava in meno.
   - **Fulmini**: ogni 3–9 secondi un fulmine ramificato in un punto acceso della nebulosa, dentro la vista, con due o tre scariche ravvicinate e il lampo che illumina la nube intorno. Larghezza misurata in pixel, quindi netta a qualunque distanza.
   - Con «riduci movimento» niente fulmini e plasma quasi fermo; niente fulmini a scheda nascosta.
-- **Laser** (richiesta di Mark): appena il raggio colpisce il mondo, la linea rossa si spegne in 0,2 s (`LASER_VIA`); il mondo si crepa e si frantuma da solo. Tolto il suono del raggio che restava sul mondo. Nella 4.42 il raggio restava sul mondo per tutte le crepe.
+- **Laser**: il raggio si spegneva appena colpito il mondo (richiesta capita male, tolto nella 4.45).
 - Scritto e controllato nella sintassi, non ancora provato nel browser.
 
 ### 4.43 — 10/12/2026
