@@ -15,7 +15,6 @@ Lavori: Rain Ink `~/Documents/work/Sites/rainInk`, Olimp `~/Documents/work/Sites
 - Sicurezza: accesso all'area in cookie HttpOnly (`nemesi_t`, `nemesi_r`), dati personali via `/api/area/dati`, intestazione `X-Area: 1`; `anon` senza permessi sulle tabelle private; firewall di Vercel; CSP in sola osservazione: **niente script né `on…=` scritti nell'HTML**, solo file `.js`.
 - Supabase: progetto `nemesiweb` (ref `ihevfmxpfuqcealnuvxz`), CLI collegata; migrazioni in `supabase/migrations/` (`supabase db push --remote --yes`), impostazioni in `supabase/config.jsonc` (SMTP di Resend). Tabelle `contenuti`, `anime`, `cartelle`, `preferiti`, `note`, `comandi`, `comandi_chiave`; foto nella cartella `foto` di Storage. Un solo account, con codice di Google Authenticator (se Mark perde il telefono: Authentication → Users → togliere il fattore MFA).
 - Segreti nel Portachiavi: `supabase-nemesiweb-db`, `supabase-nemesiweb-secret`, `nemesiweb-area-password-provvisoria`, `resend-nemesiweb`.
-- Ancora presenti ma da togliere (con l'ok di Mark): GitHub Pages (`pubblica.yml` disattivata) e il Worker di Cloudflare (`worker/`).
 - Fuori dal repo (`.git/info/exclude`): `chat-*.txt`, `graphify-out/`, `.DS_Store`, `mondi/tex/png/`, `mondi/sorgenti/`.
 
 ## Come si prova in locale
@@ -45,7 +44,6 @@ Da `file://` le texture non si caricano. Server in background e poi chiuso; Node
 ## In sospeso
 - **Sicurezza**: fra qualche settimana leggere nei log di Vercel le segnalazioni «csp» e, se pulite, passare da `Content-Security-Policy-Report-Only` a `Content-Security-Policy`. HSTS sui sottodomini sconsigliato (Aruba).
 - **Da far provare a Mark e chiedere come gli sembrano**: Game Mode (tuta, fiamme, movimenti, comandi, camera, suoni; costanti in testa a `mondi/gioco.js`, tuta in `mondi/blender/pilota.py`), volo automatico (`V_AUTO`, mira, atterraggio), vulcani della lava, velocità della giostra e luce dello sfondo, nomi in marmo; area dal vero (password e codice, foto, Word ed Excel, password dimenticata). Comandi funzionano: seguire solo se Mark segnala problemi.
-- **Spegnere GitHub Pages e il Worker** (con l'ok di Mark), togliere `worker/` e `pubblica.yml`, aggiornare `SITI.md` della skill area-ris.
 - **Resend**: verificare `nemesiweb.it` (chiave con accesso completo + record DNS su Aruba), poi mittente `noreply@nemesiweb.it` in `supabase/config.jsonc` (`supabase config push`) e `MITTENTE` su Vercel.
 - Bio: titolo e frase provvisori, da riscrivere con Mark.
 - Search Console: controllare che la home sia indicizzata.

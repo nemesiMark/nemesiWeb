@@ -676,6 +676,11 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.38 — 10/12/2026
+- **Pulizia** (richiesta di Mark): spento GitHub Pages del repository (il dominio era già su Vercel) e cancellato da Cloudflare il Worker `nemesiweb-area-riservata`; tolti dal repo `worker/`, `.github/workflows/pubblica.yml` e `images/studio/studio-original.jpeg` (non usata). Nel Cestino del Mac: `.playwright-mcp/`, `artifacts/`, `.claude/settings.local.json.bak-artifact`, `worker/imposta-segreti.sh`, `__pycache__`, `.DS_Store`, `supabase/.temp/`.
+- Restano apposta: video dell'apertura e `js/apertura.js` (spenti), PNG e SVG del logo, `mondi/tex/png/` e `mondi/sorgenti/`. Resta su Cloudflare lo spazio KV `DATI` del vecchio Worker (solo la vecchia password), da cancellare con l'ok di Mark.
+- Controllato: https://nemesiweb.it risponde 200, l'indirizzo del Worker 404.
+
 ### 4.37 — 10/12/2026
 - **Game Mode, mouse agganciato col clic** (richiesta di Mark): un clic sulla scena aggancia il mouse (la freccia sparisce) e muovendolo si gira la visuale, a terra, in volo manuale e in volo automatico; la visuale resta dove la si lascia. Esc sgancia il mouse senza uscire dal gioco (un secondo Esc esce come prima), così la freccia torna libera per switch e pulsanti; aprendo un pannello o spegnendo il gioco si sgancia da solo. Col mouse libero muoverlo non gira più la visuale. Telefono come prima (si trascina col dito). Nei comandi: «Clic · Visuale col mouse».
 - Provato in Chrome 1440×900: col mouse libero la visuale resta ferma; clic → mouse agganciato e la visuale gira; Esc → sganciato, si resta nel gioco; secondo Esc → esce. Nessun errore in console.

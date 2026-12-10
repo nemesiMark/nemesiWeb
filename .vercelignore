@@ -8,7 +8,6 @@ mondi/tex/png
 mondi/sorgenti
 mondi/blender
 supabase/.temp
-worker
 .env*
 _site
 _*.html
