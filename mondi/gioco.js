@@ -3,7 +3,7 @@
    «ceramica e titanio», piastre di ceramica bianca su sottotuta grafite, visiera fumé, luci verdi), vola fra i mondi con i
    propulsori nei palmi e sotto gli stivali; a terra cammina con i piedi piantati al suolo (cinematica inversa delle gambe).
    Comandi: Spazio propulsori (sale), W S (o frecce) avanti e indietro, A D (o frecce) gira, Maiuscole turbo, C scende, E interagisce, Esc esce, M audio;
-   trascinando sullo schermo si gira la visuale, con la rotella la si avvicina. Sul telefono: leva a sinistra, tasti a destra.
+   muovendo il mouse (o trascinando col dito) si gira la visuale, con la rotella la si avvicina. Sul telefono: leva a sinistra, tasti a destra.
    Fisica: gravità dei mondi (forte vicino alla superficie, sparisce lontano), atterraggio e camminata sulla superficie, i mondi che
    girano si portano dietro il pilota; nello spazio aperto si va dove guarda la camera.
    Interazioni: frammenti da raccogliere (tre per mondo, tre intorno a Nemesi: presi quelli di un mondo, la sua linea si accende),
@@ -1180,9 +1180,9 @@ function telecamera(dt){
     var ang = Math.atan2(tmp2.crossVectors(CF, hv).dot(SU), CF.dot(hv));
     if (Math.abs(ang) < 2.3) CF.applyAxisAngle(SU, ang * smorza(1.3 * Math.min(1, lh / 0.35), dt));
   }
-  /* volo automatico: la camera si mette piano dietro al moto */
+  /* volo automatico: la camera si mette piano dietro al moto, finché non la si gira col mouse (allora resta dove la si lascia) */
   var hA = tmp4.copy(VEL).addScaledVector(SU, -VEL.dot(SU)), lA = hA.length();
-  if (AUTO.volo && lA > 0.15 && !trascina && orologio - ultimoTrascina > 1.2){
+  if (AUTO.volo && !AUTO.volo.libera && lA > 0.15 && !trascina && orologio - ultimoTrascina > 1.2){
     hA.multiplyScalar(1 / lA);
     var angA = Math.atan2(tmp2.crossVectors(CF, hA).dot(SU), CF.dot(hA));
     CF.applyAxisAngle(SU, angA * smorza(2.2, dt));
@@ -1664,12 +1664,25 @@ canvas.addEventListener('pointerdown', function(e){
   try { canvas.setPointerCapture(e.pointerId); } catch (er){}
   canvas.style.cursor = 'grabbing';
 });
-canvas.addEventListener('pointermove', function(e){
-  if (!trascina || e.pointerId !== trascina.id) return;
-  var dx = e.clientX - trascina.x, dy = e.clientY - trascina.y; trascina.x = e.clientX; trascina.y = e.clientY;
+/* visuale col mouse senza tasto premuto (dalla 4.35 nel volo automatico, dalla 4.36 sempre): la visuale resta dove la si lascia;
+   nel volo automatico la camera non torna più da sola dietro al pilota fino alla fine di quel volo */
+var mouseLibero = null;
+function giraVisuale(dx, dy){
   var k = TOCCO ? 0.0075 : 0.0055;
   CF.applyAxisAngle(SU, -dx * k); PITCH = clamp(PITCH - dy * k * 0.8, -1.3, 0.75); ultimoTrascina = orologio;
+  if (AUTO.volo) AUTO.volo.libera = true;   // da qui la camera non torna più da sola dietro al pilota
+}
+canvas.addEventListener('pointermove', function(e){
+  if (!trascina || e.pointerId !== trascina.id){
+    if (e.pointerType !== 'mouse' || trascina || stato !== 'gioco' || pannello){ mouseLibero = null; return; }
+    if (mouseLibero) giraVisuale(e.clientX - mouseLibero.x, e.clientY - mouseLibero.y);
+    mouseLibero = { x: e.clientX, y: e.clientY };
+    return;
+  }
+  var dx = e.clientX - trascina.x, dy = e.clientY - trascina.y; trascina.x = e.clientX; trascina.y = e.clientY;
+  giraVisuale(dx, dy);
 });
+canvas.addEventListener('pointerleave', function(){ mouseLibero = null; });   // rientrando non salta
 function fineTrascina(e){ if (trascina && (!e || e.pointerId === trascina.id)){ trascina = null; ultimoTrascina = orologio; canvas.style.cursor = stato === 'gioco' ? 'grab' : ''; } }
 canvas.addEventListener('pointerup', fineTrascina); canvas.addEventListener('pointercancel', fineTrascina); canvas.addEventListener('lostpointercapture', fineTrascina);
 canvas.addEventListener('wheel', function(e){ if (stato !== 'gioco' || pannello) return; e.preventDefault(); DIST = clamp(DIST * Math.exp(e.deltaY * 0.0012), 0.17, 1.1); }, { passive: false });
@@ -1955,7 +1968,8 @@ window.__gioco = {
   mira: function(){ return AUTO.mira && AUTO.mira.id; },
   volaSu: function(id){ return partiAuto(PER_ID[id]); },
   autoK: function(){ return +autoK.toFixed(2); },
-  volo: function(){ return AUTO.volo ? { verso: AUTO.volo.c.id, t: +AUTO.volo.t.toFixed(2), crociera: AUTO.volo.crociera, giu: AUTO.volo.giu } : null; }
+  volo: function(){ return AUTO.volo ? { verso: AUTO.volo.c.id, t: +AUTO.volo.t.toFixed(2), crociera: AUTO.volo.crociera, giu: AUTO.volo.giu, libera: !!AUTO.volo.libera } : null; },
+  cam: function(){ return { cf: CF.toArray().map(function(x){ return +x.toFixed(3); }), pitch: +PITCH.toFixed(3) }; }
 };
 
 return {

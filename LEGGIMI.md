@@ -676,6 +676,16 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.36 — 10/12/2026
+- **Game Mode, visuale col mouse anche nel volo manuale** (richiesta di Mark): sempre, a terra e in volo, basta muovere il mouse senza tasto premuto per girare la visuale; resta dove la si lascia. Nello spazio aperto il pilota va dove guarda la camera, quindi col mouse si sceglie anche la direzione di volo. Telefono come prima (si trascina col dito).
+- `gioco.js?v=7`.
+
+### 4.35 — 10/12/2026
+- **Game Mode, visuale col mouse nel volo automatico** (richiesta di Mark): mentre il pilota vola da solo basta muovere il mouse, senza tenere premuto il tasto, per girare la visuale (destra e sinistra intorno al pilota, su e giù), con la stessa sensibilità del trascinamento. Quando il mouse si ferma la visuale resta dove la si lascia fino alla fine di quel volo (la camera non torna più da sola dietro al pilota); il volo seguente riparte con la camera che si mette dietro. Il pilota segue sempre la sua rotta. Volo manuale e telefono come prima.
+- Per le prove: `window.__gioco.cam()` (direzione e inclinazione della camera) e `libera` in `__gioco.volo()`.
+- Provato in Chrome 1440×900: senza volo il mouse non gira nulla; in volo verso Bio il mouse gira la visuale e, fermo, la visuale resta lì; atterraggio regolare, 61 fps, nessun errore in console.
+- `gioco.js?v=6`.
+
 ### 4.34 — 10/12/2026
 - **Studio: foto nuova** (richiesta di Mark): `images/studio/studio.jpg` rifatta da `new-studio.jpg` (2720×1530 → 1600×900, 365 KB); stesso percorso, quindi la voce `studio-foto` su Supabase resta valida. L'originale è in `mondi/sorgenti/studio-nuovo-originale.jpg`, fuori dal repo. Misure dell'`<img>` in `index.html` aggiornate a 1600×900.
 - Aggiunta anche `images/studio/studio-original.jpeg` (già messa da Mark nel commit).
