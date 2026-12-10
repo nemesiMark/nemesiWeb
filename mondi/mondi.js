@@ -163,11 +163,31 @@ var VS_PIANETA = [
   '#ifdef ALTO',
   'uniform sampler2D tAlto; uniform float uAlto;',   // dalla 3.69 i vulcani della lava sporgono davvero (lava-alto: 0 = piano, 1 = cima del cono più alto)
   '#endif',
-  'void main(){ vUv = uv; vec3 pos = position;',
+  '#ifdef FRANTUMA',
+  /* Game Mode (dalla 4.41): il mondo colpito dal laser del pilota, diviso in pezzi (mondi/gioco.js, «laser»). aPezzo = direzione del
+     pezzo (sfera di raggio 1) e seme; aParete = normale delle pareti interne e tipo (0 superficie, 1 parete); aBordo = 1 sui bordi del pezzo.
+     uEsp: quanto i pezzi si allontanano (raggi); uGiroP: quanto girano su se stessi; uColpoO: direzione del colpo (i pezzi vicini volano più lontano) */
+  'attribute vec4 aPezzo; attribute vec4 aParete; attribute float aBordo; uniform float uEsp; uniform float uGiroP; uniform vec3 uColpoO;',
+  'varying vec4 vAsse; varying float vDentro; varying float vBordo; varying float vProf; varying vec3 vO;',
+  'vec3 ruotaAA(vec3 v, vec3 a, float t){ float c = cos(t), s = sin(t); return v * c + cross(a, v) * s + a * dot(a, v) * (1.0 - c); }',
+  '#endif',
+  'void main(){ vUv = uv; vec3 pos = position; vec3 nrm = normal;',
   '#ifdef ALTO',
   '  pos += normal * texture2D(tAlto, uv).r * uAlto;',
   '#endif',
-  '  vec4 pw = modelMatrix * vec4(pos, 1.0); vPw = pw.xyz; vNw = normalize(mat3(modelMatrix) * normal);',
+  '#ifdef FRANTUMA',
+  '  { vec3 c = aPezzo.xyz; float s = aPezzo.w;',
+  '    vec3 ax = normalize(vec3(sin(s * 91.7 + 1.3), cos(s * 47.3 + 0.7), sin(s * 23.9 + 2.1)));',
+  '    float ang = uGiroP * (0.35 + 1.3 * fract(s * 7.31)) * (fract(s * 5.17) < 0.5 ? -1.0 : 1.0);',
+  '    float k = 0.55 + 0.7 * fract(s * 3.17) + 0.9 * max(dot(c, uColpoO), 0.0);',
+  '    if (aParete.w > 0.5) nrm = aParete.xyz;',
+  '    vec3 perno = c * 0.72;',
+  '    pos = perno + ruotaAA(pos - perno, ax, ang) + c * uEsp * k;',
+  '    nrm = ruotaAA(nrm, ax, ang);',
+  '    vAsse = vec4(normalize(mat3(modelMatrix) * ax), ang);',
+  '    vDentro = aParete.w; vBordo = aBordo; vProf = 1.0 - length(position); vO = position; }',
+  '#endif',
+  '  vec4 pw = modelMatrix * vec4(pos, 1.0); vPw = pw.xyz; vNw = normalize(mat3(modelMatrix) * nrm);',
   '  gl_Position = projectionMatrix * viewMatrix * pw; }'
 ].join('\n');
 
@@ -180,6 +200,13 @@ var FS_PIANETA = [
   'uniform vec4 uPil; uniform vec3 uPilCol; uniform vec4 uOmb; uniform float uOmbF;',   // Game Mode (3.90): luce dei propulsori sul suolo (punto, forza), ombra del pilota (punto, raggio; forza)
   'uniform vec4 uOnda; uniform float uOndaF;',   // Game Mode (3.92): onda di luce sul suolo al decollo e all'atterraggio (centro, raggio; forza)
   'varying vec2 vUv; varying vec3 vPw; varying vec3 vNw;',
+  '#ifdef FRANTUMA',
+  /* Game Mode (4.41): uCalore = luce delle crepe e dell'interno; uCrepa = direzione del colpo e angolo fin dove sono arrivate le crepe;
+     uColpo = punto colpito (mondo) e raggio della macchia rovente; uColpoF = sua forza; uFrCol = colore del nucleo */
+  'uniform float uCalore; uniform vec4 uCrepa; uniform vec4 uColpo; uniform float uColpoF; uniform vec3 uFrCol;',
+  'varying vec4 vAsse; varying float vDentro; varying float vBordo; varying float vProf; varying vec3 vO;',
+  'vec3 ruotaAA(vec3 v, vec3 a, float t){ float c = cos(t), s = sin(t); return v * c + cross(a, v) * s + a * dot(a, v) * (1.0 - c); }',
+  '#endif',
   '#ifdef LAVA',
   'uniform vec4 uBocche[6]; uniform vec4 uEruz[6]; uniform vec4 uConi[6];',   // uConi: raggio e altezza del cono   // vulcani: bocca (sfera di raggio 1) e raggio del cratere; fronte, lava fresca, attività
   '#endif',
@@ -202,9 +229,13 @@ var FS_PIANETA = [
   '  vec3 N = Ng;',
   '#ifdef NORMALE',
   '  vec3 nb = texture2D(tNormale, vUv).xyz * 2.0 - 1.0;',
-  '  N = normalize(mix(Ng, normalize(uRot * vec3(nb.x, nb.z, -nb.y)), 0.9));',
+  '  vec3 Nm = normalize(uRot * vec3(nb.x, nb.z, -nb.y));',
+  '  #ifdef FRANTUMA',
+  '  Nm = ruotaAA(Nm, vAsse.xyz, vAsse.w);',   // il pezzo che gira si porta dietro il suo rilievo
+  '  #endif',
+  '  N = normalize(mix(Ng, Nm, 0.9));',
   '  #ifdef OSSIDIANA',
-  '  N = normalize(uRot * vec3(nb.x, nb.z, -nb.y));',   // le faccette: la normale intera, niente sfera sotto
+  '  N = Nm;',   // le faccette: la normale intera, niente sfera sotto
   '  #endif',
   '#endif',
   '#ifdef ALTO',
@@ -353,6 +384,23 @@ var FS_PIANETA = [
   '  }',
   '  if (uOndaF > 0.001){ float dO = length(vPw - uOnda.xyz); float wO = 0.0035 + uOnda.w * 0.18;',
   '    col += uPilCol * uOndaF * exp(-pow((dO - uOnda.w) / wO, 2.0)) * (0.25 + alb * 2.2); }',
+  '#ifdef FRANTUMA',
+  /* le pareti dei pezzi: roccia scura che si accende verso il nucleo, con venature; sulla superficie le crepe corrono dal colpo */
+  '  { float aC = acos(clamp(dot(normalize(vO), uCrepa.xyz), -1.0, 1.0));',
+  '    float fronte = 1.0 - smoothstep(uCrepa.w - 0.3, uCrepa.w, aC);',
+  '    if (vDentro > 0.5){',
+  '      float p = clamp(vProf / 0.6, 0.0, 1.0);',
+  '      float luce = max(dot(normalize(vNw), uSole), 0.0) * uSoleF;',
+  '      float vena = pow(abs(sin(dot(vO, vec3(23.0, 31.0, 17.0)) + 1.7 * sin(dot(vO, vec3(-11.0, 7.0, 29.0))))), 14.0);',
+  '      col = (alb * 0.2 + 0.01) * (0.04 + luce * 0.85) + uFrCol * uCalore * (0.08 + 2.4 * p * p + vena * 1.4 * (1.0 - p * 0.5));',
+  '      col += uFrCol * uCalore * pow(1.0 - p, 10.0) * 2.0 * fronte;',
+  '    } else {',
+  '      col += uFrCol * uCalore * fronte * (pow(vBordo, 3.0) * 3.2 + pow(vBordo, 12.0) * 6.0);',
+  '    }',
+  '    float dC = length(vPw - uColpo.xyz), rC = max(uColpo.w, 1e-4);',
+  '    col += (uFrCol * 2.5 + vec3(1.6, 1.4, 1.2) * exp(-dC * dC / (rC * rC * 0.2))) * uColpoF * (exp(-dC * dC / (rC * rC)) * 2.2 + exp(-dC / (rC * 2.5)) * 0.3);',
+  '  }',
+  '#endif',
   '  gl_FragColor = vec4(col, 1.0);',
   '}'
 ].join('\n');
@@ -2323,7 +2371,7 @@ function apiGioco(){
 function caricaGioco(){
   if (GIOCO.carica) return GIOCO.carica;
   GIOCO.carica = new Promise(function(res, rej){
-    var s = document.createElement('script'); s.src = 'mondi/gioco.js?v=10'; s.async = true;
+    var s = document.createElement('script'); s.src = 'mondi/gioco.js?v=11'; s.async = true;
     s.onload = function(){ try { GIOCO.ctrl = window.GiocoNemesi(apiGioco()); res(GIOCO.ctrl.pronto); } catch (e){ rej(e); } };
     s.onerror = function(){ rej(new Error('mondi/gioco.js non si carica')); };
     document.head.appendChild(s);

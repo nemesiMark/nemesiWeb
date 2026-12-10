@@ -351,6 +351,7 @@ function aggiornaParticelle(dt){
     P_[i3] += V_[i3] * dt; P_[i3 + 1] += V_[i3 + 1] * dt; P_[i3 + 2] += V_[i3 + 2] * dt;
     /* lo scarico che tocca il suolo si allarga sulla superficie */
     var ci = PT.corpo[i];
+    if (ci >= 0 && CORPI[ci].rotto) PT.corpo[i] = ci = -1;
     if (ci >= 0){
       var c = CORPI[ci], cx = P_[i3] - c.c.x, cy = P_[i3 + 1] - c.c.y, cz = P_[i3 + 2] - c.c.z, l = Math.sqrt(cx * cx + cy * cy + cz * cz) || 1;
       tmp5.set(cx / l, cy / l, cz / l);
@@ -606,7 +607,7 @@ function cercaMira(){
   var vc = vicino(), qui = terra ? terraC : vc.alt < vc.c.r * 0.6 ? vc.c : null;
   var cp = camera.position, asp = camera.aspect || 1, best = null, bv = Infinity;
   for (var i = 0; i < CORPI.length; i++){
-    var c = CORPI[i]; if (c === qui) continue;
+    var c = CORPI[i]; if (c === qui || c.rotto) continue;
     var sc = av7.copy(c.c).project(camera);
     if (sc.z < -1 || sc.z > 1 || Math.abs(sc.x) > 0.96 || Math.abs(sc.y) > 0.94) continue;   // dietro o fuori dallo schermo
     if (coperto(c, cp)) continue;
@@ -706,7 +707,8 @@ function collisioni(){
   var era = terra; terra = false;
   var piede = mix(PIEDI, PIEDI * 0.32, voloK);
   for (var i = 0; i < CORPI.length; i++){
-    var c = CORPI[i]; tmp.copy(P).sub(c.c); var dist = tmp.length();
+    var c = CORPI[i]; if (c.rotto) continue;   // il mondo in pezzi (laser) non ha suolo finché non si ricompone
+    tmp.copy(P).sub(c.c); var dist = tmp.length();
     if (dist > c.r * 1.4 + 0.3 || dist < 1e-6) continue;
     var n = tmp.multiplyScalar(1 / dist), suolo = suoloDi(c, n), pen = suolo + piede - dist;
     if (pen > -0.0015){
@@ -1337,7 +1339,7 @@ function interazioni(dt){
     }
   });
   /* geyser di Contatti: sopra una bocca attiva si viene lanciati in alto */
-  if (P.distanceTo(CT.c) < CT.r * 2.2){
+  if (P.distanceTo(CT.c) < CT.r * 2.2 && !CT.rotto){
     var tg = api.tempo() * (RIDOTTO ? 0.2 : 1);
     CT.gira.getWorldQuaternion(qCt);
     BOC.forEach(function(b, i){
@@ -1353,7 +1355,7 @@ function interazioni(dt){
     });
   }
   /* vulcani della lava: le eruzioni spingono via; il suolo scotta */
-  if (P.distanceTo(LAVA.c) < LAVA.r * 2.4){
+  if (P.distanceTo(LAVA.c) < LAVA.r * 2.4 && !LAVA.rotto){
     var tv = api.tempo() * (RIDOTTO ? 0.2 : 1);
     VULC.forEach(function(v, i){
       var st = api.attivitaBocca(tv, MONDI.area.bocche[i]); if (st.a < 0.3) return;
@@ -1416,6 +1418,15 @@ function chiudiPannello(){
 
 /* ════════════════════════════ HUD ════════════════════════════ */
 var CSS = [
+  /* mirino del laser (4.41, solo computer): al centro dello schermo, in volo; si accende col colore del mondo a portata */
+  '.gm-laser{ position:absolute; left:50%; top:50%; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:50%; border:1px solid rgba(255,255,255,.28); opacity:0; transform:scale(.7);',
+  '  transition:opacity .25s var(--ease), transform .25s var(--ease), border-color .2s, box-shadow .2s; --c:#CDFD67; }',
+  '.gm-laser::before, .gm-laser::after{ content:""; position:absolute; left:50%; top:-7px; width:1px; height:48px; margin-left:-.5px;',
+  '  background:linear-gradient(180deg, rgba(255,255,255,.5) 0 9px, transparent 9px 39px, rgba(255,255,255,.5) 39px); }',
+  '.gm-laser::after{ transform:rotate(90deg); }',
+  '.gm-laser i{ position:absolute; left:50%; top:50%; width:3px; height:3px; margin:-1.5px 0 0 -1.5px; border-radius:50%; background:#fff; }',
+  '.gm-laser.su{ opacity:.6; transform:scale(1); } .gm-laser.on{ opacity:1; border-color:var(--c); box-shadow:0 0 14px var(--c), inset 0 0 8px var(--c); }',
+  '.gm-laser.spara{ transform:scale(.82); }',
   '.gm{ position:fixed; inset:0; z-index:24; pointer-events:none; color:var(--bianco); font-family:var(--sans); opacity:0; transition:opacity .5s var(--ease); --hb:82px;',
   '  --lb:calc((100% - min(960px, 100% - 2 * var(--m) + 24px)) / 2); }',
   '.gm.su{ opacity:1; } .gm.pausa{ opacity:0; }',
@@ -1528,13 +1539,13 @@ var hud = (function(){
     '<div class="gm-msg" role="status" aria-live="polite"></div>' +
     '<div class="gm-tasti"><span><kbd>Spazio</kbd><em>Propulsori</em></span><span><kbd>W</kbd><kbd>S</kbd><em>Avanti, indietro</em></span><span><kbd>A</kbd><kbd>D</kbd><em>Gira</em></span>' +
       '<span><kbd>⇧</kbd><em>Turbo</em></span><span><kbd>C</kbd><em>Scendi</em></span><span><kbd>E</kbd><em>Interagisci</em></span><span><kbd>V</kbd><em>Volo manuale o automatico</em></span>' +
-      '<span><kbd>Clic</kbd><em>Visuale col mouse</em></span><span><kbd>Esc</kbd><em>Esci</em></span></div>' +
+      '<span><kbd>Clic</kbd><em>Visuale col mouse</em></span>' + (MOBILE ? '' : '<span><kbd>F</kbd><em>Laser in volo (anche col clic)</em></span>') + '<span><kbd>Esc</kbd><em>Esci</em></span></div>' +
     '<div class="gm-aiuto"><kbd>H</kbd></div>' +
     '<div class="gm-tocco"><div class="gm-leva" aria-label="Direzioni"><i></i></div>' +
       '<div class="gm-pul"><button class="gm-b grande" type="button" data-t="su" aria-label="Propulsori">' + SU_ + '<path d="M12 19V5M5 12l7-7 7 7"/></svg></button>' +
       '<button class="gm-b" type="button" data-t="turbo" aria-label="Turbo">' + SU_ + '<path d="m6 17 5-5-5-5M13 17l5-5-5-5"/></svg></button>' +
       '<button class="gm-b" type="button" data-t="giu" aria-label="Scendi">' + SU_ + '<path d="M12 5v14M5 12l7 7 7-7"/></svg></button></div></div>' +
-    '<div class="gm-nome"></div>';
+    '<div class="gm-nome"></div>' + (MOBILE ? '' : '<div class="gm-laser" aria-hidden="true"><i></i></div>');
   document.body.appendChild(el);
   var q = function(s){ return el.querySelector(s); };
   var dove = q('.gm-dove'), doveB = dove.querySelector('b'), en = q('.gm-en'), fr = q('.gm-fr'), frB = fr.querySelector('b'), az = q('.gm-azione'), azT = az.querySelector('span');
@@ -1555,12 +1566,21 @@ var hud = (function(){
     s.innerHTML = '<i></i><b>' + c.nome + '</b><span class="pt"><span></span><span></span><span></span></span>';
     segniEl.appendChild(s); return { el: s, c: c, pt: s.querySelectorAll('.pt span'), x: -1, y: -1, fuori: null, su: null };
   });
+  var laserEl = q('.gm-laser'), ultimoLaser = null, ultimoSpara = null;
   var miniT = null, ultimoDove = '', ultimoE = -1, ultimoAz = null, nomeT = null, nomeIc = null, ultimaMira = '';
   return {
     el: el,
     su: function(on){ el.classList.toggle('su', on); if (on){ clearTimeout(miniT); tasti.classList.remove('mini'); miniT = setTimeout(function(){ tasti.classList.add('mini'); }, 14000); } },
     pausa: function(on){ el.classList.toggle('pausa', on); },
     tasti: function(){ tasti.classList.toggle('mini'); clearTimeout(miniT); },
+    /* mirino del laser: undefined = nascosto, false o null = senza bersaglio, un corpo = mondo a portata (col suo colore) */
+    laser: function(c, spara){
+      if (!laserEl) return;
+      var st = c === undefined ? '' : c ? c.id : '-', sp = !!spara;
+      if (st === ultimoLaser && sp === ultimoSpara) return; ultimoLaser = st; ultimoSpara = sp;
+      laserEl.classList.toggle('su', st !== ''); laserEl.classList.toggle('on', !!c); laserEl.classList.toggle('spara', sp && st !== '');
+      if (c) laserEl.style.setProperty('--c', c.hex);
+    },
     conta: function(){
       var n = presiTutti(); frB.textContent = n; fr.classList.remove('pop'); void fr.offsetWidth; fr.classList.add('pop');
       segni.forEach(function(s){ var k = presiDi(s.c); s.pt.forEach(function(p, i){ p.classList.toggle('on', i < k); }); });
@@ -1651,6 +1671,7 @@ function tastoGiu(e){
   if (e.code === 'KeyE' || e.code === 'Enter'){ e.preventDefault(); if (!e.repeat) interagisci(); }
   else if (e.code === 'KeyM'){ attivaAudio(!SALVA.audio); }
   else if (e.code === 'KeyV'){ if (!e.repeat) modoAuto(!AUTO.on); }
+  else if (e.code === 'KeyF'){ if (!e.repeat) spara(); }
   else if (e.code === 'KeyH'){ hud.tasti(); }
 }
 function tastoSu(e){ var k = TASTI[e.code]; if (k){ IN[k] = 0; if (stato === 'gioco') e.preventDefault(); } }
@@ -1678,7 +1699,7 @@ function giraVisuale(dx, dy){
 }
 canvas.addEventListener('pointerdown', function(e){
   if (stato !== 'gioco' || pannello || trascina) return;
-  if (e.pointerType === 'mouse'){ aggancia(); return; }
+  if (e.pointerType === 'mouse'){ if (!agganciato()) aggancia(); else if (e.button === 0) spara(); return; }   // agganciato, il clic spara il laser (4.41)
   trascina = { id: e.pointerId, x: e.clientX, y: e.clientY };
   try { canvas.setPointerCapture(e.pointerId); } catch (er){}
   canvas.style.cursor = 'grabbing';
@@ -1798,7 +1819,410 @@ function suono(n, x){
     case 'chiudi': nota(990, 0.14, 'sine', 0.06); nota(660, 0.18, 'sine', 0.06, 0.06); break;
     case 'accendi': soffio(1.4, 120, 2600, 0.14); nota(110, 1.2, 'sine', 0.14, 0.2, 220); nota(1318.5, 0.5, 'sine', 0.05, 0.9); break;
     case 'spegni': soffio(0.9, 2400, 120, 0.12); nota(330, 0.8, 'sine', 0.08, 0, 110); break;
+    /* laser (4.41) */
+    case 'laser': soffio(0.14, 600, 4200, 0.07, 'bandpass'); nota(1760, 0.12, 'sine', 0.04, 0, 3520); nota(92, 1.0, 'sawtooth', 0.08, 0.1, 80);
+      nota(740, 0.95, 'square', 0.02, 0.1, 620); soffio(1.0, 3000, 2200, 0.09, 'bandpass', 0.1); break;
+    case 'colpo': soffio(0.8, 4000, 7000, 0.06, 'highpass'); nota(180, 0.7, 'sawtooth', 0.04, 0, 120); break;
+    case 'frantuma': var fv = x || 1; nota(46, 2.8, 'sine', 0.6 * fv, 0, 24); nota(92, 1.4, 'triangle', 0.22 * fv, 0, 38);
+      soffio(3.0, 2400, 70, 0.6 * fv, 'lowpass'); soffio(1.4, 6000, 1500, 0.14 * fv, 'highpass', 0.05); break;
+    case 'ricompone': soffio(2.3, 80, 2200, 0.14, 'lowpass'); [261.63, 392, 523.25, 783.99].forEach(function(f, i){ nota(f, 1.3, 'triangle', 0.05, 1.5 + i * 0.12); });
+      nota(66, 0.6, 'sine', 0.28, 2.35, 130); break;
   }
+}
+
+/* ════════════════════════════ laser del pilota (dalla 4.41, solo sul computer) ════════════════════════════
+   In volo, F o clic sinistro (col mouse agganciato): dal palmo destro parte un raggio verso il mirino al centro dello schermo; il pilota
+   si gira e tende il braccio. Se il raggio prende un mondo entro LASER_PORTATA la superficie si arroventa nel punto colpito, le crepe
+   corrono da lì su tutto il mondo e il mondo si frantuma (lampo, onda d'urto, schegge accese): i pezzi si allontanano e restano sospesi
+   intorno al nucleo acceso, poi tornano al loro posto e il mondo si ricompone (le crepe si spengono piano). Vale per tutti i mondi.
+   I pezzi si fanno al caricamento (pezziGeo) dalla sfera di ogni mondo, divisa in FR_PEZZI celle sulla sfera (Voronoi con i bordi mossi):
+   ogni pezzo è la sua parte di superficie più le pareti che scendono a una punta verso il centro. Si muovono nello shader dei pianeti
+   (VS_PIANETA e FS_PIANETA di mondi.js con FRANTUMA), con gli stessi uniform del mondo intero più i loro. */
+var LASER = !MOBILE;
+var LASER_PORTATA = 6;          // fin dove arriva il raggio (dal pilota); i mondi stanno a 4–5 dal centro
+var LASER_DUR = 1.15;           // durata di un colpo (secondi): carica, raggio pieno, spegnimento
+var LASER_CARICA = 0.12;        // il palmo si accende prima che parta il raggio
+var LASER_PAUSA = 0.3;          // fra un colpo e l'altro
+var FR_PEZZI = 54;              // pezzi di un mondo
+var FR_T = { crepe: 0.8, sospesi: 4.0, ritorno: 2.4, raffredda: 1.4 };   // tempi della rottura: crepe, pezzi sospesi, ritorno, crepe che si spengono
+var FR_ESP = 0.55;              // di quanto si allontanano i pezzi nel colpo (raggi del mondo), poi continuano piano (FR_DERIVA al secondo)
+var FR_DERIVA = 0.035;
+var NUCLEO = { centro: '#CDFD67', portfolio: '#FF9A50', studio: '#FF6A1E', tool: '#B8FF5A', contatti: '#4FF0E4', area: '#FF5A10', bio: '#B98CFF' };
+var LZ = { t: -1, pausa: -1, k: 0, braccio: 0, scossa: 0, mira: new V3(), da: new V3(), a: new V3(), dir: new V3(), corpo: null, punto: new V3(), colpo: null, flash: 0, palmo: null, rc: new THREE.Raycaster(), c0: new THREE.Vector2() };
+var ROTTE = [];
+
+/* geometria dei pezzi di una sfera (SphereGeometry di Three: stesse UV, così le texture restano al loro posto) */
+function pezziGeo(geo, nSemi, semeN){
+  var P0 = geo.attributes.position.array, N0 = geo.attributes.normal.array, T0 = geo.attributes.uv.array, I0 = geo.index.array;
+  var nv = P0.length / 3, can = new Int32Array(nv), chiavi = new Map(), i, j, t;
+  /* vertici uguali (cucitura delle UV, poli): un indice solo, per trovare i triangoli vicini */
+  for (i = 0; i < nv; i++){
+    var ch = Math.round(P0[i * 3] * 2e4) + ',' + Math.round(P0[i * 3 + 1] * 2e4) + ',' + Math.round(P0[i * 3 + 2] * 2e4);
+    j = chiavi.get(ch); if (j === undefined){ chiavi.set(ch, i); j = i; } can[i] = j;
+  }
+  /* semi delle celle: spirale sulla sfera con un poco di disordine; punta di ogni pezzo fra 0,22 e 0,47 raggi */
+  var rnd = seme(semeN), S = [], prof = [], sem = [];
+  for (i = 0; i < nSemi; i++){
+    var y = 1 - 2 * (i + 0.5) / nSemi, rr = Math.sqrt(1 - y * y), a = i * 2.39996323 + rnd() * 0.8;
+    var v = new V3(Math.cos(a) * rr + (rnd() - 0.5) * 0.3, y + (rnd() - 0.5) * 0.3, Math.sin(a) * rr + (rnd() - 0.5) * 0.3).normalize();
+    S.push(v); prof.push(0.22 + rnd() * 0.25); sem.push(rnd());
+  }
+  /* ogni triangolo va nella cella del seme più vicino al suo baricentro, mosso con un rumore (bordi spezzati, non dritti) */
+  var nt = I0.length / 3, cella = new Int16Array(nt);
+  for (t = 0; t < nt; t++){
+    var a0 = I0[t * 3], b0 = I0[t * 3 + 1], c0 = I0[t * 3 + 2];
+    if (can[a0] === can[b0] || can[b0] === can[c0] || can[a0] === can[c0]){ cella[t] = -1; continue; }
+    var x = (P0[a0 * 3] + P0[b0 * 3] + P0[c0 * 3]) / 3, yy = (P0[a0 * 3 + 1] + P0[b0 * 3 + 1] + P0[c0 * 3 + 1]) / 3, z = (P0[a0 * 3 + 2] + P0[b0 * 3 + 2] + P0[c0 * 3 + 2]) / 3;
+    var wx = x + 0.075 * Math.sin(yy * 9.1 + z * 4.3) + 0.035 * Math.sin(z * 21.7 + 1.3),
+        wy = yy + 0.075 * Math.sin(z * 8.3 + x * 5.1 + 2.1) + 0.035 * Math.sin(x * 19.3 + 0.4),
+        wz = z + 0.075 * Math.sin(x * 7.7 + yy * 3.9 + 4.2) + 0.035 * Math.sin(yy * 23.1 + 2.6);
+    var best = 0, bd = -9;
+    for (j = 0; j < nSemi; j++){ var d = wx * S[j].x + wy * S[j].y + wz * S[j].z; if (d > bd){ bd = d; best = j; } }
+    cella[t] = best;
+  }
+  /* vicini: per ogni lato di un triangolo, il triangolo dall'altra parte */
+  var spig = new Map(), vic = new Int32Array(nt * 3).fill(-1);
+  for (t = 0; t < nt; t++){
+    if (cella[t] < 0) continue;
+    for (var e = 0; e < 3; e++){
+      var u = can[I0[t * 3 + e]], w = can[I0[t * 3 + (e + 1) % 3]], k = u < w ? u * nv + w : w * nv + u, o = spig.get(k);
+      if (o === undefined) spig.set(k, t * 3 + e); else { vic[t * 3 + e] = Math.floor(o / 3); vic[o] = t; }
+    }
+  }
+  /* vertici di bordo (per cella): stanno su un lato fra due celle */
+  var bordo = new Set();
+  for (t = 0; t < nt; t++){
+    if (cella[t] < 0) continue;
+    for (e = 0; e < 3; e++){ var nb = vic[t * 3 + e]; if (nb < 0 || cella[nb] !== cella[t]){
+      bordo.add(cella[t] * nv + can[I0[t * 3 + e]]); bordo.add(cella[t] * nv + can[I0[t * 3 + (e + 1) % 3]]); } }
+  }
+  /* costruzione: per ogni cella la superficie (vertici propri) e le pareti verso la punta */
+  var pos = [], nor = [], uv = [], pez = [], par = [], bo = [], idx = [];
+  var perCella = []; for (i = 0; i < nSemi; i++) perCella.push([]);
+  for (t = 0; t < nt; t++) if (cella[t] >= 0) perCella[cella[t]].push(t);
+  var pa = new V3(), pb = new V3(), pc = new V3(), fn = new V3(), e1 = new V3(), e2 = new V3();
+  function vert(vi, ci, nx, ny, nz, tipo, b, px, py, pz){
+    var n = pos.length / 3;
+    if (px === undefined){ pos.push(P0[vi * 3], P0[vi * 3 + 1], P0[vi * 3 + 2]); nor.push(N0[vi * 3], N0[vi * 3 + 1], N0[vi * 3 + 2]); }
+    else { pos.push(px, py, pz); nor.push(0, 0, 0); }
+    uv.push(T0[vi * 2], T0[vi * 2 + 1]);
+    pez.push(S[ci].x, S[ci].y, S[ci].z, sem[ci]); par.push(nx, ny, nz, tipo); bo.push(b);
+    return n;
+  }
+  for (var ci = 0; ci < nSemi; ci++){
+    var mappa = new Map(), ap = S[ci].clone().multiplyScalar(prof[ci]);
+    perCella[ci].forEach(function(t){
+      var id3 = [];
+      for (var e = 0; e < 3; e++){
+        var vi = I0[t * 3 + e], q = mappa.get(vi);
+        if (q === undefined){ q = vert(vi, ci, 0, 0, 0, 0, bordo.has(ci * nv + can[vi]) ? 1 : 0); mappa.set(vi, q); }
+        id3.push(q);
+      }
+      idx.push(id3[0], id3[1], id3[2]);
+      for (e = 0; e < 3; e++){
+        var nb = vic[t * 3 + e]; if (nb >= 0 && cella[nb] === ci) continue;
+        var va = I0[t * 3 + e], vb = I0[t * 3 + (e + 1) % 3];
+        pa.fromArray(P0, va * 3); pb.fromArray(P0, vb * 3);
+        /* parete (vb, va, punta), rivolta fuori dal pezzo */
+        e1.subVectors(pa, pb); e2.subVectors(ap, pb); fn.crossVectors(e1, e2).normalize();
+        pc.addVectors(pa, pb).multiplyScalar(0.5).sub(ap);
+        var giu = fn.dot(pc.sub(S[ci].clone().multiplyScalar(pc.dot(S[ci])))) < 0;   // se guarda verso l'interno del pezzo, si gira
+        if (giu) fn.negate();
+        var i1 = vert(vb, ci, fn.x, fn.y, fn.z, 1, 1), i2 = vert(va, ci, fn.x, fn.y, fn.z, 1, 1), i3 = vert(va, ci, fn.x, fn.y, fn.z, 1, 0, ap.x, ap.y, ap.z);
+        if (giu) idx.push(i2, i1, i3); else idx.push(i1, i2, i3);
+      }
+    });
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aPezzo', new THREE.Float32BufferAttribute(pez, 4));
+  g.setAttribute('aParete', new THREE.Float32BufferAttribute(par, 4)); g.setAttribute('aBordo', new THREE.Float32BufferAttribute(bo, 1));
+  g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+  return g;
+}
+
+/* nucleo acceso (si vede fra i pezzi) e onda d'urto (anello che si allarga, sempre rivolto alla camera) */
+var VS_BB = 'uniform vec3 uPos; uniform float uR; varying vec2 vQ; void main(){ vQ = position.xy; vec4 mv = viewMatrix * vec4(uPos, 1.0); mv.xy += position.xy * uR; gl_Position = projectionMatrix * mv; }';
+function creaRottura(c){
+  var M = c.m || NEMESI, sfera = M.sfera, mat0 = M.mat;
+  var geo = pezziGeo(sfera.geometry, FR_PEZZI, CORPI.indexOf(c) * 13 + 5);
+  var col = api.lin(NUCLEO[c.id]); col.multiplyScalar(1 / Math.max(col.x, col.y, col.z));
+  var u = Object.assign({}, mat0.uniforms, { uEsp: U(0), uGiroP: U(0), uColpoO: U(new V3(0, 1, 0)), uCalore: U(0), uCrepa: U(new THREE.Vector4(0, 1, 0, 0)),
+    uColpo: U(new THREE.Vector4()), uColpoF: U(0), uFrCol: U(col.clone()) });
+  var mat = new THREE.ShaderMaterial({ defines: Object.assign({}, mat0.defines, { FRANTUMA: '' }), uniforms: u, vertexShader: mat0.vertexShader, fragmentShader: mat0.fragmentShader });
+  var mesh = new THREE.Mesh(geo, mat); mesh.scale.copy(sfera.scale); mesh.frustumCulled = false; mesh.visible = false; sfera.parent.add(mesh);
+  var nuc = new THREE.Mesh(GEO_BB, new THREE.ShaderMaterial({
+    uniforms: { uPos: U(new V3()), uR: U(c.r), uCol: U(col.clone()), uF: U(0), uTempo: U(0) }, vertexShader: VS_BB,
+    fragmentShader: 'uniform vec3 uCol; uniform float uF; uniform float uTempo; varying vec2 vQ; void main(){ float r = length(vQ); if (r > 1.0) discard;' +
+      ' float n = 0.85 + 0.15 * sin(uTempo * 7.0 + r * 20.0); float a = exp(-r * r * 14.0) * 3.5 + exp(-r * r * 3.5) * 0.7 + exp(-r * 2.2) * 0.12;' +
+      ' gl_FragColor = vec4((uCol + vec3(1.0) * exp(-r * r * 40.0)) * a * uF * n * (1.0 - smoothstep(0.85, 1.0, r)), 1.0); }',
+    blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  nuc.frustumCulled = false; nuc.visible = false; nuc.renderOrder = 4; scene.add(nuc);
+  var onda = new THREE.Mesh(GEO_BB, new THREE.ShaderMaterial({
+    uniforms: { uPos: U(new V3()), uR: U(1), uCol: U(col.clone()), uF: U(0), uK: U(0) }, vertexShader: VS_BB,
+    fragmentShader: 'uniform vec3 uCol; uniform float uF; uniform float uK; varying vec2 vQ; void main(){ float r = length(vQ); if (r > 1.0) discard;' +
+      ' float w = 0.025 + 0.06 * uK; float a = exp(-pow((r - 0.96) / w, 2.0)) + exp(-pow((r - 0.96) / (w * 5.0), 2.0)) * 0.3 + (1.0 - smoothstep(0.0, 0.96, r)) * 0.05 * (1.0 - uK);' +
+      ' gl_FragColor = vec4((uCol * 1.6 + vec3(0.6)) * a * uF, 1.0); }',
+    blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  onda.frustumCulled = false; onda.visible = false; onda.renderOrder = 8; scene.add(onda);
+  c.fr = { mesh: mesh, u: u, nuc: nuc, onda: onda, col: col, M: M, fase: '', t: 0, esp: 0, giro: 0, espF: 0, giroF: 0, colpoW: new V3(), colpoO: new V3() };
+}
+var GEO_BB = new THREE.PlaneGeometry(2, 2);
+
+/* il raggio: nastro rivolto alla camera fra il palmo e il punto colpito, mai più sottile di qualche pixel; anima bianca, alone verde */
+var geoRaggio = new THREE.PlaneGeometry(2, 1, 1, 24); geoRaggio.translate(0, 0.5, 0);
+var raggio = new THREE.Mesh(geoRaggio, new THREE.ShaderMaterial({
+  uniforms: { uDa: U(new V3()), uA: U(new V3()), uLarg: U(0.022), uPx: U(0.0035), uK: U(0), uTempo: U(0), uCol: U(api.lin('#CDFD67')) },
+  vertexShader: [
+    'uniform vec3 uDa; uniform vec3 uA; uniform float uLarg; uniform float uPx; uniform float uK; uniform float uTempo; varying vec2 vQ; varying float vL;',
+    'void main(){ vec3 p = mix(uDa, uA, position.y); vec3 ax = uA - uDa; float L = length(ax); ax /= max(L, 1e-5);',
+    '  vec3 lato = normalize(cross(ax, normalize(cameraPosition - p)) + 1e-6);',
+    '  float d = length(cameraPosition - p); float larg = max(uLarg * (0.55 + 0.45 * uK), uPx * d) * (1.0 + 0.6 * smoothstep(0.85, 1.0, position.y));',
+    '  larg *= 1.0 + 0.08 * sin(position.y * L * 60.0 - uTempo * 50.0);',
+    '  vQ = vec2(position.x, position.y); vL = L; gl_Position = projectionMatrix * viewMatrix * vec4(p + lato * position.x * larg, 1.0); }'].join('\n'),
+  fragmentShader: [
+    'uniform float uK; uniform float uTempo; uniform vec3 uCol; varying vec2 vQ; varying float vL;',
+    'void main(){ float x = vQ.x; float y = vQ.y;',
+    '  float onde = 0.75 + 0.25 * sin(y * vL * 90.0 - uTempo * 70.0) * sin(y * vL * 23.0 - uTempo * 31.0);',
+    '  float anima = exp(-x * x * 60.0), alone = exp(-x * x * 5.0) * onde;',
+    '  float capi = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.985, 1.0, y) * 0.3);',
+    '  vec3 c = vec3(1.0, 1.0, 0.95) * anima * 7.0 + uCol * (alone * 3.2 + anima * 2.0);',
+    '  gl_FragColor = vec4(c * uK * capi, 1.0); }'].join('\n'),
+  blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide
+}));
+raggio.frustumCulled = false; raggio.visible = false; raggio.renderOrder = 9; scene.add(raggio);
+
+/* schegge, scintille e bagliori del laser: come le particelle del pilota, con un disegno proprio (non tolgono posto allo scarico) */
+var NL = LASER ? 1400 : 4, NLA = 2;   // i primi due: bagliore del palmo, bagliore del colpo
+var PL = { p: new Float32Array(NL * 3), v: new Float32Array(NL * 3), vita: new Float32Array(NL), max: new Float32Array(NL), s0: new Float32Array(NL), s1: new Float32Array(NL),
+  c: new Float32Array(NL * 3), a: new Float32Array(NL), attr: new Float32Array(NL), prossima: NLA };
+var geoL = new THREE.InstancedBufferGeometry();
+geoL.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geoL.setIndex([0, 1, 2, 0, 2, 3]);
+var lP = new THREE.InstancedBufferAttribute(new Float32Array(NL * 3), 3), lC = new THREE.InstancedBufferAttribute(new Float32Array(NL * 4), 4), lS = new THREE.InstancedBufferAttribute(new Float32Array(NL), 1);
+[lP, lC, lS].forEach(function(a){ a.setUsage(THREE.DynamicDrawUsage); });
+geoL.setAttribute('aP', lP); geoL.setAttribute('aC', lC); geoL.setAttribute('aS', lS); geoL.instanceCount = NL;
+var scheggeL = new THREE.Mesh(geoL, particelle.material); scheggeL.frustumCulled = false; scheggeL.renderOrder = 9; scheggeL.visible = false; scene.add(scheggeL);
+function emettiL(p, v, vita, s0, s1, col, a, attr){
+  var i = PL.prossima; PL.prossima = PL.prossima + 1 >= NL ? NLA : PL.prossima + 1;
+  PL.p[i * 3] = p.x; PL.p[i * 3 + 1] = p.y; PL.p[i * 3 + 2] = p.z; PL.v[i * 3] = v.x; PL.v[i * 3 + 1] = v.y; PL.v[i * 3 + 2] = v.z;
+  PL.vita[i] = vita; PL.max[i] = vita; PL.s0[i] = s0; PL.s1[i] = s1; PL.c[i * 3] = col.x; PL.c[i * 3 + 1] = col.y; PL.c[i * 3 + 2] = col.z; PL.a[i] = a; PL.attr[i] = attr || 0;
+}
+function aggiornaL(dt){
+  var Pa = lP.array, Ca = lC.array, Sa = lS.array, vivi = 0;
+  for (var i = NLA; i < NL; i++){
+    if (PL.vita[i] <= 0){ Sa[i] = 0; continue; }
+    PL.vita[i] -= dt; if (PL.vita[i] <= 0){ Sa[i] = 0; continue; }
+    vivi++;
+    var k = 1 - PL.vita[i] / PL.max[i], at = Math.exp(-PL.attr[i] * dt), i3 = i * 3;
+    PL.v[i3] *= at; PL.v[i3 + 1] *= at; PL.v[i3 + 2] *= at;
+    PL.p[i3] += PL.v[i3] * dt; PL.p[i3 + 1] += PL.v[i3 + 1] * dt; PL.p[i3 + 2] += PL.v[i3 + 2] * dt;
+    Pa[i3] = PL.p[i3]; Pa[i3 + 1] = PL.p[i3 + 1]; Pa[i3 + 2] = PL.p[i3 + 2];
+    var f = (1 - k) * (1 - k) * PL.a[i], cal = 1 - k;   // si raffreddano: dal bianco al colore
+    Ca[i * 4] = mix(PL.c[i3], PL.c[i3] * 0.5 + 1.5, cal * cal * 0.6); Ca[i * 4 + 1] = mix(PL.c[i3 + 1], PL.c[i3 + 1] * 0.5 + 1.3, cal * cal * 0.6);
+    Ca[i * 4 + 2] = mix(PL.c[i3 + 2], PL.c[i3 + 2] * 0.5 + 1.1, cal * cal * 0.6); Ca[i * 4 + 3] = f;
+    Sa[i] = mix(PL.s0[i], PL.s1[i], k);
+  }
+  scheggeL.visible = vivi > 0 || Sa[0] > 0 || Sa[1] > 0;
+  lP.needsUpdate = true; lC.needsUpdate = true; lS.needsUpdate = true;
+}
+function bagliore(i, p, col, s, a){
+  lP.array[i * 3] = p.x; lP.array[i * 3 + 1] = p.y; lP.array[i * 3 + 2] = p.z;
+  lC.array[i * 4] = col.x; lC.array[i * 4 + 1] = col.y; lC.array[i * 4 + 2] = col.z; lC.array[i * 4 + 3] = a; lS.array[i] = a > 0.001 ? s : 0;
+}
+
+/* sparare: solo in volo, a gioco attivo, senza pannelli */
+function puoSparare(){ return LASER && stato === 'gioco' && !pannello && !terra && carica < 0 && PIL.pronto; }
+function spara(){
+  if (!puoSparare() || LZ.t >= 0 || orologio < LZ.pausa) return false;
+  LZ.t = 0; LZ.colpo = null; suono('laser'); hud.laser(null, true);
+  return true;
+}
+/* dove punta il mirino: il primo mondo intero lungo la linea dal centro dello schermo, entro la portata dal pilota */
+var colpoTmp = new V3();
+function punta(){
+  LZ.rc.setFromCamera(LZ.c0, camera);
+  var o = LZ.rc.ray.origin, d = LZ.rc.ray.direction, oltre = o.distanceTo(P), best = null, bt = Infinity;
+  for (var i = 0; i < CORPI.length; i++){
+    var c = CORPI[i]; if (c.rotto) continue;
+    tmp.copy(c.c).sub(o); var b = tmp.dot(d), q = tmp.lengthSq() - b * b, r = c.r * 1.01;
+    if (q > r * r) continue;
+    var tt = b - Math.sqrt(r * r - q); if (tt < oltre * 0.6 || tt >= bt) continue;
+    colpoTmp.copy(o).addScaledVector(d, tt); if (colpoTmp.distanceTo(P) > LASER_PORTATA) continue;
+    best = c; bt = tt;
+  }
+  if (best){ LZ.mira.copy(o).addScaledVector(d, bt); LZ.corpo = best; }
+  else { LZ.mira.copy(o).addScaledVector(d, oltre + LASER_PORTATA); LZ.corpo = null; }
+  return best;
+}
+function laser(dt){
+  if (!LASER) return;
+  var su = puoSparare() || LZ.t >= 0;
+  var c = su ? punta() : null;
+  hud.laser(su && stato === 'gioco' && !pannello && !terra ? c || false : undefined, LZ.t >= 0);
+  /* il braccio si alza mentre si spara; il pilota si gira verso il mirino */
+  LZ.braccio += ((LZ.t >= 0 ? 1 : 0) - LZ.braccio) * smorza(LZ.t >= 0 ? 16 : 4, dt);
+  if (LZ.t >= 0){
+    tmp.copy(LZ.mira).sub(P); tmp.addScaledVector(SU, -tmp.dot(SU));
+    if (tmp.lengthSq() > 1e-6){ tmp.normalize(); var an = Math.atan2(tmp2.crossVectors(H, tmp).dot(SU), clamp(H.dot(tmp), -1, 1)); H.applyAxisAngle(SU, an * smorza(10, dt)); }
+  }
+  if (LZ.t < 0) return;
+  LZ.t += dt;
+  var t = LZ.t, fine = LASER_DUR;
+  LZ.k = t < LASER_CARICA ? 0 : t < LASER_CARICA + 0.07 ? ss(LASER_CARICA, LASER_CARICA + 0.07, t) : 1 - ss(fine - 0.28, fine, t);
+  if (t >= fine){ LZ.t = -1; LZ.k = 0; LZ.pausa = orologio + LASER_PAUSA; return; }
+  /* colpo: il primo mondo preso comincia a rompersi; il raggio resta sul punto colpito */
+  if (LZ.k > 0.5 && !LZ.colpo && LZ.corpo && LZ.corpo.fr && !LZ.corpo.rotto){
+    var fa = LZ.corpo.fr.fase;
+    if (!fa || fa === 'raffredda') colpisci(LZ.corpo, LZ.mira); else if (fa === 'crepe') LZ.colpo = LZ.corpo;   // già colpito: il raggio resta sul primo punto
+  }
+}
+/* dopo la posa: braccio destro teso verso il mirino, palmo rivolto al bersaglio; poi raggio, bagliori e scintille */
+var qW = new Q4(), qP = new Q4();
+function miraBraccio(){
+  if (!LASER) return;
+  if (!LZ.palmo) LZ.palmo = PIL.prop.filter(function(p){ return p.nome === 'palmo.R'; })[0] || null;
+  var w = LZ.braccio, pr = LZ.palmo;
+  if (w > 0.002 && CATENE.bR && pr){
+    var bu = PIL.parti.busto; mI.copy(bu.matrixWorld).invert();
+    tmp.copy(LZ.mira).applyMatrix4(mI).sub(CATENE.bR.h).normalize().multiplyScalar((CATENE.bR.l1 + CATENE.bR.l2) * 1.25).add(CATENE.bR.h);
+    tmp4.set(0.4, -1, -0.3);
+    ik2(CATENE.bR, tmp, tmp4, qA, qB, 0.05);
+    qD.copy(qA).invert().multiply(qB);
+    PIL.parti['braccio.R'].quaternion.slerp(qA, w);
+    PIL.parti['avambraccio.R'].quaternion.slerp(qD, w);
+    PIL.root.updateMatrixWorld(true);
+    /* il palmo verso il bersaglio (polso piegato indietro) */
+    var mano = PIL.parti['mano.R'];
+    pr.nodo.getWorldPosition(tmp2); tmp3.set(0, 1, 0).applyQuaternion(pr.nodo.getWorldQuaternion(qP));
+    tmp5.copy(LZ.mira).sub(tmp2).normalize();
+    qW.setFromUnitVectors(tmp3, tmp5); qP.identity().slerp(qW, w);
+    mano.parent.getWorldQuaternion(qW);
+    mano.quaternion.premultiply(qC.copy(qW).invert().multiply(qP).multiply(qW));
+    PIL.root.updateMatrixWorld(true);
+  }
+  /* raggio, bagliore del palmo e del colpo */
+  var vede = LZ.t >= 0 && pr && PIL.root.visible;
+  if (vede){
+    pr.nodo.getWorldPosition(LZ.da); tmp3.set(0, 1, 0).applyQuaternion(pr.nodo.getWorldQuaternion(qP));
+    LZ.da.addScaledVector(tmp3, 0.003);
+    if (LZ.colpo){ var f = LZ.colpo.fr; LZ.a.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld); } else LZ.a.copy(LZ.mira);
+    var ru = raggio.material.uniforms; ru.uDa.value.copy(LZ.da); ru.uA.value.copy(LZ.a); ru.uK.value = LZ.k; ru.uTempo.value = orologio;
+    raggio.visible = LZ.k > 0.003;
+    var car = LZ.t < LASER_CARICA ? LZ.t / LASER_CARICA : 1;
+    bagliore(0, LZ.da, tmp4.set(1.6, 2.4, 1.0), 0.012 + 0.02 * LZ.k + 0.006 * car * (1 - LZ.k), Math.max(car * 0.8, LZ.k));
+    bagliore(1, LZ.a, tmp4.set(2.2, 2.6, 1.2), 0.05 + 0.03 * Math.sin(orologio * 40), LZ.k * (LZ.colpo ? 1 : 0.35));
+    /* scintille dal punto colpito */
+    if (LZ.colpo && LZ.k > 0.3){
+      var cc = LZ.colpo, n = tmp2.copy(LZ.a).sub(cc.c).normalize(), q = Math.floor(90 * 0.016 * LZ.k + Math.random());
+      for (var i = 0; i < q; i++){
+        casuale(0.5); rv.addScaledVector(n, 0.45 + Math.random() * 0.6);
+        emettiL(tmp3.copy(LZ.a).addScaledVector(n, 0.004), rv, 0.25 + Math.random() * 0.45, 0.005, 0.0012, cc.fr.col, 1.6, 2.5);
+      }
+    }
+  } else { raggio.visible = false; bagliore(0, LZ.da, tmp4, 0, 0); bagliore(1, LZ.a, tmp4, 0, 0); }
+  lS.needsUpdate = true;
+}
+function colpisci(c, punto){
+  if (!c.fr) return;
+  var f = c.fr; LZ.colpo = c;
+  f.mesh.updateMatrixWorld(true);
+  f.colpoO.copy(punto); f.mesh.worldToLocal(f.colpoO);
+  tmp.copy(f.colpoO).normalize(); f.u.uColpoO.value.copy(tmp); f.u.uCrepa.value.set(tmp.x, tmp.y, tmp.z, 0);
+  f.colpoO.copy(tmp).multiplyScalar(1.0);   // il punto colpito sulla sfera di raggio 1 (ruota col mondo)
+  f.fase = 'crepe'; f.t = 0; f.esp = 0; f.giro = 0; c.rotto = false;
+  f.M.sfera.visible = false; f.mesh.visible = true;
+  ROTTE.indexOf(c) < 0 && ROTTE.push(c);
+  suono('colpo');
+}
+function frantuma(c){
+  var f = c.fr; f.fase = 'sospesi'; f.t = 0; c.rotto = true;
+  if (f.M.atmo) f.M.atmo.visible = false;
+  if (f.M.geyser) f.M.geyser.visible = false; if (f.M.eruz) f.M.eruz.visible = false;
+  f.nuc.visible = true; f.onda.visible = true;
+  var dist = P.distanceTo(c.c), vicinanza = clamp(1.6 / Math.max(dist, 0.3), 0.25, 1);
+  if (!RIDOTTO){ LZ.scossa = Math.max(LZ.scossa, 0.0075 * vicinanza); LZ.flash = Math.max(LZ.flash, 0.07 * vicinanza); }
+  /* schegge: dalla superficie, più veloci dalla parte del colpo */
+  tmp5.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld).sub(c.c).normalize();
+  var quante = 650;
+  for (var i = 0; i < quante; i++){
+    casuale(1).normalize(); if (Math.random() < 0.35) rv.lerp(tmp5, 0.6).normalize();
+    var dir = tmp4.copy(rv), vk = (0.25 + Math.pow(Math.random(), 2) * 1.6) * c.r * (1 + 0.8 * Math.max(0, dir.dot(tmp5)));
+    tmp3.copy(c.c).addScaledVector(dir, c.r * (0.75 + Math.random() * 0.3));
+    tmp2.copy(dir).multiplyScalar(vk); casuale(0.08 * c.r); tmp2.add(rv);
+    var calda = Math.random() < 0.6;
+    emettiL(tmp3, tmp2, 1.2 + Math.random() * 2.6, (calda ? 0.006 : 0.012) + Math.random() * 0.01, 0.0015, calda ? f.col : tmp.set(0.9, 0.75, 0.6), calda ? 1.4 : 0.5, 0.9 + Math.random() * 0.8);
+  }
+  suono('frantuma', vicinanza);
+}
+function aggiornaRotture(dt){
+  if (LZ.flash > 0){ LZ.flash *= Math.exp(-dt * 5); FX.flash = LZ.flash; if (LZ.flash < 0.002){ LZ.flash = 0; FX.flash = 0; } }
+  if (LZ.scossa > 0){ LZ.scossa *= Math.exp(-dt * 2.2); FX.scossa = Math.max(FX.scossa, LZ.scossa); if (LZ.scossa < 1e-4) LZ.scossa = 0; }   // dura più di quella degli urti
+  for (var i = ROTTE.length - 1; i >= 0; i--){
+    var c = ROTTE[i], f = c.fr, u = f.u; f.t += dt;
+    var colpito = LZ.colpo === c && LZ.k > 0.05;
+    u.uColpo.value.w = c.r * (0.07 + 0.06 * (colpito ? LZ.k : 0));
+    if (colpito){ tmp.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld); u.uColpo.value.x = tmp.x; u.uColpo.value.y = tmp.y; u.uColpo.value.z = tmp.z; }
+    u.uColpoF.value += ((colpito ? 1 : 0) - u.uColpoF.value) * smorza(colpito ? 12 : 1.5, dt);
+    if (f.fase === 'crepe'){
+      var k = f.t / FR_T.crepe;
+      u.uCrepa.value.w = 3.6 * Math.pow(ss(0, 1, k), 0.8);
+      u.uCalore.value = 0.4 + 1.2 * k;
+      u.uEsp.value = RIDOTTO ? 0 : 0.006 * k * k * Math.sin(f.t * 63);   // il mondo trema
+      if (f.t >= FR_T.crepe) frantuma(c);
+    } else if (f.fase === 'sospesi'){
+      var t = f.t, kk = 1 - Math.exp(-t * 5);
+      f.esp = FR_ESP * kk + FR_DERIVA * t; f.giro = 0.75 * (1 - Math.exp(-t * 3)) + 0.1 * t;
+      u.uEsp.value = f.esp; u.uGiroP.value = f.giro; u.uCrepa.value.w = 4;
+      u.uCalore.value = 0.45 + 1.4 * Math.exp(-t * 1.3);
+      f.nuc.material.uniforms.uF.value = (1 - Math.exp(-t * 8)) * (0.75 + 0.6 * Math.exp(-t * 2));
+      var ko = Math.min(1, t / 1.1);
+      f.onda.material.uniforms.uR.value = c.r * (1.0 + 3.2 * (1 - Math.pow(1 - ko, 3))); f.onda.material.uniforms.uK.value = ko;
+      f.onda.material.uniforms.uF.value = (1 - ko) * (1 - ko) * 1.4; f.onda.visible = ko < 1;
+      /* braci che si staccano dal nucleo */
+      if (Math.random() < 0.5){ casuale(1).normalize(); tmp2.copy(rv).multiplyScalar(c.r * (0.08 + Math.random() * 0.12)); emettiL(tmp3.copy(c.c).addScaledVector(rv, c.r * 0.4), tmp2, 1 + Math.random(), 0.006, 0.001, f.col, 0.9, 0.3); }
+      if (t >= FR_T.sospesi){ f.fase = 'ritorno'; f.t = 0; f.espF = f.esp; f.giroF = f.giro; suono('ricompone'); }
+    } else if (f.fase === 'ritorno'){
+      var r = clamp01(f.t / FR_T.ritorno), e = r < 0.5 ? 4 * r * r * r : 1 - Math.pow(-2 * r + 2, 3) / 2;
+      u.uEsp.value = f.espF * (1 - e); u.uGiroP.value = f.giroF * (1 - e);
+      u.uCalore.value = 0.45 + 1.5 * ss(0.55, 1, r);
+      f.nuc.material.uniforms.uF.value = 0.75 * (1 - ss(0.7, 1, r)) + 0.9 * ss(0.85, 1, r) * (1 - ss(0.97, 1, r));
+      if (r >= 1){
+        f.fase = 'raffredda'; f.t = 0; c.rotto = false; f.nuc.visible = false;
+        u.uEsp.value = 0; u.uGiroP.value = 0;
+        if (f.M.atmo) f.M.atmo.visible = true; if (f.M.geyser) f.M.geyser.visible = true; if (f.M.eruz) f.M.eruz.visible = true;
+        if (!RIDOTTO){ LZ.flash = Math.max(LZ.flash, 0.03); LZ.scossa = Math.max(LZ.scossa, 0.0022); }
+        fuori(c);
+      }
+    } else if (f.fase === 'raffredda'){
+      var rf = clamp01(f.t / FR_T.raffredda);
+      u.uCalore.value = 1.95 * Math.pow(1 - rf, 2.2);
+      if (rf >= 1) rimetti(c);
+    }
+    f.nuc.material.uniforms.uPos.value.copy(c.c); f.nuc.material.uniforms.uR.value = c.r * 1.25; f.nuc.material.uniforms.uTempo.value = orologio;
+    f.onda.material.uniforms.uPos.value.copy(c.c);
+  }
+  aggiornaL(dt);
+}
+/* ricomposto: se il pilota è rimasto dentro il mondo, esce sulla superficie */
+function fuori(c){
+  tmp.copy(P).sub(c.c); var d = tmp.length(); if (d < 1e-6) tmp.set(0, 1, 0), d = 1;
+  tmp.multiplyScalar(1 / d); var min = suoloDi(c, tmp) + PIEDI + 0.004;
+  if (d < min){ P.copy(c.c).addScaledVector(tmp, min); var vn = VEL.dot(tmp); if (vn < 0) VEL.addScaledVector(tmp, -vn); }
+}
+function rimetti(c){
+  var f = c.fr; f.fase = ''; c.rotto = false;
+  f.mesh.visible = false; f.nuc.visible = false; f.onda.visible = false; f.M.sfera.visible = true;
+  if (f.M.atmo) f.M.atmo.visible = true; if (f.M.geyser) f.M.geyser.visible = true; if (f.M.eruz) f.M.eruz.visible = true;
+  f.u.uEsp.value = 0; f.u.uGiroP.value = 0; f.u.uCalore.value = 0; f.u.uColpoF.value = 0; f.u.uCrepa.value.w = 0;
+  var i = ROTTE.indexOf(c); if (i >= 0) ROTTE.splice(i, 1);
+  if (LZ.colpo === c) LZ.colpo = null;
+}
+/* uscendo dal gioco: tutti i mondi interi, raggio spento */
+function laserVia(){
+  ROTTE.slice().forEach(rimetti); LZ.t = -1; LZ.k = 0; LZ.braccio = 0; LZ.colpo = null; raggio.visible = false;
+  for (var i = 0; i < NL; i++){ PL.vita[i] = 0; lS.array[i] = 0; } lS.needsUpdate = true; scheggeL.visible = false;
+  if (LZ.flash){ LZ.flash = 0; FX.flash = 0; } LZ.scossa = 0;
+  if (hud.laser) hud.laser(undefined, false);
 }
 
 /* ════════════════════════════ entrata e uscita ════════════════════════════ */
@@ -1870,7 +2294,7 @@ function ferma(poi){
   var da = { pos: CAM.pos.clone(), tgt: CAM.tgt.clone(), fov: CAM.fov, oy: CAM.oy, cu: CU.clone() }, fin = api.posaCentro();
   aggiornaScan();
   var finisci = function(){
-    tlUscita = null; mostraPilota(false); stato = 'spento';
+    tlUscita = null; mostraPilota(false); stato = 'spento'; laserVia();
     ANELLI.forEach(function(a){ a.g.u.uLuce.value = a.base; });
     api.ICONE.forEach(function(ic){ ic.giro = 0; ic.giroV = 0; ic.lampo = 0; });
     api.modoGioco(false);
@@ -1895,7 +2319,7 @@ function esciVerso(id){
   aggiornaScan();
   var cu = CU.clone(), T = { k: 0 };
   tlUscita = gsap.timeline({ onComplete: function(){
-    tlUscita = null; mostraPilota(false); stato = 'spento'; api.modoGioco(false); api.vai(id);
+    tlUscita = null; mostraPilota(false); stato = 'spento'; laserVia(); api.modoGioco(false); api.vai(id);
   } });
   tlUscita.add(scan(HP * 1.15, -0.004, 0.45), 0);
   tlUscita.to(T, { k: 1, duration: 0.6, ease: 'power2.inOut', onUpdate: function(){ CU.copy(cu).lerp(SU0, T.k).normalize(); } }, 0);
@@ -1912,9 +2336,12 @@ function passo(dt){
   if (stato === 'gioco' && !pannello) fisica(dt);
   if (stato === 'gioco' && !pannello) azione = cercaAzione(); else azione = null;
   if (stato === 'gioco') aggiornaMira(dt);
+  laser(dt);
   orienta(dt);
   posa(dt);
   PIL.root.position.copy(P); PIL.root.quaternion.copy(QB); PIL.root.updateMatrixWorld(true);
+  miraBraccio();
+  aggiornaRotture(dt);
   if (uPil.uScanOn.value > 0.5) aggiornaScan();
   if (stato === 'gioco') telecamera(dt);
   propulsori(dt);
@@ -1937,10 +2364,15 @@ var PILOTA_LEGGERO = 'mondi/pilota.bin?v=4', PILOTA_PC = 'mondi/pilota-pc.bin?v=
 var pronto = (MOBILE ? scarica(PILOTA_LEGGERO) : scarica(PILOTA_PC).catch(function(){ return scarica(PILOTA_LEGGERO); }))
   .then(function(buf){
     costruisci(leggiModello(buf));
+    /* sul computer i pezzi dei mondi per il laser (4.41): si fanno qui, una volta, insieme agli shader */
+    if (LASER) try { CORPI.forEach(creaRottura); } catch (e){ LASER = false; try { console.warn('Laser: ' + e.message); } catch (er){} }
     /* compila gli shader prima di mostrarli (niente scatto alla prima accensione) */
     PIL.root.visible = true; particelle.visible = true; cristalli.visible = true; colonne.visible = true;
     PIL.prop.forEach(function(p){ p.est.visible = p.nuc.visible = true; });
+    var fr = CORPI.filter(function(c){ return c.fr; });
+    fr.forEach(function(c){ c.fr.mesh.visible = c.fr.nuc.visible = c.fr.onda.visible = true; }); if (LASER){ raggio.visible = true; scheggeL.visible = true; }
     try { api.renderer.compile(scene, camera); } catch (e){}
+    fr.forEach(function(c){ c.fr.mesh.visible = c.fr.nuc.visible = c.fr.onda.visible = false; }); raggio.visible = false; scheggeL.visible = false;
     mostraPilota(false);
   });
 
@@ -1985,6 +2417,11 @@ window.__gioco = {
   volaSu: function(id){ return partiAuto(PER_ID[id]); },
   autoK: function(){ return +autoK.toFixed(2); },
   volo: function(){ return AUTO.volo ? { verso: AUTO.volo.c.id, t: +AUTO.volo.t.toFixed(2), crociera: AUTO.volo.crociera, giu: AUTO.volo.giu, libera: !!AUTO.volo.libera } : null; },
+  /* laser (4.41): spara() come F; rompi(id) rompe subito un mondo (come se fosse stato colpito); rotture() = fasi in corso */
+  spara: function(){ return spara(); },
+  rompi: function(id){ var c = PER_ID[id]; if (!c || !c.fr) return false; c.fr.mesh.updateMatrixWorld(true); colpisci(c, tmp.copy(CAM.pos).sub(c.c).setLength(c.r).add(c.c)); LZ.colpo = null; return true; },
+  rotture: function(){ return ROTTE.map(function(c){ return { id: c.id, fase: c.fr.fase, t: +c.fr.t.toFixed(2), rotto: !!c.rotto }; }); },
+  mirino: function(){ var c = punta(); return c ? c.id : null; },
   cam: function(){ return { cf: CF.toArray().map(function(x){ return +x.toFixed(3); }), pitch: +PITCH.toFixed(3) }; }
 };
 

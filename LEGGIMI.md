@@ -676,6 +676,13 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.41 — 10/12/2026
+- **Game Mode, laser del pilota** (richiesta di Mark, punto 5 del brain dump; solo sul computer, solo in volo): F o clic sinistro (col mouse agganciato) spara dal palmo destro un raggio verso il mirino al centro dello schermo; il pilota si gira e tende il braccio col palmo verso il bersaglio. Portata 6 (i mondi stanno a 4–5 dal centro).
+- Un mondo colpito: macchia rovente nel punto preso, crepe accese che corrono su tutto il mondo e lo fanno tremare (0,8 s), poi si frantuma in 54 pezzi con lampo, onda d'urto, scossa della camera e schegge accese; i pezzi restano sospesi e si allontanano piano intorno al nucleo acceso (4 s), tornano al loro posto (2,4 s) e le crepe si spengono (1,4 s). In tutto circa 8,5 secondi. Vale per tutti e sette i mondi, ognuno col colore del suo nucleo.
+- Tecnica: pezzi fatti al caricamento del gioco dalla sfera di ogni mondo (`pezziGeo()`, celle di Voronoi con i bordi mossi, pareti che scendono a una punta); si muovono nello shader dei pianeti (`FRANTUMA` in `VS_PIANETA` e `FS_PIANETA`), con le stesse texture e luci del mondo intero. Mentre è in pezzi il mondo non ha suolo né atmosfera; ricomposto, se il pilota è rimasto dentro esce sulla superficie. Suoni nuovi: laser, colpo, frantuma, ricompone. Mirino `.gm-laser`, tasto F nell'elenco dei tasti.
+- `mondi.js?v=25`, `gioco.js?v=11`. Prova: `__gioco.spara()`, `__gioco.rompi(id)`, `__gioco.rotture()`, `__gioco.mirino()`.
+- Geometria dei pezzi provata a parte (Node): 54 pezzi, pareti e superficie rivolte fuori, circa 50 ms per mondo e 150 ms per la lava. Non ancora provato in Chrome.
+
 ### 4.40 — 10/12/2026
 - **Game Mode, due piloti** (richiesta di Mark): sul telefono resta il pilota leggero della 4.39 (`pilota.bin?v=4`); sul computer un pilota nuovo più fedele alla foto (`mondi/pilota-pc.bin?v=1`, circa 217.000 triangoli, 1,74 MB compressi, fatto con `livello=pc` in `pilota.py`). Se il file del computer non arriva, il gioco usa quello leggero. `gioco.js?v=10`, `mondi.js?v=24`.
 - Pilota del computer: dettagli del tessuto, colori misurati sulla foto e approvati da Mark, casco, busto e cosce più grandi, collo più corto, visiera grande dalla fronte al mento con la cornice d'oro spessa, righe azzurre e stella a otto punte più larghe, luci meno bruciate.
