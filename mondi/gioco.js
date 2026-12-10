@@ -1822,6 +1822,7 @@ function suono(n, x){
     /* laser (4.41) */
     case 'laser': soffio(0.14, 600, 4200, 0.07, 'bandpass'); nota(1760, 0.12, 'sine', 0.04, 0, 3520); nota(92, 1.0, 'sawtooth', 0.08, 0.1, 80);
       nota(740, 0.95, 'square', 0.02, 0.1, 620); soffio(1.0, 3000, 2200, 0.09, 'bandpass', 0.1); break;
+    case 'raggio': var dr = x || 3; nota(70, dr, 'sawtooth', 0.07, 0, 140); nota(523, dr, 'square', 0.018, 0, 1046); soffio(dr, 900, 5200, 0.1, 'bandpass'); break;   // raggio che resta sul mondo (4.42)
     case 'colpo': soffio(0.8, 4000, 7000, 0.06, 'highpass'); nota(180, 0.7, 'sawtooth', 0.04, 0, 120); break;
     case 'frantuma': var fv = x || 1; nota(46, 2.8, 'sine', 0.6 * fv, 0, 24); nota(92, 1.4, 'triangle', 0.22 * fv, 0, 38);
       soffio(3.0, 2400, 70, 0.6 * fv, 'lowpass'); soffio(1.4, 6000, 1500, 0.14 * fv, 'highpass', 0.05); break;
@@ -1844,11 +1845,12 @@ var LASER_DUR = 1.15;           // durata di un colpo (secondi): carica, raggio 
 var LASER_CARICA = 0.12;        // il palmo si accende prima che parta il raggio
 var LASER_PAUSA = 0.3;          // fra un colpo e l'altro
 var FR_PEZZI = 54;              // pezzi di un mondo
-var FR_T = { crepe: 0.8, sospesi: 4.0, ritorno: 2.4, raffredda: 1.4 };   // tempi della rottura: crepe, pezzi sospesi, ritorno, crepe che si spengono
-var FR_ESP = 0.55;              // di quanto si allontanano i pezzi nel colpo (raggi del mondo), poi continuano piano (FR_DERIVA al secondo)
-var FR_DERIVA = 0.035;
+var FR_T = { crepe: 3.0, sospesi: 5.0, ritorno: 3.0, raffredda: 1.4 };   // tempi della rottura: crepe (il raggio resta acceso finché il mondo non cede, 4.42), pezzi sospesi, ritorno, crepe che si spengono
+var FR_ESP = 1.35;              // di quanto si allontanano i pezzi nel colpo (raggi del mondo), poi continuano piano (FR_DERIVA al secondo); 4.42: più distanti
+var FR_DERIVA = 0.08;
+var LASER_COL = '#FF1E14';      // colore del raggio (4.42: rosso)
 var NUCLEO = { centro: '#CDFD67', portfolio: '#FF9A50', studio: '#FF6A1E', tool: '#B8FF5A', contatti: '#4FF0E4', area: '#FF5A10', bio: '#B98CFF' };
-var LZ = { t: -1, pausa: -1, k: 0, braccio: 0, scossa: 0, mira: new V3(), da: new V3(), a: new V3(), dir: new V3(), corpo: null, punto: new V3(), colpo: null, flash: 0, palmo: null, rc: new THREE.Raycaster(), c0: new THREE.Vector2() };
+var LZ = { colLin: api.lin(LASER_COL).multiplyScalar(2.4), t: -1, pausa: -1, k: 0, braccio: 0, scossa: 0, mira: new V3(), da: new V3(), a: new V3(), dir: new V3(), corpo: null, punto: new V3(), colpo: null, flash: 0, palmo: null, rc: new THREE.Raycaster(), c0: new THREE.Vector2() };
 var ROTTE = [];
 
 /* geometria dei pezzi di una sfera (SphereGeometry di Three: stesse UV, così le texture restano al loro posto) */
@@ -1999,24 +2001,26 @@ function creaRottura(c){
 }
 var GEO_BB = new THREE.PlaneGeometry(2, 2);
 
-/* il raggio: nastro rivolto alla camera fra il palmo e il punto colpito, mai più sottile di qualche pixel; anima bianca, alone verde */
+/* il raggio: nastro rivolto alla camera fra il palmo e il punto colpito, mai più sottile di qualche pixel; anima bianca e rosa, alone rosso
+   largo che pulsa (4.42); uFor cresce mentre il mondo si crepa */
 var geoRaggio = new THREE.PlaneGeometry(2, 1, 1, 24); geoRaggio.translate(0, 0.5, 0);
 var raggio = new THREE.Mesh(geoRaggio, new THREE.ShaderMaterial({
-  uniforms: { uDa: U(new V3()), uA: U(new V3()), uLarg: U(0.022), uPx: U(0.0035), uK: U(0), uTempo: U(0), uCol: U(api.lin('#CDFD67')) },
+  uniforms: { uDa: U(new V3()), uA: U(new V3()), uLarg: U(0.05), uPx: U(0.0075), uK: U(0), uTempo: U(0), uCol: U(api.lin(LASER_COL)), uFor: U(0) },
   vertexShader: [
-    'uniform vec3 uDa; uniform vec3 uA; uniform float uLarg; uniform float uPx; uniform float uK; uniform float uTempo; varying vec2 vQ; varying float vL;',
+    'uniform vec3 uDa; uniform vec3 uA; uniform float uLarg; uniform float uPx; uniform float uK; uniform float uTempo; uniform float uFor; varying vec2 vQ; varying float vL;',
     'void main(){ vec3 p = mix(uDa, uA, position.y); vec3 ax = uA - uDa; float L = length(ax); ax /= max(L, 1e-5);',
     '  vec3 lato = normalize(cross(ax, normalize(cameraPosition - p)) + 1e-6);',
     '  float d = length(cameraPosition - p); float larg = max(uLarg * (0.55 + 0.45 * uK), uPx * d) * (1.0 + 0.6 * smoothstep(0.85, 1.0, position.y));',
-    '  larg *= 1.0 + 0.08 * sin(position.y * L * 60.0 - uTempo * 50.0);',
+    '  larg *= (1.0 + 0.35 * uFor) * (1.0 + 0.1 * sin(position.y * L * 60.0 - uTempo * 50.0) + 0.06 * sin(uTempo * 37.0));',
     '  vQ = vec2(position.x, position.y); vL = L; gl_Position = projectionMatrix * viewMatrix * vec4(p + lato * position.x * larg, 1.0); }'].join('\n'),
   fragmentShader: [
-    'uniform float uK; uniform float uTempo; uniform vec3 uCol; varying vec2 vQ; varying float vL;',
+    'uniform float uK; uniform float uTempo; uniform vec3 uCol; uniform float uFor; varying vec2 vQ; varying float vL;',
     'void main(){ float x = vQ.x; float y = vQ.y;',
-    '  float onde = 0.75 + 0.25 * sin(y * vL * 90.0 - uTempo * 70.0) * sin(y * vL * 23.0 - uTempo * 31.0);',
-    '  float anima = exp(-x * x * 60.0), alone = exp(-x * x * 5.0) * onde;',
+    '  float onde = 0.7 + 0.3 * sin(y * vL * 90.0 - uTempo * 70.0) * sin(y * vL * 23.0 - uTempo * 31.0);',
+    '  float spirale = 0.5 + 0.5 * sin(y * vL * 140.0 - uTempo * 90.0 + x * 6.0);',
+    '  float anima = exp(-x * x * 70.0), mezzo = exp(-x * x * 14.0) * (0.8 + 0.4 * spirale), alone = exp(-x * x * 3.0) * onde;',
     '  float capi = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.985, 1.0, y) * 0.3);',
-    '  vec3 c = vec3(1.0, 1.0, 0.95) * anima * 7.0 + uCol * (alone * 3.2 + anima * 2.0);',
+    '  vec3 c = vec3(1.0, 0.9, 0.85) * anima * 9.0 + uCol * (alone * (3.6 + 2.0 * uFor) + mezzo * 4.5 + anima * 3.0);',
     '  gl_FragColor = vec4(c * uK * capi, 1.0); }'].join('\n'),
   blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide
 }));
@@ -2088,6 +2092,7 @@ function laser(dt){
   if (!LASER) return;
   var su = puoSparare() || LZ.t >= 0;
   var c = su ? punta() : null;
+  if (LZ.t >= 0 && LZ.colpo && LZ.colpo.fr) LZ.mira.copy(LZ.colpo.fr.colpoO).applyMatrix4(LZ.colpo.fr.mesh.matrixWorld);   // il braccio resta sul punto colpito
   hud.laser(su && stato === 'gioco' && !pannello && !terra ? c || false : undefined, LZ.t >= 0);
   /* il braccio si alza mentre si spara; il pilota si gira verso il mirino */
   LZ.braccio += ((LZ.t >= 0 ? 1 : 0) - LZ.braccio) * smorza(LZ.t >= 0 ? 16 : 4, dt);
@@ -2098,6 +2103,8 @@ function laser(dt){
   if (LZ.t < 0) return;
   LZ.t += dt;
   var t = LZ.t, fine = LASER_DUR;
+  /* 4.42: finché il mondo colpito si crepa il raggio non si spegne; si spegne poco dopo che il mondo cede */
+  if (LZ.colpo && LZ.colpo.fr && LZ.colpo.fr.fase === 'crepe' && t > fine - 0.3) LZ.t = t = fine - 0.3;
   LZ.k = t < LASER_CARICA ? 0 : t < LASER_CARICA + 0.07 ? ss(LASER_CARICA, LASER_CARICA + 0.07, t) : 1 - ss(fine - 0.28, fine, t);
   if (t >= fine){ LZ.t = -1; LZ.k = 0; LZ.pausa = orologio + LASER_PAUSA; return; }
   /* colpo: il primo mondo preso comincia a rompersi; il raggio resta sul punto colpito */
@@ -2137,17 +2144,22 @@ function miraBraccio(){
     LZ.da.addScaledVector(tmp3, 0.003);
     if (LZ.colpo){ var f = LZ.colpo.fr; LZ.a.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld); } else LZ.a.copy(LZ.mira);
     var ru = raggio.material.uniforms; ru.uDa.value.copy(LZ.da); ru.uA.value.copy(LZ.a); ru.uK.value = LZ.k; ru.uTempo.value = orologio;
+    /* forza del raggio: cresce mentre il mondo colpito si crepa (4.42) */
+    var fo = LZ.colpo && LZ.colpo.fr.fase === 'crepe' ? clamp01(LZ.colpo.fr.t / FR_T.crepe) : LZ.colpo ? 1 : 0;
+    ru.uFor.value = fo;
     raggio.visible = LZ.k > 0.003;
     var car = LZ.t < LASER_CARICA ? LZ.t / LASER_CARICA : 1;
-    bagliore(0, LZ.da, tmp4.set(1.6, 2.4, 1.0), 0.012 + 0.02 * LZ.k + 0.006 * car * (1 - LZ.k), Math.max(car * 0.8, LZ.k));
-    bagliore(1, LZ.a, tmp4.set(2.2, 2.6, 1.2), 0.05 + 0.03 * Math.sin(orologio * 40), LZ.k * (LZ.colpo ? 1 : 0.35));
-    /* scintille dal punto colpito */
+    bagliore(0, LZ.da, tmp4.set(3.2, 0.55, 0.4), 0.02 + 0.03 * LZ.k + 0.01 * car * (1 - LZ.k) + 0.006 * Math.sin(orologio * 45), Math.max(car, LZ.k));
+    bagliore(1, LZ.a, tmp4.set(3.4, 0.9, 0.6), (0.08 + 0.1 * fo) * (1 + 0.15 * Math.sin(orologio * 40)), LZ.k * (LZ.colpo ? 1 : 0.4));
+    /* scintille rosse e bianche dal punto colpito, sempre di più finché il mondo cede */
     if (LZ.colpo && LZ.k > 0.3){
-      var cc = LZ.colpo, n = tmp2.copy(LZ.a).sub(cc.c).normalize(), q = Math.floor(90 * 0.016 * LZ.k + Math.random());
+      var cc = LZ.colpo, n = tmp2.copy(LZ.a).sub(cc.c).normalize(), q = Math.floor((140 + 260 * fo) * 0.016 * LZ.k + Math.random());
       for (var i = 0; i < q; i++){
-        casuale(0.5); rv.addScaledVector(n, 0.45 + Math.random() * 0.6);
-        emettiL(tmp3.copy(LZ.a).addScaledVector(n, 0.004), rv, 0.25 + Math.random() * 0.45, 0.005, 0.0012, cc.fr.col, 1.6, 2.5);
+        casuale(0.6); rv.addScaledVector(n, 0.5 + Math.random() * (0.7 + 0.6 * fo));
+        var bianca = Math.random() < 0.3;
+        emettiL(tmp3.copy(LZ.a).addScaledVector(n, 0.004), rv, 0.3 + Math.random() * 0.6, bianca ? 0.004 : 0.007, 0.0012, bianca ? tmp5.set(2.2, 1.6, 1.2) : LZ.colLin, 1.8, 2.2);
       }
+      if (!RIDOTTO) LZ.scossa = Math.max(LZ.scossa, 0.0009 + 0.0018 * fo);   // la camera vibra col raggio
     }
   } else { raggio.visible = false; bagliore(0, LZ.da, tmp4, 0, 0); bagliore(1, LZ.a, tmp4, 0, 0); }
   lS.needsUpdate = true;
@@ -2162,7 +2174,7 @@ function colpisci(c, punto){
   f.fase = 'crepe'; f.t = 0; f.esp = 0; f.giro = 0; c.rotto = false;
   f.M.sfera.visible = false; f.mesh.visible = true;
   ROTTE.indexOf(c) < 0 && ROTTE.push(c);
-  suono('colpo');
+  suono('colpo'); suono('raggio', FR_T.crepe);
 }
 function frantuma(c){
   var f = c.fr; f.fase = 'sospesi'; f.t = 0; c.rotto = true;
@@ -2173,10 +2185,10 @@ function frantuma(c){
   if (!RIDOTTO){ LZ.scossa = Math.max(LZ.scossa, 0.0075 * vicinanza); LZ.flash = Math.max(LZ.flash, 0.07 * vicinanza); }
   /* schegge: dalla superficie, più veloci dalla parte del colpo */
   tmp5.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld).sub(c.c).normalize();
-  var quante = 650;
+  var quante = 900;
   for (var i = 0; i < quante; i++){
     casuale(1).normalize(); if (Math.random() < 0.35) rv.lerp(tmp5, 0.6).normalize();
-    var dir = tmp4.copy(rv), vk = (0.25 + Math.pow(Math.random(), 2) * 1.6) * c.r * (1 + 0.8 * Math.max(0, dir.dot(tmp5)));
+    var dir = tmp4.copy(rv), vk = (0.4 + Math.pow(Math.random(), 2) * 2.6) * c.r * (1 + 0.8 * Math.max(0, dir.dot(tmp5)));
     tmp3.copy(c.c).addScaledVector(dir, c.r * (0.75 + Math.random() * 0.3));
     tmp2.copy(dir).multiplyScalar(vk); casuale(0.08 * c.r); tmp2.add(rv);
     var calda = Math.random() < 0.6;
@@ -2190,7 +2202,7 @@ function aggiornaRotture(dt){
   for (var i = ROTTE.length - 1; i >= 0; i--){
     var c = ROTTE[i], f = c.fr, u = f.u; f.t += dt;
     var colpito = LZ.colpo === c && LZ.k > 0.05;
-    u.uColpo.value.w = c.r * (0.07 + 0.06 * (colpito ? LZ.k : 0));
+    u.uColpo.value.w = c.r * (0.07 + 0.06 * (colpito ? LZ.k : 0) + (f.fase === 'crepe' ? 0.16 * clamp01(f.t / FR_T.crepe) : 0));   // la macchia rovente si allarga (4.42)
     if (colpito){ tmp.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld); u.uColpo.value.x = tmp.x; u.uColpo.value.y = tmp.y; u.uColpo.value.z = tmp.z; }
     u.uColpoF.value += ((colpito ? 1 : 0) - u.uColpoF.value) * smorza(colpito ? 12 : 1.5, dt);
     if (f.fase === 'crepe'){
@@ -2206,7 +2218,7 @@ function aggiornaRotture(dt){
       u.uCalore.value = 0.45 + 1.4 * Math.exp(-t * 1.3);
       f.nuc.material.uniforms.uF.value = (1 - Math.exp(-t * 8)) * (0.75 + 0.6 * Math.exp(-t * 2));
       var ko = Math.min(1, t / 1.1);
-      f.onda.material.uniforms.uR.value = c.r * (1.0 + 3.2 * (1 - Math.pow(1 - ko, 3))); f.onda.material.uniforms.uK.value = ko;
+      f.onda.material.uniforms.uR.value = c.r * (1.0 + 5.0 * (1 - Math.pow(1 - ko, 3))); f.onda.material.uniforms.uK.value = ko;
       f.onda.material.uniforms.uF.value = (1 - ko) * (1 - ko) * 1.4; f.onda.visible = ko < 1;
       /* braci che si staccano dal nucleo */
       if (Math.random() < 0.5){ casuale(1).normalize(); tmp2.copy(rv).multiplyScalar(c.r * (0.08 + Math.random() * 0.12)); emettiL(tmp3.copy(c.c).addScaledVector(rv, c.r * 0.4), tmp2, 1 + Math.random(), 0.006, 0.001, f.col, 0.9, 0.3); }

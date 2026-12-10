@@ -676,6 +676,13 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.42 — 10/12/2026
+- **Game Mode, laser più forte** (richiesta di Mark dopo la prova della 4.41):
+  - Raggio **rosso** (`LASER_COL` = `#FF1E14`), più largo, con anima bianca e rosa, alone rosso che pulsa e onde che scorrono. Palmo e punto colpito con bagliori rossi più grandi; scintille rosse e bianche, sempre di più finché il mondo cede; la camera vibra col raggio. La macchia rovente sul mondo è rossa e si allarga (`mondi.js`).
+  - **Il raggio deve restare sul mondo 3 secondi** (`FR_T.crepe` da 0,8 a 3,0) prima che si frantumi: mentre le crepe corrono il raggio non si spegne, il braccio resta sul punto colpito e il raggio si fa più grosso; suono nuovo «raggio» per tutta la durata.
+  - **Pezzi più distanti**: `FR_ESP` da 0,55 a 1,35 raggi, deriva da 0,035 a 0,08 al secondo; schegge più veloci e più numerose (900), onda d'urto più larga. Pezzi sospesi 5 s (prima 4), ritorno 3 s (prima 2,4). In tutto circa 12,5 secondi.
+- `mondi.js?v=26`, `gioco.js?v=12`. Sintassi controllata; non ancora provato in Chrome.
+
 ### 4.41 — 10/12/2026
 - **Game Mode, laser del pilota** (richiesta di Mark, punto 5 del brain dump; solo sul computer, solo in volo): F o clic sinistro (col mouse agganciato) spara dal palmo destro un raggio verso il mirino al centro dello schermo; il pilota si gira e tende il braccio col palmo verso il bersaglio. Portata 6 (i mondi stanno a 4–5 dal centro).
 - Un mondo colpito: macchia rovente nel punto preso, crepe accese che corrono su tutto il mondo e lo fanno tremare (0,8 s), poi si frantuma in 54 pezzi con lampo, onda d'urto, scossa della camera e schegge accese; i pezzi restano sospesi e si allontanano piano intorno al nucleo acceso (4 s), tornano al loro posto (2,4 s) e le crepe si spengono (1,4 s). In tutto circa 8,5 secondi. Vale per tutti e sette i mondi, ognuno col colore del suo nucleo.

@@ -398,7 +398,7 @@ var FS_PIANETA = [
   '      col += uFrCol * uCalore * fronte * (pow(vBordo, 3.0) * 3.2 + pow(vBordo, 12.0) * 6.0);',
   '    }',
   '    float dC = length(vPw - uColpo.xyz), rC = max(uColpo.w, 1e-4);',
-  '    col += (uFrCol * 2.5 + vec3(1.6, 1.4, 1.2) * exp(-dC * dC / (rC * rC * 0.2))) * uColpoF * (exp(-dC * dC / (rC * rC)) * 2.2 + exp(-dC / (rC * 2.5)) * 0.3);',
+  '    col += (vec3(3.0, 0.3, 0.18) + vec3(1.6, 1.2, 1.0) * exp(-dC * dC / (rC * rC * 0.2))) * uColpoF * (exp(-dC * dC / (rC * rC)) * 2.2 + exp(-dC / (rC * 2.5)) * 0.3);',
   '  }',
   '#endif',
   '  gl_FragColor = vec4(col, 1.0);',
@@ -2371,7 +2371,7 @@ function apiGioco(){
 function caricaGioco(){
   if (GIOCO.carica) return GIOCO.carica;
   GIOCO.carica = new Promise(function(res, rej){
-    var s = document.createElement('script'); s.src = 'mondi/gioco.js?v=11'; s.async = true;
+    var s = document.createElement('script'); s.src = 'mondi/gioco.js?v=12'; s.async = true;
     s.onload = function(){ try { GIOCO.ctrl = window.GiocoNemesi(apiGioco()); res(GIOCO.ctrl.pronto); } catch (e){ rej(e); } };
     s.onerror = function(){ rej(new Error('mondi/gioco.js non si carica')); };
     document.head.appendChild(s);
