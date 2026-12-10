@@ -1,5 +1,5 @@
 /* Game Mode di Nemesi (dalla 3.90): si carica solo quando si accende lo switch «Game» nella barra (mondi/mondi.js, caricaGioco()).
-   Il pilota, personaggio originale di Nemesi (mondi/pilota.bin; dalla 4.50 l'androide bianco di mondi/blender/androide.py; prima pilota.py: dalla 4.39 tuta
+   Il pilota, personaggio originale di Nemesi (mondi/pilota.bin; dalla 4.51 l'androide femminile bianco di mondi/blender/androide.py, androide_forma.py e androide_mesh.py; prima pilota.py: dalla 4.39 tuta
    della foto di Mark: piastre bianco perla col filo d'oro su sottotuta blu notte, stella sul petto, luci azzurre, ugelli a campana
    con la fiamma rossa), vola fra i mondi con i
    propulsori nei palmi e sotto gli stivali; a terra cammina con i piedi piantati al suolo (cinematica inversa delle gambe).
@@ -26,9 +26,9 @@ var TOCCO = MOBILE;   // comandi a schermo (leva e tasti)
 var HP = 0.07;                         // altezza del pilota nella scena (i mondi piccoli hanno raggio 0,36–0,5)
 var A_ARIA = 1.25, A_SPAZIO = 1.5;     // accelerazione con le direzioni: vicino ai mondi, nello spazio aperto
 var A_SU = 1.05, A_GIU = 0.95;         // propulsori: in su (oltre la gravità), in giù
-var V_ARIA = 0.55, V_SPAZIO = 1.6, V_CAMMINA = 0.075, V_SU = 0.8, TURBO = 2.3;   // dalla 3.92 a terra si cammina davvero (prima 0,13)
-var CORSA = 2.6;                       // a terra il turbo è la corsa: velocità della camminata × CORSA (dalla 3.92)
-var CARICA = 0.13;                     // decollo: secondi piegato sulle gambe, propulsori accesi, prima di staccarsi (dalla 3.92)
+var V_ARIA = 0.55, V_SPAZIO = 1.6, V_CAMMINA = 0.054, V_SU = 0.8, TURBO = 2.3;   // 4.51: camminata umana, circa 1,4 m/s (prima 0,075: passo da marcia)
+var CORSA = 2.9;                       // a terra il turbo è la corsa: velocità della camminata × CORSA (dalla 3.92; 4.51: 2,9, corsa di circa 4 m/s)
+var CARICA = 0.22;                     // decollo: secondi piegato sulle gambe, propulsori accesi, prima di staccarsi (dalla 3.92; 4.51: 0,22, prima 0,13)
 var EROE = 0.78;                       // atterraggio: oltre questa velocità d'urto atterra su un ginocchio col pugno a terra (dalla 3.92)
 var GIRO = 2.1, GIRO_TERRA = 2.6;      // A D (frecce, leva): quanto si gira, in radianti al secondo (dalla 3.91)
 var PRESA = 3.2;                       // in volo, quanto si frena lo scivolare di lato quando si va in una direzione (dalla 3.91)
@@ -473,6 +473,7 @@ var ONDA = { c: null, p: new V3(), t: 0, dur: 0.5, F: 0, R: 0.1 };   // onda di 
 /* volo automatico (dalla 4.04): on = modalità scelta con lo switch «Manuale / Auto» (resta salvata), mira = il mondo che il pilota
    guarda dritto (si accende), volo = viaggio in corso verso un mondo (decolla, vola evitando gli altri mondi, atterra da solo) */
 var AUTO = { on: !!SALVA.auto, mira: null, volo: null, luce: 0, spazio: 0 };
+var FRENO = 0;                         // 4.51: 0..1, quanto frenano gli stivali vicino al suolo (atterraggio morbido)
 var V_AUTO = 1.9;                      // velocità di crociera del volo automatico
 /* visuale del volo automatico (dalla 4.32): sempre da dietro e dall'alto, ma lo sguardo va avanti lungo la rotta e il pilota scende in basso */
 var AUTO_AVANTI = 0.2;                 // quanto più avanti del pilota guarda la camera
@@ -509,6 +510,7 @@ function vicino(){
 function fisica(dt){
   /* volo automatico: Spazio (o il tasto dei propulsori) con un mondo nel mirino parte; S, C, giù o la leva indietro lo annullano */
   var spazio = IN.su || IN.tSu ? 1 : 0;
+  FRENO = 0;
   if (AUTO.on && !AUTO.volo && spazio && !AUTO.spazio && AUTO.mira) partiAuto(AUTO.mira);
   AUTO.spazio = spazio;
   if (AUTO.volo && (IN.ind || IN.giu || IN.tGiu || IN.levaY < -0.5 || IN.padY < -0.5)) annullaAuto();
@@ -549,7 +551,7 @@ function fisica(dt){
     if (k.iy > 0 && carica < 0) avviaCarica();
     if (carica >= 0){
       carica += dt;
-      if (carica >= CARICA){ carica = -1; VEL.addScaledVector(terraN, 0.42); terra = false; stacca(); }
+      if (carica >= CARICA){ carica = -1; VEL.addScaledVector(terraN, 0.5); terra = false; stacca(); }
     }
   } else if (AUTO.volo){
     pilotaAuto(dt);
@@ -558,6 +560,13 @@ function fisica(dt){
     if (sospeso > 0) acc.set(0, 0, 0);
     if (k.iy > 0) acc.addScaledVector(gVec, -0.95).addScaledVector(SU, A_SU);   // la spinta vince la gravità
     if (k.iy < 0) acc.addScaledVector(SU, -A_GIU);
+    /* 4.51: atterraggio morbido. Vicino al suolo, scendendo veloci senza premere giù, gli stivali frenano come un razzo che atterra:
+       la discesa ammessa cala con l'altezza. Premendo giù (C) si arriva forte, anche in ginocchio */
+    if (k.iy === 0 && wP > 0.5 && corpo && !corpo.rotto){
+      tmp.copy(P).sub(corpo.c); var dC = tmp.length() || 1; tmp.multiplyScalar(1 / dC);
+      var hS = dC - suoloDi(corpo, tmp) - PIEDI, vS = VEL.dot(SU), vOk = -(0.1 + Math.max(0, hS) * 1.5);
+      if (hS < 0.3 && vS < vOk){ FRENO = clamp01((vOk - vS) * 5); acc.addScaledVector(SU, 3.4 * FRENO); }
+    }
     acc.addScaledVector(dir, mix(A_SPAZIO, A_ARIA, wP) * (1 + tk * 1.4));
     VEL.addScaledVector(acc, dt);
     var vv = VEL.dot(SU), hv = tmp.copy(VEL).addScaledVector(SU, -vv);
@@ -642,7 +651,7 @@ function aggiornaMira(dt){
 }
 function partiAuto(c){
   if (!c || AUTO.volo || stato !== 'gioco' || pannello) return false;
-  AUTO.volo = { c: c, t: 0, da: terra ? terraC : null, crociera: false, giu: false };
+  AUTO.volo = { c: c, t: 0, da: terra ? terraC : null, crociera: false, giu: false, d0: Math.max(0.3, P.distanceTo(c.c) - c.r) };
   AUTO.mira = c; illumina(c);
   if (terra){ if (carica < 0) avviaCarica(); }
   else { suono('decollo'); sospeso = 0; }
@@ -663,17 +672,19 @@ function pilotaAuto(dt){
   var to = av1.copy(T.c).sub(P), dT = to.length(), nT = av2.copy(to).multiplyScalar(-1 / dT);   // nT: dal centro del bersaglio verso il pilota
   var alt = dT - suoloDi(T, nT) - PIEDI, des = av3, vel;
   A.crociera = false; A.giu = false;
-  if (A.da && A.t < 0.55){
+  if (A.da && A.t < 0.7){
     /* salita: si stacca dal mondo di partenza, già un poco verso il bersaglio */
-    des.copy(SU).addScaledVector(to, 0.4 / dT).normalize(); vel = 0.8;
+    des.copy(SU).addScaledVector(to, 0.4 / dT).normalize(); vel = 0.62;
   } else if (alt > T.r * 0.7 + 0.12){
-    /* crociera: dritti verso il bersaglio, girando intorno ai mondi in mezzo; rallenta avvicinandosi */
+    /* crociera: dritti verso il bersaglio, girando intorno ai mondi in mezzo. 4.51: la velocità massima dipende dalla distanza
+       (fra mondi vicini si vola piano, il viaggio dura almeno 2-3 secondi), si accelera e si frena con dolcezza */
     des.copy(to).multiplyScalar(1 / dT); evita(des, T, dT);
-    vel = Math.min(V_AUTO, 0.5 + alt * 1.3, 0.6 + A.t * 1.5);
+    vel = Math.min(clamp(0.32 * A.d0, 0.7, V_AUTO), 0.32 + alt * 0.85, 0.45 + A.t * 0.95);
     A.crociera = true;
   } else {
-    /* discesa: in piedi, verso il suolo, sempre più piano (tocca terra a circa 0,3) */
-    des.copy(nT).negate(); vel = clamp(0.3 + alt * 1.4, 0.3, 1.2);
+    /* discesa: in piedi, verso il suolo, sempre più piano; 4.51: tocca terra a circa 0,065 (prima 0,3: atterraggio brusco),
+       gli stivali spingono per frenare */
+    des.copy(nT).negate(); vel = clamp(0.065 + alt * 1.05, 0.065, 0.85);
     A.giu = true;
   }
   VEL.lerp(av4.copy(des).multiplyScalar(vel), smorza(A.crociera ? 2.6 : 4, dt));
@@ -824,7 +835,7 @@ var GIUNTI = ['busto', 'testa', 'braccio', 'avambraccio', 'mano', 'coscia', 'gam
 var EU = {};
 GIUNTI.forEach(function(g){ EU[g] = [0, 0, 0]; });
 /* piede (metri del modello): caviglia sopra la suola (dal modello), perni della punta e del tallone, mezza distanza fra i piedi */
-var ALT_CAV = 0.105, PUNTA = 0.16, TALLONE = 0.05, LARGO = 0.108;
+var ALT_CAV = 0.105, PUNTA = 0.13, TALLONE = 0.05, LARGO = 0.085, LARGO_PASSO = 0.05;   // 4.51: camminando i piedi vanno quasi sulla linea del corpo
 var CATENE = {};
 var GAMBE = ['L', 'R'].map(function(lato, i){
   return { lato: lato, s: i ? -1 : 1, f0: i ? 0.5 : 0, giu: true, u: 1, dur: 0.4, alza: 0.06, pitch: 0, lontano: false,
@@ -925,7 +936,7 @@ function passi(dt, c, n){
     df = f * dt;
   } else PASSO.fermo = true;
   PASSO.fase = frac(f0 + df);
-  var thOff = mix(0.42, 0.85, cr) * Math.min(1, vm / 1.2 + 0.15);
+  var thOff = mix(0.58, 0.85, cr) * Math.min(1, vm / 1.2 + 0.15);
   GAMBE.forEach(function(g, i){
     var altro = GAMBE[1 - i], stacca = false;
     if (g.giu && !blocco){
@@ -935,21 +946,21 @@ function passi(dt, c, n){
     if (stacca){
       g.giu = false; g.u = 0; g.da.copy(g.anc); g.daDir.copy(g.dir);
       g.dur = moto ? Math.max(0.17, (1 - beta) / f) : 0.3;
-      g.alza = moto ? mix(0.06, 0.15, cr) * clamp(0.35 + L * beta * 1.1, 0.4, 1) : 0.045;
+      g.alza = moto ? mix(0.045, 0.14, cr) * clamp(0.35 + L * beta * 1.1, 0.4, 1) : 0.04;
     }
     if (!g.giu){
       g.u = Math.min(1, g.u + dt / g.dur);
       var rem = (1 - g.u) * g.dur;
       gHp.copy(H).applyAxisAngle(n, om * rem);
       gT.copy(gG).addScaledVector(gV, rem);
-      if (vm > 0.05) gT.addScaledVector(gV, (L * beta * 0.5 + 0.03) / vm);
+      if (vm > 0.05) gT.addScaledVector(gV, (L * beta * mix(0.36, 0.44, cr) + 0.02) / vm);
       vA.crossVectors(n, gHp).normalize();
-      gT.addScaledVector(vA, LARGO * g.s * S);
+      gT.addScaledVector(vA, mix(LARGO, LARGO_PASSO, ss(0.1, 0.8, vm)) * g.s * S);
       aSuolo(c, gT, g.a);
       g.aDir.copy(gHp).applyAxisAngle(n, g.s * 0.09);
       var e = g.u - Math.sin(2 * Math.PI * g.u) / (2 * Math.PI);
       g.pos.lerpVectors(g.da, g.a, e); aSuolo(c, g.pos, g.pos);
-      g.pos.addScaledVector(n, g.alza * Math.pow(Math.sin(Math.PI * g.u), 0.85) * S);
+      g.pos.addScaledVector(n, g.alza * Math.sin(Math.PI * Math.pow(g.u, 0.78)) * S);   // 4.51: il piede sale subito dopo lo stacco, poi scivola basso in avanti
       g.fdir.copy(g.daDir).lerp(g.aDir, ss(0.05, 0.85, g.u)); g.fdir.addScaledVector(n, -g.fdir.dot(n)).normalize();
       var pt = thOff * (1 - ss(0.0, 0.5, g.u)) - mix(0.24, 0.06, cr) * Math.min(1, vm) * ss(0.5, 0.85, g.u) * (1 - ss(0.88, 1.0, g.u));
       g.pitch += (pt - g.pitch) * smorza(30, dt);
@@ -1060,11 +1071,11 @@ function posa(dt){
   }
   raggiungi += (raggT - raggiungi) * smorza(8, dt);
   /* il bacino (metri del modello, nel riferimento del pilota) */
-  var bob = gk * mix(0.016, -0.034, cr) * Math.cos(2 * mid);
-  var by = terraK * (-0.024 - 0.045 * cr * gk) + bob - drop - caricaK * 0.15 + aria * 0.022 * Math.sin(t * 2.1) * (1 - voloK) * (1 - raggiungi);
-  var bx = gk * mix(0.02, 0.007, cr) * Math.cos(mid) + fermo * 0.012 * Math.sin(t * 0.43);
-  var byaw = -gk * mix(0.07, 0.12, cr) * sw - eroeK * 0.2;
-  var broll = gk * 0.035 * (1 - cr * 0.5) * Math.cos(mid) + fermo * 0.02 * Math.sin(t * 0.43);
+  var bob = gk * mix(0.02, -0.034, cr) * Math.cos(2 * mid);
+  var by = terraK * (-0.008 - 0.012 * gk - 0.045 * cr * gk) + bob - drop - caricaK * 0.15 + aria * 0.022 * Math.sin(t * 2.1) * (1 - voloK) * (1 - raggiungi);
+  var bx = gk * mix(0.024, 0.008, cr) * Math.cos(mid) + fermo * 0.016 * Math.sin(t * 0.43);
+  var byaw = -gk * mix(0.09, 0.12, cr) * sw - eroeK * 0.2;
+  var broll = gk * 0.06 * (1 - cr * 0.55) * Math.cos(mid) + fermo * 0.03 * Math.sin(t * 0.43);
   var bpitch = 0.05 * cr * gk + eroeK * 0.15 + caricaK * 0.1;
   /* busto (rispetto al bacino) e testa (resta sull'orizzonte) */
   var lean = EU.busto[0] + 0.018 * Math.sin(t * 1.9) * (1 - gk) + mix(0.03, 0.16, cr) * gk + Math.min(0.5, drop * 1.3) * (1 - eroeK) + caricaK * 0.2
@@ -1077,15 +1088,15 @@ function posa(dt){
   if (bu) qEu(bu.quaternion, lean, tyaw, troll);
   if (te) qEu(te.quaternion, hp, hy, 0);
   /* braccia e gambe (pose; a terra le gambe le rifà la cinematica inversa) */
-  var ampB = gk * mix(0.32, 0.72, cr);
+  var ampB = gk * mix(0.36, 0.72, cr), swA = Math.cos(2 * Math.PI * (ph - 0.035));   // 4.51: le braccia seguono le gambe con un attimo di ritardo
   var lagB = clamp(aZ * 0.045, -0.35, 0.35) * aria, lagG = clamp(aZ * 0.06, -0.45, 0.45) * aria;
   var latG = clamp(-aX * 0.04, -0.3, 0.3) * aria, suG = clamp(aY * 0.035, 0, 0.35) * aria;
   var lati = { L: 1, R: -1 };
   Object.keys(lati).forEach(function(lato){
-    var s = lati[lato], swing = ampB * sw * s, eL = s > 0 ? eroeK : 0;
+    var s = lati[lato], swing = ampB * swA * s, eL = s > 0 ? eroeK : 0, avB = ampB > 1e-3 ? Math.max(0, -swing) / ampB : 0;
     function metti(g, ex, ey, ez){ var p = PIL.parti[g + '.' + lato]; if (p) p.rotation.set(ex, ey * s, ez * s); }
     metti('braccio', mix(EU.braccio[0] + swing - turbo * 0.1 + drop * 0.35 + caricaK * 0.5 + lagB, 0.62, eL), EU.braccio[1],
-      mix(EU.braccio[2] - turbo * 0.09 + 0.03 * Math.sin(t * 1.7) * aria + drop * 0.5 + caricaK * 0.1, 0.55, eL));
+      mix(EU.braccio[2] - turbo * 0.09 - 0.07 * gk * avB + 0.03 * Math.sin(t * 1.7) * aria + drop * 0.5 + caricaK * 0.1, 0.55, eL));
     metti('avambraccio', mix(EU.avambraccio[0] - gk * (mix(0.22, 1.3, cr) + 0.28 * Math.max(0, -swing)) - caricaK * 0.15, -0.35, eL), EU.avambraccio[1], EU.avambraccio[2]);
     metti('mano', EU.mano[0], EU.mano[1], mix(EU.mano[2], 1.25, caricaK));
     metti('coscia', EU.coscia[0] + lagG + 0.05 * Math.sin(t * 1.3 + s) * aria * (1 - voloK), EU.coscia[1], EU.coscia[2] + latG * s);
@@ -1111,13 +1122,14 @@ function propulsori(dt){
   else if (pannello) kt = terra ? 0 : 0.55;
   else if (carica >= 0) kt = 1;
   else if (terra) kt = ATT.A > 0.12 && ATT.t < 0.16 ? 0.7 : 0;   // atterraggio forte: un colpo dagli stivali che attutisce
-  else kt = Math.max(k.iy > 0 ? 1 : 0, muove ? 0.72 : 0, sospeso > 0 ? 0.6 : 0, k.iy < 0 ? 0.4 : 0, AUTO.volo ? (AUTO.volo.giu ? 0.75 : 0.9) : 0, 0.08);
+  else kt = Math.max(k.iy > 0 ? 1 : 0, muove ? 0.72 : 0, sospeso > 0 ? 0.6 : 0, k.iy < 0 ? 0.4 : 0, AUTO.volo ? (AUTO.volo.giu ? 0.88 : 0.9) : 0, FRENO * 0.95, 0.08);
   spintaK += (kt - spintaK) * smorza(kt > spintaK ? 16 : 6, dt);
   var v = VEL.length(), lung = 1 + turboK * 0.85 + Math.min(1, v / 1.5) * 0.35, t = orologio;
   uPil.uSpinta.value = spintaK;
   var ci = CORPI.indexOf(vicino().c), nEm = (MOBILE ? 34 : 60) * dt;
   PIL.prop.forEach(function(p, i){
-    var kk = spintaK * (p.sole ? 1 : (carica >= 0 || ATT.t < 0.16 && terra ? 0.3 : 0.88)) * (0.92 + 0.08 * Math.sin(t * 31 + i * 2));
+    var frena = FRENO > 0.3 || (AUTO.volo && AUTO.volo.giu);
+    var kk = spintaK * (p.sole ? 1 : (carica >= 0 || ATT.t < 0.16 && terra ? 0.3 : frena ? 0.5 : 0.88)) * (0.92 + 0.08 * Math.sin(t * 31 + i * 2));
     p.k = kk;
     /* accensione: la fiamma si gonfia e si accende di colpo, poi si assesta */
     p.lento += (kk - p.lento) * smorza(4, dt);
@@ -1857,7 +1869,7 @@ var LASER_AIUTO = 18;           // aiuto alla mira (pixel): se il centro dello s
 var LASER_VEL = 90;             // velocità della punta del raggio (al secondo): parte dal palmo e il colpo arriva con lei...
 var LASER_VIAGGIO = 0.3;        // ...ma mai in più di questi secondi, anche verso i mondi lontanissimi
 var LASER_PX = 5;               // da lontano il raggio non è mai più sottile di questi pixel (metà larghezza); l'anima bianca mai sotto un pixel
-var LASER_ARMA = 0.55;          // 4.46: il pilota carica il colpo (gomito indietro, mano vicino alla spalla, busto che gira); 4.47 più lunga e più ampia...
+var LASER_ARMA = 0.2;          // 4.51: il braccio sale verso il mirino piegato, la spalla va avanti (prima 0,55 col gomito indietro e la mano sulla spalla)...
 var LASER_SLANCIO = 0.1;        // ...poi distende il braccio di scatto: il raggio parte a braccio teso
 var LASER_MIN = 0.3;            // 4.47: il raggio resta acceso finché si tiene premuto F o il tasto del mouse; con un colpo secco dura almeno questo
 var FR_RAFFREDDA_CREPE = 1.6;   // 4.47: se si smette prima che il mondo ceda, le crepe si richiudono in questi secondi
@@ -2253,13 +2265,24 @@ function miraBraccio(dt){
     var C = CATENE.bR, L = C.l1 + C.l2, lato = C.h.x < 0 ? -1 : 1;
     /* 4.46: carica e slancio. Fino a LASER_ARMA il braccio si piega con il gomito indietro (la mano vicino alla spalla, il busto gira e
        porta indietro la spalla); poi in LASER_SLANCIO si distende di scatto verso il mirino (il busto torna avanti, un poco oltre) */
+    /* 4.51: gesto nuovo, più rapido. In LASER_ARMA il braccio sale verso il mirino piegato (mano davanti al petto, gomito in basso
+       e in fuori) e la spalla che spara va un poco avanti; in LASER_SLANCIO si distende di scatto e il palmo si apre verso il
+       bersaglio; al colpo il rinculo: il braccio sobbalza in su e il busto indietro, poi si ferma; col raggio acceso il braccio trema */
     var tl = LZ.t < 0 ? 1 : LZ.t, x = clamp01((tl - LASER_ARMA) / LASER_SLANCIO), sl = 1 - Math.pow(1 - x, 3);
-    var arma = LZ.t < 0 ? 0 : ss(0, LASER_ARMA * 0.7, tl) * (1 - sl);
+    var arma = LZ.t < 0 ? 0 : ss(0, LASER_ARMA, tl) * (1 - sl);
+    var rinc = LZ.t >= LASER_CARICA ? Math.exp(-(tl - LASER_CARICA) * 8) * ss(0, 0.03, tl - LASER_CARICA) : 0;
     var bu = PIL.parti.busto;
-    var giro = lato * (0.55 * arma - 0.09 * sl * (1 - ss(LASER_CARICA, LASER_CARICA + 0.35, tl))) * w;
-    if (Math.abs(giro) > 1e-4){ bu.quaternion.multiply(qBu.setFromAxisAngle(tmp3.set(0, 1, 0), giro)); PIL.root.updateMatrixWorld(true); }
+    var giro = -lato * (0.1 * arma + 0.16 * sl) * w;
+    if (Math.abs(giro) > 1e-4 || rinc > 1e-3){
+      bu.quaternion.multiply(qBu.setFromAxisAngle(tmp3.set(0, 1, 0), giro));
+      if (rinc > 1e-3) bu.quaternion.multiply(qBu.setFromAxisAngle(tmp3.set(1, 0, 0), -0.07 * rinc * w));
+      PIL.root.updateMatrixWorld(true);
+    }
     mI.copy(bu.matrixWorld).invert();
     dirB.copy(LZ.mira).applyMatrix4(mI).sub(C.h).normalize();
+    var trema = LZ.k * 0.006 * Math.sin(orologio * 53) * (0.5 + forza());
+    tmp3.set(0, 1, 0).addScaledVector(dirB, -dirB.y);
+    if (tmp3.lengthSq() > 1e-6) dirB.addScaledVector(tmp3.normalize(), 0.16 * rinc + trema).normalize();
     /* braccio teso verso il mirino */
     tmp.copy(dirB).multiplyScalar(L * 1.25).add(C.h);
     tmp4.set(0.4, -1, -0.3);
@@ -2267,8 +2290,8 @@ function miraBraccio(dt){
     qD.copy(qA).invert().multiply(qB);
     /* braccio carico: mano davanti alla spalla, un poco in basso e verso il mirino; gomito indietro, in fuori e in basso */
     if (sl < 1){
-      tmp.copy(C.h).addScaledVector(dirB, L * 0.06); tmp.x -= lato * L * 0.03; tmp.y -= L * 0.1; tmp.z -= L * 0.24;   // 4.47: mano più indietro, quasi sulla spalla
-      poloA.set(lato * 0.4, -0.2, -1);
+      tmp.copy(C.h).addScaledVector(dirB, L * 0.6); tmp.y -= L * 0.07; tmp.x -= lato * L * 0.05;   // 4.51: mano davanti al petto, a metà strada
+      poloA.set(lato * 0.55, -1, -0.15);
       ik2(C, tmp, poloA, qA2, qB, 0.02);
       qD2.copy(qA2).invert().multiply(qB);
       qA.copy(qA2).slerp(qA, sl); qD.copy(qD2).slerp(qD, sl);
@@ -2603,7 +2626,7 @@ function dopo(){
 /* dalla 4.40 due piloti: sul telefono quello leggero (pilota.bin, come nella 4.39), sul computer quello fedele alla foto
    (pilota-pc.bin, molti più triangoli); se il file del computer non arriva si usa quello leggero */
 function scarica(url){ return fetch(url).then(function(r){ if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); }); }
-var PILOTA_LEGGERO = 'mondi/pilota.bin?v=5', PILOTA_PC = 'mondi/pilota-pc.bin?v=2';
+var PILOTA_LEGGERO = 'mondi/pilota.bin?v=6', PILOTA_PC = 'mondi/pilota-pc.bin?v=3';
 var pronto = (MOBILE ? scarica(PILOTA_LEGGERO) : scarica(PILOTA_PC).catch(function(){ return scarica(PILOTA_LEGGERO); }))
   .then(function(buf){
     costruisci(leggiModello(buf));

@@ -676,6 +676,18 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.51 — 10/12/2026
+- **Androide rifatto da capo, uguale alle 5 foto di Mark** (manichino femminile del video; la 4.50 era fatta di tubi e scatole). Corpo continuo e morbido: seno, vita stretta, fianchi, glutei. Testa a uovo inclinata in avanti, con le mezzelune grigie ai lati del viso. Collo scuro coi tendini dentro un colletto bianco.
+- Disegno come nelle foto: medaglione ovale sul petto con le linee sotto il seno; sulla schiena il ferro di cavallo, i fianchi scuri a clessidra e i lacci sui reni; righe dell'inguine e dei glutei; fasce scure sopra i gomiti, ai polsi e alle ginocchia; mani scure con le piastre bianche sul dorso.
+- Costruzione nuova in Blender: `androide_forma.py` (il corpo come funzione di distanza, diviso nelle 15 parti con giunti a sfera nei perni: ruotando le parti scorrono senza compenetrarsi), `androide_mesh.py` (mesh, bordi netti dei materiali, solchi incisi, occlusione, file del gioco), `androide.py` (parti in Blender, render di prova, file). Computer `pilota-pc.bin`: 373.700 triangoli, 4,6 MB. Telefono `pilota.bin`: 113.800 triangoli, 1,4 MB. Non usa più `pilota.py`, che resta per nemesiGame.
+- **Camminata umana** (Mark: «sembra un robot»). Prima il piede appoggiava 48 cm davanti all'anca e le ginocchia restavano sempre piegate; ora appoggia dove la gamba ci arriva. Velocità 1,4 m/s (prima 1,9, passo da marcia), piedi quasi sulla linea del corpo, bacino più alto, anche che ondeggiano, braccia in leggero ritardo e verso il centro, piede che sale subito dopo lo stacco. Corsa a 4 m/s.
+- **Decollo**: carica sulle gambe più lunga (0,22 s invece di 0,13) e spinta più forte.
+- **Atterraggio morbido**: vicino al suolo gli stivali frenano da soli, il contatto arriva a 0,15 invece di oltre 0,6. Premendo giù (C) si arriva forte come prima, anche in ginocchio.
+- **Volo automatico più calmo** (dal brain dump: troppo veloce fra mondi vicini, atterraggio brusco): la velocità dipende dalla distanza, accelera e frena con dolcezza, scende in piedi con gli stivali accesi e tocca terra piano (0,14 invece di 0,3). Da Nemesi a Bio: 4,7 s.
+- **Laser, gesto nuovo**: il raggio parte dopo 0,3 s invece di 0,65. Il braccio sale piegato verso il mirino e la spalla va avanti, poi il braccio si distende di scatto. Al colpo il braccio e il busto rinculano; col raggio acceso il braccio trema appena.
+- `pilota.bin?v=6`, `pilota-pc.bin?v=3`, `mondi/gioco.js?v=17`, `mondi/mondi.js?v=31`.
+- Provato in Chrome a 1440×900 e 390×844: 60 fps, nessun errore in console; camminata e corsa viste di lato, decollo, atterraggio manuale e automatico, laser.
+
 ### 4.50 — 10/12/2026
 - **Nuovo personaggio del Game Mode** (richiesta di Mark, dal video del blockout in Unreal): al posto del pilota con la tuta c'è un **androide** originale. Corpo bianco lucido, testa ovale senza viso con due fasce grigie, righe scure sul corpo, giunti grigi a sfera, mani grigio scuro.
 - I propulsori sono nascosti: un piccolo foro nel palmo e nella suola. Le fiamme, il volo, la camminata e il laser restano come prima.
