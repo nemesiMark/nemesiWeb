@@ -767,15 +767,129 @@ var GEO_QUAD = new THREE.PlaneGeometry(2, 2);
 function U(v){ return { value: v }; }
 
 /* cielo */
+/* 4.44: nebulosa viva. Plasma: filamenti che scorrono piano dentro la nebulosa (solo dove la texture è accesa). Fulmini: ogni pochi
+   secondi un fulmine ramificato in un punto acceso della nebulosa, con il lampo che illumina la nube intorno (NEB, aggiornaNebulosa).
+   Tutto in direzioni della sfera (vDir), così niente cuciture; con «riduci movimento» plasma lentissimo e niente fulmini */
+var FS_CIELO = [
+  'uniform sampler2D tCielo; uniform float uLuce; uniform vec3 uFondo; uniform float uTempo; uniform float uPlasma;',
+  'uniform vec3 uFulC; uniform vec3 uFulT; uniform vec3 uFulB; uniform float uFul; uniform float uFulL; uniform float uFulS; uniform float uFulA; uniform float uPxA;',
+  'varying vec2 vUv; varying vec3 vDir;',
+  'float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }',
+  'float rumore(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);',
+  '  return mix(mix(mix(h3(i), h3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 0.0)), h3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),',
+  '             mix(mix(h3(i + vec3(0.0, 0.0, 1.0)), h3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 1.0)), h3(i + vec3(1.0)), f.x), f.y), f.z); }',
+  'float fbm(vec3 p){ float a = 0.5, s = 0.0; for (int k = 0; k < OTTAVE; k++){ s += a * rumore(p); p = p * 2.07 + 1.3; a *= 0.5; } return s; }',
+  'float r1(float x){ float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(fract(sin(i * 91.7 + uFulS) * 43758.5), fract(sin((i + 1.0) * 91.7 + uFulS) * 43758.5), f) - 0.5; }',
+  /* linea spezzata del fulmine: scarto dalla retta a più scale, nullo ai due capi */
+  'float zig(float s, float k){ return (r1(s * 7.0 + k) * 0.55 + r1(s * 19.0 + k * 3.1) * 0.28 + r1(s * 53.0 + k * 7.3) * 0.12) * sin(3.14159 * clamp(s, 0.0, 1.0)); }',
+  'float ramo(vec2 q, float s0, float ang, float len, float k, float px){',
+  '  vec2 o = vec2(s0, zig(s0, 0.0) * 0.22); vec2 d = vec2(cos(ang), sin(ang)); vec2 n = vec2(-d.y, d.x);',
+  '  float s = dot(q - o, d) / len; if (s < 0.0 || s > 1.0) return 0.0;',
+  '  float y = dot(q - o, n) - zig(s, k) * 0.22 * len; float w = px * (1.6 - 1.1 * s);',
+  '  return exp(-y * y / (w * w)) * (1.0 - s) + exp(-abs(y) / (w * 9.0)) * 0.12 * (1.0 - s); }',
+  'void main(){',
+  '  vec3 tex = pow(texture2D(tCielo, vUv).rgb, vec3(2.2));',
+  '  vec3 d = normalize(vDir);',
+  '  float lum = dot(tex, vec3(0.3, 0.55, 0.15));',
+  '  float neb = smoothstep(0.004, 0.05, lum);',
+  '  vec3 col = tex * uLuce;',
+  /* plasma: due campi che si deformano a vicenda; i filamenti stanno dove il campo passa per 0,5 */
+  '  vec3 p = d * 3.2; float t = uTempo * 0.035;',
+  '  vec3 w = vec3(fbm(p + vec3(t, 0.0, -t)), fbm(p + vec3(5.2, -t, 1.3)), fbm(p + vec3(-t, 2.8, t)));',
+  '  float f = fbm(p * 1.6 + w * 2.4 + vec3(0.0, t * 1.5, 0.0));',
+  '  float fil = pow(1.0 - abs(f - 0.5) * 2.0, 9.0);',
+  '  float vela = smoothstep(0.45, 0.8, fbm(p * 0.8 - w * 1.2));',
+  '  vec3 plas = mix(vec3(0.22, 0.12, 0.62), vec3(0.08, 0.42, 0.7), w.x) * fil * 1.4 + vec3(0.32, 0.18, 0.55) * vela * 0.18;',
+  '  col += plas * neb * uPlasma * (0.3 + lum * 2.0) * 0.25;',
+  /* fulmine: nel piano tangente al punto uFulC, in radianti; lampo che illumina la nube intorno */
+  '  if (uFul > 0.001){',
+  '    float c = dot(d, uFulC);',
+  '    if (c > 0.0){',
+  '      vec2 q = vec2(dot(d, uFulT), dot(d, uFulB)) / c / uFulL;',
+  '      float px = max(uPxA * 1.1 / uFulL, 0.0016);',
+  '      float b = ramo(q, 0.0, 0.0, 1.0, 0.0, px);',
+  '      b = max(b, ramo(q, 0.32, uFulA, 0.45, 11.0, px * 0.75) * 0.8);',
+  '      b = max(b, ramo(q, 0.55, -uFulA * 0.8, 0.35, 23.0, px * 0.65) * 0.7);',
+  '      b = max(b, ramo(q, 0.18, -uFulA * 1.3, 0.25, 37.0, px * 0.55) * 0.55);',
+  '      vec2 m = q - vec2(0.5, 0.0); float alone = exp(-dot(m, m) * 3.0);',
+  '      vec3 bianco = vec3(0.85, 0.92, 1.0);',
+  '      col += (bianco * b * 7.0 + vec3(0.42, 0.5, 1.0) * b * 2.0) * uFul;',
+  '      col += vec3(0.5, 0.55, 1.0) * alone * (neb * 0.35 + lum * 2.5 + 0.03) * uFul;',
+  '    }',
+  '  }',
+  '  gl_FragColor = vec4(col + uFondo, 1.0);',
+  '}'
+].join('\n');
 var cielo = new THREE.Mesh(new THREE.SphereGeometry(900, 64, 32), new THREE.ShaderMaterial({
   /* il cielo di Blender, più acceso, su un fondo blu notte appena sollevato dal nero */
-  uniforms: { tCielo: U(vuota), uLuce: U(1.6), uFondo: U(new V3(0.0075, 0.0095, 0.014)) },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform sampler2D tCielo; uniform float uLuce; uniform vec3 uFondo; varying vec2 vUv; void main(){ gl_FragColor = vec4(pow(texture2D(tCielo, vUv).rgb, vec3(2.2)) * uLuce + uFondo, 1.0); }',
+  uniforms: { tCielo: U(vuota), uLuce: U(1.6), uFondo: U(new V3(0.0075, 0.0095, 0.014)), uTempo: U(0), uPlasma: U(1),
+    uFulC: U(new V3(1, 0, 0)), uFulT: U(new V3(0, 1, 0)), uFulB: U(new V3(0, 0, 1)), uFul: U(0), uFulL: U(0.2), uFulS: U(0), uFulA: U(0.5), uPxA: U(0.001) },
+  defines: { OTTAVE: MOBILE ? 3 : 4 },
+  vertexShader: 'varying vec2 vUv; varying vec3 vDir; void main(){ vUv = uv; vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: FS_CIELO,
   side: THREE.BackSide, depthWrite: false, depthTest: false
 }));
 cielo.renderOrder = -10; cielo.frustumCulled = false; cielo.rotation.y = 2.065;
 scene.add(cielo);
+
+/* fulmini della nebulosa (4.44): NEB.punti = direzioni (della sfera del cielo) dove la texture è accesa, prese da una copia piccola */
+var NEB = { punti: [], prossimo: 4, t: -1, dur: 0, colpi: [] };
+function puntiNebulosa(img){
+  try {
+    var w = 256, h = 128, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, w, h); var px = cx.getImageData(0, 0, w, h).data;
+    for (var y = 10; y < h - 10; y++) for (var x = 0; x < w; x++){
+      var i = (y * w + x) * 4, l = px[i] * 0.3 + px[i + 1] * 0.55 + px[i + 2] * 0.15;
+      if (l > 40){
+        var phi = (x + 0.5) / w * Math.PI * 2, th = (y + 0.5) / h * Math.PI;   // come SphereGeometry: u = phi, v = theta dall'alto
+        NEB.punti.push(new V3(-Math.cos(phi) * Math.sin(th), Math.cos(th), Math.sin(phi) * Math.sin(th)));
+      }
+    }
+  } catch (e){}
+}
+var nebQ = new THREE.Quaternion(), nebV = new V3(), nebF = new V3();
+function nuovoFulmine(){
+  /* fra alcuni punti accesi presi a caso, quello più vicino al centro della vista */
+  camera.getWorldDirection(nebF); cielo.getWorldQuaternion(nebQ);
+  var best = null, bd = -2;
+  for (var k = 0; k < 24; k++){
+    var p = NEB.punti[(Math.random() * NEB.punti.length) | 0]; nebV.copy(p).applyQuaternion(nebQ);
+    var dd = nebV.dot(nebF) - Math.random() * 0.04; if (dd > bd){ bd = dd; best = p; }
+  }
+  if (!best || bd < 0.93) return false;   // solo dentro la vista (o quasi)
+  var u = cielo.material.uniforms, ang = Math.random() * Math.PI * 2;
+  u.uFulC.value.copy(best);
+  var t = new V3(0, 1, 0).cross(best); if (t.lengthSq() < 1e-4) t.set(1, 0, 0); t.normalize();
+  var b = new V3().crossVectors(best, t).normalize();
+  u.uFulT.value.copy(t).multiplyScalar(Math.cos(ang)).addScaledVector(b, Math.sin(ang));
+  u.uFulB.value.crossVectors(best, u.uFulT.value).normalize();
+  /* il fulmine parte un po' prima del punto acceso, così il centro del lampo sta sulla nube */
+  u.uFulL.value = 0.14 + Math.random() * 0.16;
+  u.uFulC.value.addScaledVector(u.uFulT.value, -0.5 * u.uFulL.value).normalize();
+  u.uFulB.value.crossVectors(u.uFulC.value, u.uFulT.value).normalize(); u.uFulT.value.crossVectors(u.uFulB.value, u.uFulC.value).normalize();
+  u.uFulS.value = Math.random() * 100; u.uFulA.value = 0.35 + Math.random() * 0.5;
+  /* due o tre scariche ravvicinate, come i fulmini veri */
+  NEB.colpi = [0]; var n = 1 + (Math.random() * 2.4 | 0), tt = 0;
+  for (var i = 0; i < n; i++){ tt += 0.07 + Math.random() * 0.13; NEB.colpi.push(tt); }
+  NEB.dur = tt + 0.5; NEB.t = 0;
+  return true;
+}
+function aggiornaNebulosa(dt){
+  var u = cielo.material.uniforms;
+  u.uTempo.value = tempo * (RIDOTTO ? 0.15 : 1);
+  u.uPxA.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(H, 1);
+  if (RIDOTTO || !NEB.punti.length || document.hidden){ u.uFul.value = 0; return; }
+  if (NEB.t < 0){
+    NEB.prossimo -= dt;
+    if (NEB.prossimo <= 0){ if (!nuovoFulmine()) NEB.prossimo = 0.8; }
+    if (NEB.t < 0){ u.uFul.value = 0; return; }
+  }
+  NEB.t += dt;
+  var f = 0;
+  NEB.colpi.forEach(function(c, i){ var x = NEB.t - c; if (x >= 0) f = Math.max(f, (i ? 0.75 : 1) * Math.exp(-x * 9) * (x < 0.03 ? x / 0.03 : 1)); });
+  u.uFul.value = f * (0.85 + 0.3 * Math.random());
+  if (NEB.t > NEB.dur){ NEB.t = -1; u.uFul.value = 0; NEB.prossimo = 3 + Math.random() * 6; }
+}
 
 /* stelle lontane (seguono la camera: sono all'infinito) */
 var stelle = (function(){
@@ -1223,6 +1337,7 @@ var ICONE = (function(){
 
 function assegnaTexture(){
   cielo.material.uniforms.tCielo.value = T.cielo;
+  if (T.cielo.image) puntiNebulosa(T.cielo.image);
   var u = NEMESI.mat.uniforms; u.tColore.value = T.nemesiC; u.tNormale.value = T.nemesiN; u.tLuce.value = T.nemesiL;
   u = MONDI.portfolio.mat.uniforms; u.tColore.value = T.gigante; u.tAnelli.value = T.anelli; MONDI.portfolio.anelli.material.uniforms.tAnelli.value = T.anelli;
   u = MONDI.studio.mat.uniforms; u.tColore.value = T.terraG; u.tLuce.value = T.terraL; u.tMare.value = T.terraM; u.tNuvole.value = T.terraN;
@@ -1642,6 +1757,7 @@ function aggiorna(dt){
   cielo.material.uniforms.uLuce.value = 1.6 + 0.75 * luceSpazio;
   cielo.material.uniforms.uFondo.value.set(0.0075 + 0.011 * luceSpazio, 0.0095 + 0.013 * luceSpazio, 0.014 + 0.02 * luceSpazio);
   stelle.material.uniforms.uTempo.value = tempo;
+  aggiornaNebulosa(dt);
   polvere.material.uniforms.uTempo.value = tempo;
   /* pulviscolo del viaggio: scie lunghe quanto il movimento in 1/60 di secondo, qualunque sia la frequenza dello schermo */
   var pu = pulv.mesh.material.uniforms;
