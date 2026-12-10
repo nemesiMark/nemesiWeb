@@ -3,7 +3,7 @@
    «ceramica e titanio», piastre di ceramica bianca su sottotuta grafite, visiera fumé, luci verdi), vola fra i mondi con i
    propulsori nei palmi e sotto gli stivali; a terra cammina con i piedi piantati al suolo (cinematica inversa delle gambe).
    Comandi: Spazio propulsori (sale), W S (o frecce) avanti e indietro, A D (o frecce) gira, Maiuscole turbo, C scende, E interagisce, Esc esce, M audio;
-   muovendo il mouse (o trascinando col dito) si gira la visuale, con la rotella la si avvicina. Sul telefono: leva a sinistra, tasti a destra.
+   clic sulla scena e muovendo il mouse (o trascinando col dito) si gira la visuale, Esc libera il mouse, con la rotella la si avvicina. Sul telefono: leva a sinistra, tasti a destra.
    Fisica: gravità dei mondi (forte vicino alla superficie, sparisce lontano), atterraggio e camminata sulla superficie, i mondi che
    girano si portano dietro il pilota; nello spazio aperto si va dove guarda la camera.
    Interazioni: frammenti da raccogliere (tre per mondo, tre intorno a Nemesi: presi quelli di un mondo, la sua linea si accende),
@@ -1526,7 +1526,7 @@ var hud = (function(){
     '<div class="gm-msg" role="status" aria-live="polite"></div>' +
     '<div class="gm-tasti"><span><kbd>Spazio</kbd><em>Propulsori</em></span><span><kbd>W</kbd><kbd>S</kbd><em>Avanti, indietro</em></span><span><kbd>A</kbd><kbd>D</kbd><em>Gira</em></span>' +
       '<span><kbd>⇧</kbd><em>Turbo</em></span><span><kbd>C</kbd><em>Scendi</em></span><span><kbd>E</kbd><em>Interagisci</em></span><span><kbd>V</kbd><em>Volo manuale o automatico</em></span>' +
-      '<span><kbd>Mouse</kbd><em>Visuale</em></span><span><kbd>Esc</kbd><em>Esci</em></span></div>' +
+      '<span><kbd>Clic</kbd><em>Visuale col mouse</em></span><span><kbd>Esc</kbd><em>Esci</em></span></div>' +
     '<div class="gm-aiuto"><kbd>H</kbd></div>' +
     '<div class="gm-tocco"><div class="gm-leva" aria-label="Direzioni"><i></i></div>' +
       '<div class="gm-pul"><button class="gm-b grande" type="button" data-t="su" aria-label="Propulsori">' + SU_ + '<path d="M12 19V5M5 12l7-7 7 7"/></svg></button>' +
@@ -1640,7 +1640,7 @@ var TASTI = { KeyW: 'ava', ArrowUp: 'ava', KeyS: 'ind', ArrowDown: 'ind', KeyA: 
 function inCampo(e){ var t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); }
 function tastoGiu(e){
   if (stato === 'spento') return;
-  if (e.key === 'Escape'){ e.preventDefault(); if (pannello) chiudiPannello(); else ferma(); return; }
+  if (e.key === 'Escape'){ e.preventDefault(); if (agganciato() || performance.now() - sganciato < 400){ sgancia(); return; } if (pannello) chiudiPannello(); else ferma(); return; }
   if (pannello || stato !== 'gioco' || inCampo(e) || e.metaKey || e.ctrlKey && e.code !== 'ControlLeft') return;
   var k = TASTI[e.code];
   if (k){ IN[k] = 1; e.preventDefault(); return; }
@@ -1657,32 +1657,41 @@ addEventListener('keydown', tastoGiu, true);
 addEventListener('keyup', tastoSu, true);
 addEventListener('blur', function(){ rilascia(); });
 document.addEventListener('visibilitychange', function(){ if (document.hidden){ rilascia(); if (AU.ctx && AU.ctx.state === 'running') AU.ctx.suspend(); } else if (AU.ctx && stato !== 'spento' && SALVA.audio) AU.ctx.resume(); });
-/* visuale: trascinando sulla scena (mouse o dito), rotella per avvicinarla */
-canvas.addEventListener('pointerdown', function(e){
-  if (stato !== 'gioco' || pannello || trascina) return;
-  trascina = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  try { canvas.setPointerCapture(e.pointerId); } catch (er){}
-  canvas.style.cursor = 'grabbing';
+/* visuale (dalla 4.37): col mouse un clic sulla scena lo aggancia (Pointer Lock, freccia nascosta) e muovendolo si gira la visuale,
+   che resta dove la si lascia; Esc lo sgancia (senza uscire dal gioco) e la freccia torna libera per i pulsanti.
+   Col dito si trascina come prima. Nel volo automatico, girata la visuale, la camera non torna più da sola dietro al pilota
+   fino alla fine di quel volo. Rotella per avvicinarla. */
+var sganciato = -1e9;   // quando il mouse è stato sganciato (performance.now): l'Esc che sgancia non fa uscire dal gioco
+function agganciato(){ return document.pointerLockElement === canvas; }
+function aggancia(){ if (!agganciato() && canvas.requestPointerLock) try { var r = canvas.requestPointerLock(); if (r && r.catch) r.catch(function(){}); } catch (er){} }
+function sgancia(){ if (agganciato()) document.exitPointerLock(); }
+document.addEventListener('pointerlockchange', function(){
+  if (!agganciato()){ sganciato = performance.now(); canvas.style.cursor = stato === 'gioco' ? 'grab' : ''; }
+  else canvas.style.cursor = 'none';
 });
-/* visuale col mouse senza tasto premuto (dalla 4.35 nel volo automatico, dalla 4.36 sempre): la visuale resta dove la si lascia;
-   nel volo automatico la camera non torna più da sola dietro al pilota fino alla fine di quel volo */
-var mouseLibero = null;
 function giraVisuale(dx, dy){
   var k = TOCCO ? 0.0075 : 0.0055;
   CF.applyAxisAngle(SU, -dx * k); PITCH = clamp(PITCH - dy * k * 0.8, -1.3, 0.75); ultimoTrascina = orologio;
   if (AUTO.volo) AUTO.volo.libera = true;   // da qui la camera non torna più da sola dietro al pilota
 }
+canvas.addEventListener('pointerdown', function(e){
+  if (stato !== 'gioco' || pannello || trascina) return;
+  if (e.pointerType === 'mouse'){ aggancia(); return; }
+  trascina = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  try { canvas.setPointerCapture(e.pointerId); } catch (er){}
+  canvas.style.cursor = 'grabbing';
+});
+document.addEventListener('mousemove', function(e){
+  if (!agganciato() || stato !== 'gioco' || pannello) return;
+  var dx = e.movementX || 0, dy = e.movementY || 0;
+  if (Math.abs(dx) > 300 || Math.abs(dy) > 300) return;   // salti spuri di alcuni browser all'aggancio
+  giraVisuale(dx, dy);
+});
 canvas.addEventListener('pointermove', function(e){
-  if (!trascina || e.pointerId !== trascina.id){
-    if (e.pointerType !== 'mouse' || trascina || stato !== 'gioco' || pannello){ mouseLibero = null; return; }
-    if (mouseLibero) giraVisuale(e.clientX - mouseLibero.x, e.clientY - mouseLibero.y);
-    mouseLibero = { x: e.clientX, y: e.clientY };
-    return;
-  }
+  if (!trascina || e.pointerId !== trascina.id) return;
   var dx = e.clientX - trascina.x, dy = e.clientY - trascina.y; trascina.x = e.clientX; trascina.y = e.clientY;
   giraVisuale(dx, dy);
 });
-canvas.addEventListener('pointerleave', function(){ mouseLibero = null; });   // rientrando non salta
 function fineTrascina(e){ if (trascina && (!e || e.pointerId === trascina.id)){ trascina = null; ultimoTrascina = orologio; canvas.style.cursor = stato === 'gioco' ? 'grab' : ''; } }
 canvas.addEventListener('pointerup', fineTrascina); canvas.addEventListener('pointercancel', fineTrascina); canvas.addEventListener('lostpointercapture', fineTrascina);
 canvas.addEventListener('wheel', function(e){ if (stato !== 'gioco' || pannello) return; e.preventDefault(); DIST = clamp(DIST * Math.exp(e.deltaY * 0.0012), 0.17, 1.1); }, { passive: false });
@@ -1897,6 +1906,7 @@ function passo(dt){
   if (ONDA.c){ ONDA.t += dt; if (ONDA.t > ONDA.dur) ONDA.c = null; }
   if (LAVA.gira){ LAVA.gira.getWorldQuaternion(qLava); qLavaInv.copy(qLava).invert(); }
   leggiPad(dt);
+  if (agganciato() && (stato !== 'gioco' || pannello)) sgancia();   // pannello aperto o gioco spento: la freccia torna
   if (stato === 'gioco' && !pannello) fisica(dt);
   if (stato === 'gioco' && !pannello) azione = cercaAzione(); else azione = null;
   if (stato === 'gioco') aggiornaMira(dt);

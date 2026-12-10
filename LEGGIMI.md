@@ -676,6 +676,11 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.37 — 10/12/2026
+- **Game Mode, mouse agganciato col clic** (richiesta di Mark): un clic sulla scena aggancia il mouse (la freccia sparisce) e muovendolo si gira la visuale, a terra, in volo manuale e in volo automatico; la visuale resta dove la si lascia. Esc sgancia il mouse senza uscire dal gioco (un secondo Esc esce come prima), così la freccia torna libera per switch e pulsanti; aprendo un pannello o spegnendo il gioco si sgancia da solo. Col mouse libero muoverlo non gira più la visuale. Telefono come prima (si trascina col dito). Nei comandi: «Clic · Visuale col mouse».
+- Provato in Chrome 1440×900: col mouse libero la visuale resta ferma; clic → mouse agganciato e la visuale gira; Esc → sganciato, si resta nel gioco; secondo Esc → esce. Nessun errore in console.
+- `gioco.js?v=8`.
+
 ### 4.36 — 10/12/2026
 - **Game Mode, visuale col mouse anche nel volo manuale** (richiesta di Mark): sempre, a terra e in volo, basta muovere il mouse senza tasto premuto per girare la visuale; resta dove la si lascia. Nello spazio aperto il pilota va dove guarda la camera, quindi col mouse si sceglie anche la direzione di volo. Telefono come prima (si trascina col dito).
 - `gioco.js?v=7`.
