@@ -1820,6 +1820,7 @@ function suono(n, x){
     case 'accendi': soffio(1.4, 120, 2600, 0.14); nota(110, 1.2, 'sine', 0.14, 0.2, 220); nota(1318.5, 0.5, 'sine', 0.05, 0.9); break;
     case 'spegni': soffio(0.9, 2400, 120, 0.12); nota(330, 0.8, 'sine', 0.08, 0, 110); break;
     /* laser (4.41) */
+    case 'arma': soffio(0.32, 160, 700, 0.03, 'bandpass'); nota(330, 0.34, 'sine', 0.025, 0, 880); break;   // carica del colpo (4.46)
     case 'laser': soffio(0.14, 600, 4200, 0.07, 'bandpass'); nota(1760, 0.12, 'sine', 0.04, 0, 3520); nota(92, 1.0, 'sawtooth', 0.08, 0.1, 80);
       nota(740, 0.95, 'square', 0.02, 0.1, 620); soffio(1.0, 3000, 2200, 0.09, 'bandpass', 0.1); break;
     case 'raggio': var dr = x || 3; nota(70, dr, 'sawtooth', 0.07, 0, 140); nota(523, dr, 'square', 0.018, 0, 1046); soffio(dr, 900, 5200, 0.1, 'bandpass'); break;   // raggio che resta sul mondo (4.42)
@@ -1849,8 +1850,10 @@ var LASER_AIUTO = 18;           // aiuto alla mira (pixel): se il centro dello s
 var LASER_VEL = 90;             // velocità della punta del raggio (al secondo): parte dal palmo e il colpo arriva con lei...
 var LASER_VIAGGIO = 0.3;        // ...ma mai in più di questi secondi, anche verso i mondi lontanissimi
 var LASER_PX = 5;               // da lontano il raggio non è mai più sottile di questi pixel (metà larghezza); l'anima bianca mai sotto un pixel
-var LASER_DUR = 1.15;           // durata di un colpo (secondi): carica, raggio pieno, spegnimento
-var LASER_CARICA = 0.12;        // il palmo si accende prima che parta il raggio
+var LASER_ARMA = 0.3;           // 4.46: il pilota carica il colpo (gomito indietro, mano vicino alla spalla, busto che gira)...
+var LASER_SLANCIO = 0.09;       // ...poi distende il braccio di scatto: il raggio parte a braccio teso
+var LASER_CARICA = LASER_ARMA + LASER_SLANCIO;   // il palmo si accende mentre carica; il raggio parte dopo lo slancio
+var LASER_DUR = 1.15 + LASER_CARICA - 0.12;      // durata di un colpo (secondi): carica, raggio pieno, spegnimento (raggio lungo come prima)
 var LASER_PAUSA = 0.3;          // fra un colpo e l'altro
 var FR_PEZZI = 54;              // pezzi di un mondo
 var FR_T = { crepe: 3.0, sospesi: 5.0, ritorno: 3.0, raffredda: 1.4 };   // tempi della rottura: crepe (il raggio resta acceso finché il mondo non cede, 4.42), pezzi sospesi, ritorno, crepe che si spengono
@@ -2145,7 +2148,7 @@ function bagliore(i, p, col, s, a){
 function puoSparare(){ return LASER && stato === 'gioco' && !pannello && !terra && carica < 0 && PIL.pronto; }
 function spara(){
   if (!puoSparare() || LZ.t >= 0 || orologio < LZ.pausa) return false;
-  LZ.t = 0; LZ.colpo = null; LZ.fronte = 0; LZ.arrivato = false; LZ.botto = 0; LZ.vuotoK = LZ.corpo ? 0 : 1; suono('laser'); hud.laser(null, true);
+  LZ.t = 0; LZ.colpo = null; LZ.fronte = 0; LZ.arrivato = false; LZ.botto = 0; LZ.vuotoK = LZ.corpo ? 0 : 1; suono('arma'); hud.laser(null, true);
   return true;
 }
 /* dove punta il mirino: il primo mondo intero lungo la linea dal centro dello schermo, a qualunque distanza (entro LASER_PORTATA dal
@@ -2201,6 +2204,7 @@ function laser(dt){
   if (LZ.colpo && LZ.colpo.fr && LZ.colpo.fr.fase === 'crepe' && t > fine - 0.3) LZ.t = t = fine - 0.3;
   LZ.k = t < LASER_CARICA ? 0 : t < LASER_CARICA + 0.07 ? ss(LASER_CARICA, LASER_CARICA + 0.07, t) : 1 - ss(fine - 0.28, fine, t);
   if (t >= fine){ LZ.t = -1; LZ.k = 0; LZ.pausa = orologio + LASER_PAUSA; return; }
+  if (t - dt < LASER_CARICA && t >= LASER_CARICA) suono('laser');   // 4.46: il colpo suona quando il braccio si distende
   /* 4.43: dopo la carica la punta corre dal palmo al bersaglio (LASER_VEL, mai più di LASER_VIAGGIO secondi): il colpo arriva con lei */
   LZ.lungo = Math.max(LZ.mira.distanceTo(P), 1e-3);
   if (t >= LASER_CARICA && !LZ.arrivato){ LZ.fronte += Math.max(LASER_VEL, LZ.lungo / LASER_VIAGGIO) * dt; if (LZ.fronte >= LZ.lungo) LZ.arrivato = true; }
@@ -2211,7 +2215,7 @@ function laser(dt){
   }
 }
 /* dopo la posa: braccio destro teso verso il mirino, palmo rivolto al bersaglio; poi raggio, bagliori e scintille */
-var qW = new Q4(), qP = new Q4();
+var qW = new Q4(), qP = new Q4(), qA2 = new Q4(), qD2 = new Q4(), qBu = new Q4(), dirB = new V3(), poloA = new V3();
 /* forza del raggio: cresce mentre il mondo colpito si crepa (4.42) */
 function forza(){ return LZ.colpo && LZ.colpo.fr.fase === 'crepe' ? clamp01(LZ.colpo.fr.t / FR_T.crepe) : LZ.colpo ? 1 : 0; }
 /* scintille rosse e bianche dal punto p del mondo cc (q quante, vel = quanto veloci); dalla 4.43 da lontano sono più grandi, così sullo
@@ -2229,11 +2233,29 @@ function miraBraccio(dt){
   if (!LZ.palmo) LZ.palmo = PIL.prop.filter(function(p){ return p.nome === 'palmo.R'; })[0] || null;
   var w = LZ.braccio, pr = LZ.palmo;
   if (w > 0.002 && CATENE.bR && pr){
-    var bu = PIL.parti.busto; mI.copy(bu.matrixWorld).invert();
-    tmp.copy(LZ.mira).applyMatrix4(mI).sub(CATENE.bR.h).normalize().multiplyScalar((CATENE.bR.l1 + CATENE.bR.l2) * 1.25).add(CATENE.bR.h);
+    var C = CATENE.bR, L = C.l1 + C.l2, lato = C.h.x < 0 ? -1 : 1;
+    /* 4.46: carica e slancio. Fino a LASER_ARMA il braccio si piega con il gomito indietro (la mano vicino alla spalla, il busto gira e
+       porta indietro la spalla); poi in LASER_SLANCIO si distende di scatto verso il mirino (il busto torna avanti, un poco oltre) */
+    var tl = LZ.t < 0 ? 1 : LZ.t, x = clamp01((tl - LASER_ARMA) / LASER_SLANCIO), sl = 1 - Math.pow(1 - x, 3);
+    var arma = LZ.t < 0 ? 0 : ss(0, LASER_ARMA * 0.7, tl) * (1 - sl);
+    var bu = PIL.parti.busto;
+    var giro = lato * (0.32 * arma - 0.09 * sl * (1 - ss(LASER_CARICA, LASER_CARICA + 0.35, tl))) * w;
+    if (Math.abs(giro) > 1e-4){ bu.quaternion.multiply(qBu.setFromAxisAngle(tmp3.set(0, 1, 0), giro)); PIL.root.updateMatrixWorld(true); }
+    mI.copy(bu.matrixWorld).invert();
+    dirB.copy(LZ.mira).applyMatrix4(mI).sub(C.h).normalize();
+    /* braccio teso verso il mirino */
+    tmp.copy(dirB).multiplyScalar(L * 1.25).add(C.h);
     tmp4.set(0.4, -1, -0.3);
-    ik2(CATENE.bR, tmp, tmp4, qA, qB, 0.05);
+    ik2(C, tmp, tmp4, qA, qB, 0.05);
     qD.copy(qA).invert().multiply(qB);
+    /* braccio carico: mano davanti alla spalla, un poco in basso e verso il mirino; gomito indietro, in fuori e in basso */
+    if (sl < 1){
+      tmp.copy(C.h).addScaledVector(dirB, L * 0.16); tmp.x -= lato * L * 0.06; tmp.y -= L * 0.14; tmp.z -= L * 0.1;
+      poloA.set(lato * 0.45, -0.35, -1);
+      ik2(C, tmp, poloA, qA2, qB, 0.02);
+      qD2.copy(qA2).invert().multiply(qB);
+      qA.copy(qA2).slerp(qA, sl); qD.copy(qD2).slerp(qD, sl);
+    }
     PIL.parti['braccio.R'].quaternion.slerp(qA, w);
     PIL.parti['avambraccio.R'].quaternion.slerp(qD, w);
     PIL.root.updateMatrixWorld(true);

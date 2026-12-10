@@ -676,6 +676,12 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.46 — 10/12/2026
+- **Laser, carica e slancio del braccio** (richiesta di Mark): con F o clic il pilota prima piega il braccio destro e porta il gomito indietro per caricare il colpo (0,3 s, `LASER_ARMA`); il busto gira e porta indietro la spalla; il palmo si accende piano. Poi distende il braccio di scatto verso il mirino (0,09 s, `LASER_SLANCIO`) e il busto torna avanti: il raggio parte a braccio teso.
+- Suoni: un soffio che sale durante la carica (`arma`); il suono del laser parte con il raggio, non più con il tasto.
+- La durata del raggio resta come prima (`LASER_DUR` cresce della carica in più).
+- Controllato nella sintassi, non ancora provato nel browser.
+
 ### 4.45 — 10/12/2026
 - **Laser, tolta la linea rossa orizzontale** (correzione di Mark: il raggio andava bene). La linea era la striscia orizzontale «anamorfica» dei lampi della 4.43, che attraversava lo schermo sul punto colpito. Ora i lampi (palmo, punta, punto colpito, mondo che si frantuma) restano tondi, senza striscia.
 - Rimesso il raggio come nella 4.43: resta sul mondo finché si crepa, con il suo suono (la 4.44 lo spegneva subito dopo il colpo, per errore).
