@@ -676,6 +676,13 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.52 — 10/12/2026
+- **Suoni nuovi del laser** (richiesta di Mark). Braccio che si arma: fischio che sale e si taglia netto quando parte il raggio. Partenza del raggio: «zap» che scende, con un colpo basso. Raggio acceso: ronzio basso che pulsa, con un canto acuto che vibra e un crepitio; mentre il mondo si crepa il ronzio si apre e diventa più brillante. Raggio che tocca il mondo: sfrigolio e tonfo, più piano da lontano.
+- Quando si smette di sparare, le sorgenti del raggio si fermano subito (prima restavano accese, senza volume, fino a 30 s).
+- Frantumazione e ricomposizione del mondo restano come prima.
+- `mondi/gioco.js?v=18`, `mondi/mondi.js?v=32`.
+- Non ancora sentito dal vero: da provare da Mark.
+
 ### 4.51 — 10/12/2026
 - **Androide rifatto da capo, uguale alle 5 foto di Mark** (manichino femminile del video; la 4.50 era fatta di tubi e scatole). Corpo continuo e morbido: seno, vita stretta, fianchi, glutei. Testa a uovo inclinata in avanti, con le mezzelune grigie ai lati del viso. Collo scuro coi tendini dentro un colletto bianco.
 - Disegno come nelle foto: medaglione ovale sul petto con le linee sotto il seno; sulla schiena il ferro di cavallo, i fianchi scuri a clessidra e i lacci sui reni; righe dell'inguine e dei glutei; fasce scure sopra i gomiti, ai polsi e alle ginocchia; mani scure con le piastre bianche sul dorso.

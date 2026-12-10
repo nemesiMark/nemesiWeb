@@ -1811,7 +1811,38 @@ function soffio(dur, f0, f1, vol, tipo, rit){
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(fl); fl.connect(g); g.connect(AU.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
 }
-function fermaSuonoRaggio(){ var g = AU.raggio; if (!g) return; AU.raggio = null; try { g.gain.setTargetAtTime(0, AU.ctx.currentTime, 0.06); setTimeout(function(){ g.disconnect(); }, 600); } catch (e){} }
+function fermaSuonoRaggio(){
+  var g = AU.raggio, src = AU.raggioSrc || []; if (!g) return; AU.raggio = null; AU.raggioSrc = null;
+  try { var t = AU.ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.05); src.forEach(function(s){ try { s.stop(t + 0.4); } catch (e){} }); setTimeout(function(){ g.disconnect(); }, 600); } catch (e){}
+}
+/* 4.52: carica che sale (crescendo e taglio netto), per il braccio che si arma */
+function sale(f0, f1, dur, tipo, vol, rit){
+  if (!AU.ctx || AU.ctx.state !== 'running') return;
+  var ctx = AU.ctx, t = ctx.currentTime + (rit || 0), o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = tipo || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.04);
+  o.connect(g); g.connect(AU.master); o.start(t); o.stop(t + dur + 0.08);
+}
+/* 4.52: raggio continuo: ronzio basso che pulsa (due seghe vicine che battono, filtro che si apre mentre il mondo si crepa),
+   canto acuto con vibrato e crepitio; tutto su un volume proprio (AU.raggio), le sorgenti in AU.raggioSrc per fermarle subito */
+function suonoRaggio(dr){
+  var ctx = AU.ctx, t = ctx.currentTime, out = ctx.createGain(), src = [];
+  out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(1, t + 0.08); out.connect(AU.master);
+  function osc(tipo, f){ var o = ctx.createOscillator(); o.type = tipo; o.frequency.value = f; src.push(o); return o; }
+  function lfo(f, ampiezza, dove){ var o = osc('sine', f), g = ctx.createGain(); g.gain.value = ampiezza; o.connect(g); g.connect(dove); }
+  /* ronzio */
+  var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 5; lp.frequency.setValueAtTime(700, t); lp.frequency.exponentialRampToValueAtTime(2200, t + Math.min(dr, FR_T.crepe));
+  var trem = ctx.createGain(); trem.gain.value = 0.045; lfo(19, 0.018, trem.gain);
+  osc('sawtooth', 98).connect(lp); osc('sawtooth', 98.7).connect(lp); osc('square', 49).connect(lp); lp.connect(trem); trem.connect(out);
+  /* canto acuto */
+  var c = osc('sine', 1480), gc = ctx.createGain(); gc.gain.value = 0.016; lfo(6.5, 14, c.frequency); c.connect(gc); gc.connect(out);
+  /* crepitio */
+  var n = ctx.createBufferSource(); n.buffer = AU.rumore; n.loop = true; src.push(n);
+  var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3400; bp.Q.value = 1.6;
+  var gn = ctx.createGain(); gn.gain.value = 0.035; lfo(11, 0.025, gn.gain); n.connect(bp); bp.connect(gn); gn.connect(out);
+  src.forEach(function(s){ s.start(t, s === n ? Math.random() : 0); s.stop(t + dr + 0.1); });
+  AU.raggio = out; AU.raggioSrc = src;
+}
 function suono(n, x){
   switch (n){
     case 'frammento': nota(1318.5, 0.35, 'sine', 0.16); nota(1975.5, 0.5, 'sine', 0.12, 0.07); nota(2637, 0.6, 'triangle', 0.05, 0.12); break;
@@ -1833,17 +1864,15 @@ function suono(n, x){
     case 'chiudi': nota(990, 0.14, 'sine', 0.06); nota(660, 0.18, 'sine', 0.06, 0.06); break;
     case 'accendi': soffio(1.4, 120, 2600, 0.14); nota(110, 1.2, 'sine', 0.14, 0.2, 220); nota(1318.5, 0.5, 'sine', 0.05, 0.9); break;
     case 'spegni': soffio(0.9, 2400, 120, 0.12); nota(330, 0.8, 'sine', 0.08, 0, 110); break;
-    /* laser (4.41) */
-    case 'arma': soffio(0.6, 140, 900, 0.035, 'bandpass'); nota(220, 0.64, 'sine', 0.03, 0, 880); break;   // carica del colpo (4.46)
-    case 'laser': soffio(0.14, 600, 4200, 0.07, 'bandpass'); nota(1760, 0.12, 'sine', 0.04, 0, 3520); nota(92, 1.0, 'sawtooth', 0.08, 0.1, 80);
-      nota(740, 0.95, 'square', 0.02, 0.1, 620); soffio(1.0, 3000, 2200, 0.09, 'bandpass', 0.1); break;
+    /* laser (4.41; suoni nuovi dalla 4.52) */
+    case 'arma': sale(260, 1900, 0.3, 'sine', 0.05); sale(520, 3800, 0.3, 'triangle', 0.012); soffio(0.3, 300, 2600, 0.025, 'bandpass'); break;   // il braccio si arma: fischio che sale
+    case 'laser': nota(2900, 0.2, 'sine', 0.08, 0, 260); nota(1450, 0.16, 'triangle', 0.03, 0, 180);   // il raggio parte: «zap» che scende, col colpo basso
+      nota(120, 0.28, 'sine', 0.16, 0, 48); soffio(0.14, 6000, 1400, 0.06, 'highpass'); break;
     case 'raggio':
       if (!AU.ctx || AU.ctx.state !== 'running') break;
-      fermaSuonoRaggio();
-      var dr = Math.min(x || 3, 30), mm = AU.master, gr = AU.ctx.createGain(); gr.connect(mm); AU.master = gr;   // 4.47: su un volume proprio, per spegnerlo quando si smette
-      nota(70, dr, 'sawtooth', 0.07, 0, 140); nota(523, dr, 'square', 0.018, 0, 1046); soffio(dr, 900, 5200, 0.1, 'bandpass');
-      AU.master = mm; AU.raggio = gr; break;   // raggio che resta sul mondo (4.42)
-    case 'colpo': var cv = x || 1; soffio(0.8, 4000, 7000, 0.06 * cv, 'highpass'); nota(180, 0.7, 'sawtooth', 0.04 * cv, 0, 120); nota(62, 0.45, 'sine', 0.22 * cv, 0, 34); break;   // 4.43: col tonfo, più piano da lontano
+      fermaSuonoRaggio(); suonoRaggio(Math.min(x || 3, 30)); break;   // raggio che resta sul mondo (4.42), si spegne quando si smette (4.47)
+    case 'colpo': var cv = x || 1; soffio(0.5, 7000, 2500, 0.08 * cv, 'highpass'); nota(150, 0.4, 'square', 0.025 * cv, 0, 70);   // il raggio tocca il mondo: sfrigolio e tonfo, più piano da lontano
+      nota(58, 0.55, 'sine', 0.26 * cv, 0, 30); break;
     case 'frantuma': var fv = x || 1; nota(46, 2.8, 'sine', 0.6 * fv, 0, 24); nota(92, 1.4, 'triangle', 0.22 * fv, 0, 38);
       soffio(3.0, 2400, 70, 0.6 * fv, 'lowpass'); soffio(1.4, 6000, 1500, 0.14 * fv, 'highpass', 0.05); break;
     case 'ricompone': soffio(2.3, 80, 2200, 0.14, 'lowpass'); [261.63, 392, 523.25, 783.99].forEach(function(f, i){ nota(f, 1.3, 'triangle', 0.05, 1.5 + i * 0.12); });
