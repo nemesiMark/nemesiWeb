@@ -676,6 +676,13 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.55 — 11/12/2026
+- **Sicurezza** (report dell'11/12/2026, punti F1 e F8, richiesta di Mark):
+  - La tabella `contenuti` non si legge più senza accesso: migrazione `20261211120000_contenuti_privati.sql` (tolta la regola «tutti leggono», `anon` senza permessi, legge solo l'amministratore). La build di Vercel la legge con la chiave segreta `SUPABASE_SECRET` (nuova variabile su Vercel, Production e Preview, dal Portachiavi).
+  - Intestazione `Cross-Origin-Opener-Policy: same-origin` su tutte le pagine.
+  - Nuovo `/.well-known/security.txt` (contatto: pagina Contatti, scade il 31/12/2027); la build ora pubblica la cartella `.well-known`.
+- Gli altri punti del report: F3 e F4 restano in sospeso come deciso; F7 era già coperto (il server chiede sempre il codice); F5 e F6 lasciati com'erano.
+
 ### 4.54 — 11/12/2026
 - **Niente Game Mode sul telefono** (richiesta di Mark): sugli schermi a tocco (telefoni e tablet, `pointer: coarse`) lo switch «Game» non c'è più e il menu torna all'angolo destro della barra. Il CSS lo nasconde subito; `mondi/mondi.js` lo toglie dalla pagina, così il gioco non si carica.
 - Il codice dei comandi a tocco in `mondi/gioco.js` (leva e tasti) resta, ma non si usa più.

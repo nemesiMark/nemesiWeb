@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Nemesi Web su Vercel (dalla 3.81): prepara il sito da pubblicare in _site/.
 
-1. legge da Supabase (tabella «contenuti», lettura pubblica) testi, foto e gallerie salvati dall'area
+1. legge da Supabase (tabella «contenuti», con la chiave segreta SUPABASE_SECRET: dalla 4.55 anon non la legge più) testi, foto e gallerie salvati dall'area
    riservata e li scrive in data/*.json della copia di Vercel;
 2. scripts/genera_contenuti.py li scrive nella pagina;
 3. copia in _site/ il sito, senza i file che non vanno online;
@@ -16,7 +16,6 @@ import json, os, shutil, subprocess, sys, tempfile, urllib.request
 
 RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SB = "https://ihevfmxpfuqcealnuvxz.supabase.co"
-CHIAVE = "sb_publishable_rJU8nuN-4iHfo6Sac18BiA_c2r15GB-"  # chiave pubblica
 FUORI = {"scripts", "data", "worker", "supabase", "api", "_site", "node_modules", "CLAUDE.md", "LEGGIMI.md",
          "NOTE-TECNICHE.md", "vercel.json", "package.json", "middleware.js"}
 APP = ("word", "excel")
@@ -25,7 +24,10 @@ FUORI_PERCORSI = (os.path.join("mondi", "blender"), os.path.join("mondi", "sorge
 
 
 def contenuti():
-    r = urllib.request.Request(f"{SB}/rest/v1/contenuti?select=chiave,valore", headers={"apikey": CHIAVE})
+    chiave = os.environ.get("SUPABASE_SECRET", "").strip()
+    if not chiave:
+        sys.exit("manca SUPABASE_SECRET (chiave segreta di Supabase): pubblicazione fermata")
+    r = urllib.request.Request(f"{SB}/rest/v1/contenuti?select=chiave,valore", headers={"apikey": chiave})
     with urllib.request.urlopen(r, timeout=30) as f:
         righe = json.load(f)
     v = {x["chiave"]: x["valore"] for x in righe}
@@ -57,7 +59,7 @@ def app(nome, uscita):
 
 def fuori(rel):
     parti = rel.split(os.sep)
-    return (parti[0] in FUORI or any(p.startswith(".") for p in parti)
+    return (parti[0] in FUORI or any(p.startswith(".") and p != ".well-known" for p in parti)
             or any(rel == x or rel.startswith(x + os.sep) for x in FUORI_PERCORSI))
 
 
