@@ -416,7 +416,7 @@
 
   // tutte le categorie hanno lo stesso numero di colonne, così i quadrati sono uguali e allineati
   function colonne() {
-    var b = $('pr-barra'), W = b.clientWidth - 28, gap = W < 560 ? 8 : 12, min = W < 560 ? 96 : 150;
+    var b = $('pr-barra'), W = b.clientWidth - 28, gap = W < 560 ? 8 : 12, min = W < 560 ? 72 : 92;
     if (W > 0) b.style.setProperty('--col', Math.max(2, Math.floor((W + gap) / (min + gap))));
   }
   window.addEventListener('resize', function () { if (!$('vista-preferiti').hidden) colonne(); });

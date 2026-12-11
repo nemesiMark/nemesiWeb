@@ -676,6 +676,10 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.65 — 11/12/2026
+- **Quadrati dei Preferiti molto più piccoli** (richiesta di Mark): larghezza minima 92 px sul computer (prima 150) e 72 px sul telefono (prima 96), quindi più quadrati per riga. Icona al massimo 40 px, nome a 12 px, spazio interno ridotto; angoli come prima.
+- `area-personale.js?v=19`.
+
 ### 4.64 — 11/12/2026
 - **Preferiti divisi in categorie** (richiesta di Mark): gruppi con un titolo, uno sotto l'altro, tutti con quadrati della stessa misura. Siti (Nemesi, Olimp, Rain Ink), Sviluppo (GitHub, Claude, ChatGPT, Gemini, Google Flow), News (ANSA, Il Post, HDblog, Gazzetta), Strumenti (Vercel, Supabase, Cloudflare, Netlify), Intrattenimento (YouTube, AnimeWorld, Streaming Community). Il resto (cartella Lavori, Anthropic news, DeepSeek, Openuncensored, Programmi tv) sta in «Altro», in fondo.
 - Nuova tabella `categorie` e colonna `categoria_id` in `preferiti` e `cartelle` (migrazioni `20261211170000_preferiti_categorie.sql` e `20261211171000_preferiti_streaming.sql`); il servizio dell'area la lascia passare. Aggiunto Gazzetta; i link già presenti hanno solo cambiato posto e nome.
