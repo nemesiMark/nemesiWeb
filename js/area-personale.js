@@ -759,7 +759,7 @@
   function apriAccesso(id) {
     apertoA = id ? accessi.filter(function (a) { return a.id === id; })[0] : null;
     $('ac-t').textContent = apertoA ? apertoA.email : 'Nuovo accesso';
-    $('ac-email').value = apertoA ? apertoA.email : ''; $('ac-progetti').value = apertoA && apertoA.progetti || '';
+    $('ac-ind').value = apertoA ? apertoA.email : ''; $('ac-progetti').value = apertoA && apertoA.progetti || '';
     var sc = apertoA ? apertoA.login || [] : (filtroL ? [filtroL] : []);
     [].forEach.call($('ac-login').querySelectorAll('.tab'), function (b) { b.setAttribute('aria-pressed', String(sc.indexOf(b.dataset.l) >= 0)); });
     $('ac-err').textContent = ''; $('ac-elimina').hidden = !apertoA;
@@ -768,14 +768,14 @@
         accessi = accessi.filter(function (a) { return a !== apertoA; }); dA.close(); disegnaAccessi(); stato($('no-stato'), 'ok', 'Accesso eliminato');
       }).catch(function (e) { $('ac-err').textContent = e.message; });
     });
-    dA.showModal(); $('ac-email').focus();
+    dA.showModal(); $('ac-ind').focus();
   }
   $('ac-nuovo').onclick = function () { apriAccesso(null); };
   $('ac-annulla').onclick = function () { dA.close(); };
   $('f-accesso').onsubmit = function (e) {
     e.preventDefault();
-    var o = { email: $('ac-email').value.trim(), login: loginScelti(), progetti: $('ac-progetti').value.trim() || null };
-    if (!o.email) { $('ac-err').textContent = 'Scrivi l’email dell’account'; $('ac-email').focus(); return; }
+    var o = { email: $('ac-ind').value.trim(), login: loginScelti(), progetti: $('ac-progetti').value.trim() || null };
+    if (!o.email) { $('ac-err').textContent = 'Scrivi l’email dell’account'; $('ac-ind').focus(); return; }
     if (apertoA && o.email === apertoA.email && o.progetti === apertoA.progetti && o.login.join() === (apertoA.login || []).join()) { dA.close(); return; }
     $('ac-salva').disabled = true;
     var fatto = apertoA
@@ -842,7 +842,7 @@
   function apriToken(id) {
     apertoT = id ? tokens.filter(function (t) { return t.id === id; })[0] : null;
     $('tk-t').textContent = apertoT ? apertoT.titolo : 'Nuovo API token';
-    $('tk-titolo').value = apertoT ? apertoT.titolo : ''; $('tk-login').value = apertoT && apertoT.login_con || ''; $('tk-token').value = apertoT && apertoT.token || ''; $('tk-mon').value = apertoT && apertoT.monitoraggio || '';
+    $('tk-titolo').value = apertoT ? apertoT.titolo : ''; $('tk-via').value = apertoT && apertoT.login_con || ''; $('tk-token').value = apertoT && apertoT.token || ''; $('tk-mon').value = apertoT && apertoT.monitoraggio || '';
     vediToken(false); $('tk-err').textContent = ''; $('tk-elimina').hidden = !apertoT;
     if (apertoT) dueTocchi($('tk-elimina'), function () {
       sb('/rest/v1/api_token?id=eq.' + apertoT.id, 'DELETE').then(function () {
@@ -856,7 +856,7 @@
   dT.addEventListener('close', function () { $('tk-token').value = ''; vediToken(false); });
   $('f-token').onsubmit = function (e) {
     e.preventDefault();
-    var o = { titolo: $('tk-titolo').value.trim(), login_con: $('tk-login').value.trim() || null, token: $('tk-token').value.trim() || null, monitoraggio: $('tk-mon').value.trim() || null };
+    var o = { titolo: $('tk-titolo').value.trim(), login_con: $('tk-via').value.trim() || null, token: $('tk-token').value.trim() || null, monitoraggio: $('tk-mon').value.trim() || null };
     if (!o.titolo) { $('tk-err').textContent = 'Scrivi il titolo'; $('tk-titolo').focus(); return; }
     if (o.monitoraggio && !linkSicuro(o.monitoraggio)) { $('tk-err').textContent = 'Il link deve iniziare con https://'; $('tk-mon').focus(); return; }
     if (o.monitoraggio) o.monitoraggio = linkSicuro(o.monitoraggio);

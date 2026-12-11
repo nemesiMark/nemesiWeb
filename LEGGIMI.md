@@ -676,6 +676,9 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.59 — 11/12/2026
+- Corretto: Safari proponeva ancora le password di iCloud nel campo «Log in with». Safari ignora `autocomplete="off"` e riconosce i campi di accesso dal nome: ora gli id non contengono più «login» o «email» (`tk-via`, `ac-ind`), ogni campo dei moduli Accesso e API token ha un `name` con «search» e le etichette «Log in with» ed «Email» hanno uno spazio invisibile.
+
 ### 4.58 — 11/12/2026
 - **API token: campo «Log in with»** (richiesta di Mark): testo libero fra Titolo e API token, anche come colonna nella tabella e nella ricerca. Colonna `login_con` (migrazione `20261211150000_token_login_con.sql`).
 - **Niente Portachiavi nei moduli Accesso e API token**: tutti i campi sono testo semplice. Il token non è più un campo password: i pallini li fa il CSS (`-webkit-text-security`), così Safari non propone le password di iCloud. Anche Email e Monitoraggio attività sono campi di testo.
