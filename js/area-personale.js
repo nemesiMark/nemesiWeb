@@ -12,6 +12,36 @@
   function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function stato(el, tipo, testo) { el.className = 'stato' + (tipo ? ' ' + tipo : ''); el.textContent = testo || ''; }
 
+  /* 4.61: i campi di una riga della sezione Note (textarea.campo1 nell'HTML) diventano riquadri modificabili
+     (contenteditable): il Portachiavi di iCloud non si aggancia, né ai campi input né alle textarea.
+     Hanno .value come i campi veri; Invio salva il modulo, gli a capo diventano spazi, Esc svuota la ricerca. */
+  [].forEach.call(document.querySelectorAll('textarea.campo1'), function (t) {
+    var d = document.createElement('div'), max = +t.getAttribute('maxlength') || 0;
+    d.id = t.id; d.className = t.className; d.tabIndex = 0;
+    d.setAttribute('contenteditable', 'plaintext-only'); d.setAttribute('role', 'textbox'); d.setAttribute('aria-multiline', 'false');
+    d.setAttribute('spellcheck', 'false'); d.setAttribute('autocapitalize', 'off'); d.setAttribute('autocorrect', 'off');
+    if (t.placeholder) d.dataset.ph = t.placeholder;
+    if (t.getAttribute('inputmode')) d.setAttribute('inputmode', t.getAttribute('inputmode'));
+    var et = document.querySelector('label[for="' + t.id + '"]');
+    d.setAttribute('aria-label', t.getAttribute('aria-label') || (et ? et.textContent.replace(/\u200b/g, '').trim() : t.placeholder));
+    if (et) et.addEventListener('click', function (e) { e.preventDefault(); d.focus(); });
+    Object.defineProperty(d, 'value', {
+      get: function () { return d.textContent.replace(/\u00a0/g, ' '); },
+      set: function (v) { d.textContent = v == null ? '' : String(v); }
+    });
+    function fine() { var r = document.createRange(), s = getSelection(); r.selectNodeContents(d); r.collapse(false); s.removeAllRanges(); s.addRange(r); }
+    d.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); var f = d.closest('form'); if (f) f.requestSubmit(); }
+      else if (e.key === 'Escape' && d.id === 'no-cerca' && d.value) { e.preventDefault(); d.value = ''; d.dispatchEvent(new Event('input')); }
+    });
+    d.addEventListener('input', function () {
+      var v = d.value, n = v.replace(/\s*[\r\n]+\s*/g, ' ');
+      if (max && n.length > max) n = n.slice(0, max);
+      if (n !== v || (!n && d.firstChild)) { d.value = n; if (n) fine(); }
+    });
+    t.parentNode.replaceChild(d, t);
+  });
+
   /* ---------- menu delle sezioni ---------- */
   var SEZ = { sito: 'vista-lavori', anime: 'vista-anime', preferiti: 'vista-preferiti', note: 'vista-note', tool: 'vista-tool', comandi: 'vista-comandi' };
   var dentro = false, sezione = mem.get('sezione') || 'sito', caricati = {};
@@ -563,15 +593,6 @@
     [].forEach.call($('no-lista').querySelectorAll('.nota'), function (b) { b.onclick = function () { apriNota(b.dataset.id); }; });
   }
   $('no-cerca').oninput = disegnaNote;
-  /* 4.60: i campi di una riga della sezione Note sono textarea (così Safari non propone il Portachiavi):
-     Invio salva il modulo, gli a capo incollati diventano spazi, Esc svuota la ricerca. */
-  [].forEach.call(document.querySelectorAll('textarea.campo1'), function (t) {
-    t.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (t.form) t.form.requestSubmit(); }
-      else if (e.key === 'Escape' && t.id === 'no-cerca' && t.value) { e.preventDefault(); t.value = ''; t.dispatchEvent(new Event('input')); }
-    });
-    t.addEventListener('input', function () { if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/\s*[\r\n]+\s*/g, ' '); });
-  });
 
   var dN = $('d-nota');
   function apriNota(id) {

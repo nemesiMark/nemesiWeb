@@ -922,9 +922,12 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
 .ac-tab th:first-child,.ac-tab td:first-child,.tk-tab th:first-child,.tk-tab td:first-child{width:28%}
 .tk-tab th:nth-child(2),.tk-tab td:nth-child(2){width:18%}
 #tk-token{padding-right:96px}
-/* 4.60: nella sezione Note i campi di una riga sono textarea (Safari non ci propone mai il Portachiavi) */
-textarea.campo1,.d-nota textarea.campo1{display:block;width:100%;box-sizing:border-box;height:48px;min-height:48px!important;padding:13px 16px;line-height:20px;resize:none;overflow:hidden;white-space:pre;font-size:16px;font-family:inherit}
-#no-cerca.campo1{height:44px;min-height:44px!important;padding:11px 16px}
+/* 4.61: nella sezione Note i campi di una riga sono riquadri modificabili (il Portachiavi di iCloud non si aggancia) */
+.campo1{display:block;width:100%;box-sizing:border-box;height:48px;padding:13px 16px;line-height:20px;white-space:pre;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;font-size:16px;cursor:text;background:rgba(3,5,10,.55);border:1px solid rgba(255,255,255,.14);color:var(--ink);border-radius:10px;outline:0;-webkit-user-select:text;user-select:text}
+.campo1::-webkit-scrollbar{display:none}
+.campo1:empty::before{content:attr(data-ph);color:#6f7890;pointer-events:none}
+.campo1:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(205,253,103,.18),0 0 24px -6px rgba(205,253,103,.5)}
+#no-cerca.campo1{height:44px;padding:11px 16px}
 /* 4.58: il token è un campo di testo (niente Portachiavi); i pallini li fa il CSS */
 #tk-token.celato{-webkit-text-security:disc;text-security:disc}
 [hidden]#blocco-note,[hidden]#blocco-progetti,[hidden]#blocco-accessi,[hidden]#blocco-token,[hidden]#blocco-monitoraggio{display:none}
@@ -1631,7 +1634,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <script src="js/vendor/sortable/Sortable.min.js"></script>
 <script src="js/area-riservata.js?v=1"></script>
 
-<script src="js/area-personale.js?v=14"></script>
+<script src="js/area-personale.js?v=15"></script>
 <script src="js/area-effetti.js?v=3"></script>
 </body>
 </html>
