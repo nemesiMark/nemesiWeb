@@ -1,6 +1,6 @@
 /* Area riservata di Nemesi: sezioni personali (dalla 3.81).
    Menu a sinistra (Sito / Personale), Anime (oggi, settimana, elenco), Preferiti (barra stile Chrome con cartelle)
-   e, dalla 3.95, Note (fogli con titolo e testo, le fissate in cima; dalla 4.56 anche i progetti, dalla 4.57 accessi e API token); dalla 4.20 Comandi (un clic preme i tasti sul Mac).
+   e, dalla 3.95, Note (fogli con titolo e testo, le fissate in cima; dalla 4.56 anche i progetti, dalla 4.57 accessi e API token, dalla 4.58 con «Log in with»); dalla 4.20 Comandi (un clic preme i tasti sul Mac).
    I dati stanno su Supabase (tabelle anime, cartelle, preferiti, note, progetti, accessi, api_token): li legge e li cambia solo l'account di Mark
    (regole RLS). Le chiamate passano da window.__area.sb, che aggiunge il token e lo rinnova. */
 (function () {
@@ -790,7 +790,7 @@
   };
 
   /* ==================== API TOKEN (4.57) ====================
-     Titolo, token (nascosto nella tabella, tasto «Copia») e link al monitoraggio dei consumi. Tabella api_token.
+     Titolo, Log in with (testo libero, dalla 4.58), token (nascosto nella tabella, tasto «Copia») e link al monitoraggio dei consumi. Tabella api_token.
      Il filtro «Monitoraggio attività» mostra solo i titoli con accanto il link. */
   var tokens = [], apertoT = null;
   function caricaToken(silenzioso) {
@@ -813,12 +813,13 @@
   function disegnaToken() {
     var q = $('no-cerca').value.trim(), ql = q.toLowerCase();
     $('blocco-token').hidden = !mostra('token'); $('blocco-monitoraggio').hidden = !mostra('monitoraggio');
-    var l = tokens.filter(function (t) { return !ql || [t.titolo, t.monitoraggio].join('\n').toLowerCase().indexOf(ql) >= 0; });
+    var l = tokens.filter(function (t) { return !ql || [t.titolo, t.login_con, t.monitoraggio].join('\n').toLowerCase().indexOf(ql) >= 0; });
     var vuoto = '<div class="vuoto">' + (tokens.length ? 'Nessun API token da mostrare.' : 'Non hai ancora API token: tocca «+ API token» per aggiungere il primo.') + '</div>';
     if (!l.length) { $('tk-lista').innerHTML = $('mo-lista').innerHTML = vuoto; return; }
-    $('tk-lista').innerHTML = '<table class="pg-tab tk-tab"><thead><tr><th>Titolo</th><th>API token</th><th>Monitoraggio attività</th></tr></thead><tbody>' +
+    $('tk-lista').innerHTML = '<table class="pg-tab tk-tab"><thead><tr><th>Titolo</th><th>Log in with</th><th>API token</th><th>Monitoraggio attività</th></tr></thead><tbody>' +
       l.map(function (t) {
         return '<tr tabindex="0" data-id="' + t.id + '"><td>' + evidenzia(t.titolo, q) + '</td>' +
+          '<td data-l="Log in with">' + (t.login_con ? evidenzia(t.login_con, q) : '<span class="no">—</span>') + '</td>' +
           '<td data-l="Token">' + (t.token ? '<span class="tk-val">' + nascosto(t.token) + '</span><button type="button" class="copia" data-id="' + t.id + '">Copia</button>' : '<span class="no">—</span>') + '</td>' +
           '<td data-l="Consumi">' + link(t.monitoraggio, q) + '</td></tr>';
       }).join('') + '</tbody></table>';
@@ -836,12 +837,12 @@
   $('no-cerca').addEventListener('input', disegnaToken);
 
   var dT = $('d-token');
-  function vediToken(si) { $('tk-token').type = si ? 'text' : 'password'; $('tk-mostra').textContent = si ? 'Nascondi' : 'Mostra'; $('tk-mostra').setAttribute('aria-pressed', String(si)); }
-  $('tk-mostra').onclick = function () { vediToken($('tk-token').type === 'password'); };
+  function vediToken(si) { $('tk-token').classList.toggle('celato', !si); $('tk-mostra').textContent = si ? 'Nascondi' : 'Mostra'; $('tk-mostra').setAttribute('aria-pressed', String(si)); }
+  $('tk-mostra').onclick = function () { vediToken($('tk-token').classList.contains('celato')); };
   function apriToken(id) {
     apertoT = id ? tokens.filter(function (t) { return t.id === id; })[0] : null;
     $('tk-t').textContent = apertoT ? apertoT.titolo : 'Nuovo API token';
-    $('tk-titolo').value = apertoT ? apertoT.titolo : ''; $('tk-token').value = apertoT && apertoT.token || ''; $('tk-mon').value = apertoT && apertoT.monitoraggio || '';
+    $('tk-titolo').value = apertoT ? apertoT.titolo : ''; $('tk-login').value = apertoT && apertoT.login_con || ''; $('tk-token').value = apertoT && apertoT.token || ''; $('tk-mon').value = apertoT && apertoT.monitoraggio || '';
     vediToken(false); $('tk-err').textContent = ''; $('tk-elimina').hidden = !apertoT;
     if (apertoT) dueTocchi($('tk-elimina'), function () {
       sb('/rest/v1/api_token?id=eq.' + apertoT.id, 'DELETE').then(function () {
@@ -855,11 +856,11 @@
   dT.addEventListener('close', function () { $('tk-token').value = ''; vediToken(false); });
   $('f-token').onsubmit = function (e) {
     e.preventDefault();
-    var o = { titolo: $('tk-titolo').value.trim(), token: $('tk-token').value.trim() || null, monitoraggio: $('tk-mon').value.trim() || null };
+    var o = { titolo: $('tk-titolo').value.trim(), login_con: $('tk-login').value.trim() || null, token: $('tk-token').value.trim() || null, monitoraggio: $('tk-mon').value.trim() || null };
     if (!o.titolo) { $('tk-err').textContent = 'Scrivi il titolo'; $('tk-titolo').focus(); return; }
     if (o.monitoraggio && !linkSicuro(o.monitoraggio)) { $('tk-err').textContent = 'Il link deve iniziare con https://'; $('tk-mon').focus(); return; }
     if (o.monitoraggio) o.monitoraggio = linkSicuro(o.monitoraggio);
-    if (apertoT && o.titolo === apertoT.titolo && o.token === apertoT.token && o.monitoraggio === apertoT.monitoraggio) { dT.close(); return; }
+    if (apertoT && o.titolo === apertoT.titolo && o.login_con === (apertoT.login_con || null) && o.token === apertoT.token && o.monitoraggio === apertoT.monitoraggio) { dT.close(); return; }
     $('tk-salva').disabled = true;
     var fatto = apertoT
       ? sb('/rest/v1/api_token?id=eq.' + apertoT.id, 'PATCH', Object.assign(o, { aggiornato: new Date().toISOString() }), { Prefer: 'return=representation' })

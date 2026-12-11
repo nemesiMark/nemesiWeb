@@ -676,6 +676,11 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.58 — 11/12/2026
+- **API token: campo «Log in with»** (richiesta di Mark): testo libero fra Titolo e API token, anche come colonna nella tabella e nella ricerca. Colonna `login_con` (migrazione `20261211150000_token_login_con.sql`).
+- **Niente Portachiavi nei moduli Accesso e API token**: tutti i campi sono testo semplice. Il token non è più un campo password: i pallini li fa il CSS (`-webkit-text-security`), così Safari non propone le password di iCloud. Anche Email e Monitoraggio attività sono campi di testo.
+- Corretto: il servizio `/api/area/dati` non accettava le tabelle `accessi` e `api_token`, quindi non si salvava niente: aggiunte all'elenco.
+
 ### 4.57 — 11/12/2026
 - Corretto: le tabelle dei progetti restavano vuote. Il servizio `/api/area/dati` (`api/area/[azione].mjs`) accetta solo le tabelle del suo elenco e `progetti` mancava: aggiunta.
 

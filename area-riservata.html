@@ -920,7 +920,10 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
 /* 4.57: filtro unico, accessi, API token, monitoraggio attività */
 .no-filtri{margin:-6px 0 18px}
 .ac-tab th:first-child,.ac-tab td:first-child,.tk-tab th:first-child,.tk-tab td:first-child{width:28%}
+.tk-tab th:nth-child(2),.tk-tab td:nth-child(2){width:18%}
 #tk-token{padding-right:96px}
+/* 4.58: il token è un campo di testo (niente Portachiavi); i pallini li fa il CSS */
+#tk-token.celato{-webkit-text-security:disc;text-security:disc}
 [hidden]#blocco-note,[hidden]#blocco-progetti,[hidden]#blocco-accessi,[hidden]#blocco-token,[hidden]#blocco-monitoraggio{display:none}
 .ac-filtri .tab{min-height:34px;padding:0 13px;font-size:13px}
 .ac-login .tab[aria-pressed="true"]{background:var(--ciano);border-color:var(--ciano);color:#03201e;box-shadow:0 0 22px -6px var(--ciano)}
@@ -1345,7 +1348,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <dialog id="d-accesso" class="d-nota" aria-labelledby="ac-t">
   <form id="f-accesso" method="dialog" novalidate>
     <h2 id="ac-t">Nuovo accesso</h2>
-    <div class="campo"><label for="ac-email">Email</label><input type="email" id="ac-email" maxlength="320" autocomplete="off" placeholder="Es. nome@gmail.com"></div>
+    <div class="campo"><label for="ac-email">Email</label><input type="text" id="ac-email" maxlength="320" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Es. nome@gmail.com"></div>
     <div class="campo"><span class="etichetta" id="ac-login-l">Login <span class="facolt">(anche più di uno)</span></span>
       <div class="pg-gruppo ac-login" role="group" aria-labelledby="ac-login-l" id="ac-login"></div>
     </div>
@@ -1362,9 +1365,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <dialog id="d-token" class="d-nota" aria-labelledby="tk-t">
   <form id="f-token" method="dialog" novalidate>
     <h2 id="tk-t">Nuovo API token</h2>
-    <div class="campo"><label for="tk-titolo">Titolo</label><input type="text" id="tk-titolo" maxlength="120" autocomplete="off" placeholder="Es. Resend nemesiweb"></div>
-    <div class="campo"><label for="tk-token">API token</label><input type="password" id="tk-token" maxlength="4000" autocomplete="off" spellcheck="false"><button class="mostra" type="button" id="tk-mostra" aria-pressed="false">Mostra</button></div>
-    <div class="campo"><label for="tk-mon">Monitoraggio attività <span class="facolt">(link alla pagina dei consumi)</span></label><input type="url" id="tk-mon" maxlength="2000" autocomplete="off" placeholder="https://"></div>
+    <div class="campo"><label for="tk-titolo">Titolo</label><input type="text" id="tk-titolo" maxlength="120" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Es. Resend nemesiweb"></div>
+    <div class="campo"><label for="tk-login">Log in with</label><input type="text" id="tk-login" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Es. GitHub"></div>
+    <div class="campo"><label for="tk-token">API token</label><input type="text" id="tk-token" class="celato" maxlength="4000" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-form-type="other"><button class="mostra" type="button" id="tk-mostra" aria-pressed="false">Mostra</button></div>
+    <div class="campo"><label for="tk-mon">Monitoraggio attività <span class="facolt">(link alla pagina dei consumi)</span></label><input type="text" id="tk-mon" maxlength="2000" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="https://"></div>
     <p class="errore" id="tk-err" role="alert"></p>
     <div class="azioni">
       <button class="btn del" type="button" id="tk-elimina" hidden>Elimina</button>
