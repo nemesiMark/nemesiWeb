@@ -917,6 +917,28 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
   .pg-tab td:first-child::before{content:none}
 }
 
+/* 4.57: filtro unico, accessi, API token, monitoraggio attività */
+.no-filtri{margin:-6px 0 18px}
+.ac-tab th:first-child,.ac-tab td:first-child,.tk-tab th:first-child,.tk-tab td:first-child{width:28%}
+#tk-token{padding-right:96px}
+[hidden]#blocco-note,[hidden]#blocco-progetti,[hidden]#blocco-accessi,[hidden]#blocco-token,[hidden]#blocco-monitoraggio{display:none}
+.ac-filtri .tab{min-height:34px;padding:0 13px;font-size:13px}
+.ac-login .tab[aria-pressed="true"]{background:var(--ciano);border-color:var(--ciano);color:#03201e;box-shadow:0 0 22px -6px var(--ciano)}
+#d-accesso textarea{min-height:90px!important;line-height:1.45}
+.lg{display:inline-block;margin:0 6px 6px 0;padding:3px 10px;border-radius:999px;font:600 12px/1.5 var(--head);letter-spacing:.03em;border:1px solid currentColor;white-space:nowrap}
+.lg-password{color:#c9d0de}.lg-passkey{color:var(--ciano)}.lg-google{color:#7fb2ff}.lg-github{color:#d7b8ff}
+.lg-apple{color:#f3f4f6}.lg-microsoft{color:#7ee0a1}.lg-email{color:var(--rame)}.lg-sms{color:#ffd166}
+.tk-val{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;margin-right:8px}
+.copia{min-height:32px;padding:0 12px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#c9d0de;font-size:13px;cursor:pointer}
+.copia:hover,.copia:focus-visible{border-color:var(--ciano);color:#fff}
+.pg-tab a,.mo-riga a{color:var(--ciano);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.mo-lista{list-style:none;margin:0;padding:0;border:1px solid rgba(255,255,255,.08);border-radius:16px;overflow:hidden}
+.mo-riga{display:flex;align-items:baseline;gap:16px;padding:14px 16px;font-size:15px}
+.mo-riga+.mo-riga{border-top:1px solid rgba(255,255,255,.06)}
+.mo-riga b{color:#fff;font-weight:600;flex:0 0 32%;overflow-wrap:anywhere}
+.mo-riga .no{color:#6f7890}
+@media (max-width:560px){.mo-riga{flex-direction:column;gap:4px}.mo-riga b{flex:none}}
+
 /* ---------- Sito (testi e foto) ---------- */
 .tabs{background:rgba(5,7,13,.6);-webkit-backdrop-filter:var(--vetro);backdrop-filter:var(--vetro);border-bottom:1px solid rgba(255,255,255,.06)}
 .tab{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1);color:#b4bccc}
@@ -1177,20 +1199,41 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   <div class="wrap pers">
     <div class="pers-testa">
       <h1>Note</h1>
-      <input type="search" id="no-cerca" placeholder="Cerca nelle note" aria-label="Cerca nelle note" autocomplete="off">
+      <input type="search" id="no-cerca" placeholder="Cerca" aria-label="Cerca in note, progetti, accessi e API token" autocomplete="off">
       <button class="btn pri" type="button" id="no-nuova">+ Nota</button>
       <button class="btn" type="button" id="pg-nuovo">+ Progetto</button>
+      <button class="btn" type="button" id="ac-nuovo">+ Accesso</button>
+      <button class="btn" type="button" id="tk-nuovo">+ API token</button>
+    </div>
+    <!-- 4.57: un filtro per tutto (note, progetti, accessi, API token, monitoraggio attività) -->
+    <div class="pg-filtri no-filtri" role="group" aria-label="Mostra">
+      <button type="button" class="tab" data-f="" aria-pressed="true">Tutto</button><button type="button" class="tab" data-f="note" aria-pressed="false">Note</button><button type="button" class="tab" data-f="progetti" aria-pressed="false">Progetti</button><button type="button" class="tab" data-f="sito" aria-pressed="false">Siti</button><button type="button" class="tab" data-f="app" aria-pressed="false">App</button><button type="button" class="tab" data-f="gioco" aria-pressed="false">Giochi</button><button type="button" class="tab" data-f="accessi" aria-pressed="false">Accessi</button><button type="button" class="tab" data-f="token" aria-pressed="false">API token</button><button type="button" class="tab" data-f="monitoraggio" aria-pressed="false">Monitoraggio attività</button>
     </div>
     <p class="stato" id="no-stato" aria-live="polite"></p>
-    <div class="note" id="no-lista"></div>
+    <div id="blocco-note"><div class="note" id="no-lista"></div></div>
     <!-- 4.56: note di progetto (tabella progetti) -->
-    <div class="pg-testa">
-      <h2>Progetti</h2>
-      <div class="pg-filtri" role="group" aria-label="Mostra i progetti">
-        <button type="button" class="tab" data-f="" aria-pressed="true">Tutti</button><button type="button" class="tab" data-f="sito" aria-pressed="false">Siti</button><button type="button" class="tab" data-f="app" aria-pressed="false">App</button><button type="button" class="tab" data-f="gioco" aria-pressed="false">Giochi</button>
-      </div>
+    <div id="blocco-progetti">
+      <div class="pg-testa"><h2>Progetti</h2></div>
+      <div id="pg-lista"></div>
     </div>
-    <div id="pg-lista"></div>
+    <!-- 4.57: accessi (tabella accessi) -->
+    <div id="blocco-accessi">
+      <div class="pg-testa">
+        <h2>Accessi</h2>
+        <div class="pg-filtri ac-filtri" role="group" aria-label="Mostra gli accessi" id="ac-filtri"></div>
+      </div>
+      <div id="ac-lista"></div>
+    </div>
+    <!-- 4.57: API token (tabella api_token) -->
+    <div id="blocco-token">
+      <div class="pg-testa"><h2>API token</h2></div>
+      <div id="tk-lista"></div>
+    </div>
+    <!-- 4.57: monitoraggio attività = titoli dei token con il link ai consumi -->
+    <div id="blocco-monitoraggio">
+      <div class="pg-testa"><h2>Monitoraggio attività</h2></div>
+      <div id="mo-lista"></div>
+    </div>
   </div>
 </main>
 
@@ -1295,6 +1338,38 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
       <button class="btn del" type="button" id="pg-elimina" hidden>Elimina</button>
       <button class="btn" type="button" id="pg-annulla">Annulla</button>
       <button class="btn pri" type="submit" id="pg-salva">Salva</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-accesso" class="d-nota" aria-labelledby="ac-t">
+  <form id="f-accesso" method="dialog" novalidate>
+    <h2 id="ac-t">Nuovo accesso</h2>
+    <div class="campo"><label for="ac-email">Email</label><input type="email" id="ac-email" maxlength="320" autocomplete="off" placeholder="Es. nome@gmail.com"></div>
+    <div class="campo"><span class="etichetta" id="ac-login-l">Login <span class="facolt">(anche più di uno)</span></span>
+      <div class="pg-gruppo ac-login" role="group" aria-labelledby="ac-login-l" id="ac-login"></div>
+    </div>
+    <div class="campo"><label for="ac-progetti">Progetti</label><textarea id="ac-progetti" maxlength="4000" rows="3" placeholder="I progetti che usano questo account"></textarea></div>
+    <p class="errore" id="ac-err" role="alert"></p>
+    <div class="azioni">
+      <button class="btn del" type="button" id="ac-elimina" hidden>Elimina</button>
+      <button class="btn" type="button" id="ac-annulla">Annulla</button>
+      <button class="btn pri" type="submit" id="ac-salva">Salva</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-token" class="d-nota" aria-labelledby="tk-t">
+  <form id="f-token" method="dialog" novalidate>
+    <h2 id="tk-t">Nuovo API token</h2>
+    <div class="campo"><label for="tk-titolo">Titolo</label><input type="text" id="tk-titolo" maxlength="120" autocomplete="off" placeholder="Es. Resend nemesiweb"></div>
+    <div class="campo"><label for="tk-token">API token</label><input type="password" id="tk-token" maxlength="4000" autocomplete="off" spellcheck="false"><button class="mostra" type="button" id="tk-mostra" aria-pressed="false">Mostra</button></div>
+    <div class="campo"><label for="tk-mon">Monitoraggio attività <span class="facolt">(link alla pagina dei consumi)</span></label><input type="url" id="tk-mon" maxlength="2000" autocomplete="off" placeholder="https://"></div>
+    <p class="errore" id="tk-err" role="alert"></p>
+    <div class="azioni">
+      <button class="btn del" type="button" id="tk-elimina" hidden>Elimina</button>
+      <button class="btn" type="button" id="tk-annulla">Annulla</button>
+      <button class="btn pri" type="submit" id="tk-salva">Salva</button>
     </div>
   </form>
 </dialog>

@@ -1,7 +1,7 @@
 /* Area riservata di Nemesi: sezioni personali (dalla 3.81).
    Menu a sinistra (Sito / Personale), Anime (oggi, settimana, elenco), Preferiti (barra stile Chrome con cartelle)
-   e, dalla 3.95, Note (fogli con titolo e testo, le fissate in cima; dalla 4.56 anche i progetti); dalla 4.20 Comandi (un clic preme i tasti sul Mac).
-   I dati stanno su Supabase (tabelle anime, cartelle, preferiti, note, progetti): li legge e li cambia solo l'account di Mark
+   e, dalla 3.95, Note (fogli con titolo e testo, le fissate in cima; dalla 4.56 anche i progetti, dalla 4.57 accessi e API token); dalla 4.20 Comandi (un clic preme i tasti sul Mac).
+   I dati stanno su Supabase (tabelle anime, cartelle, preferiti, note, progetti, accessi, api_token): li legge e li cambia solo l'account di Mark
    (regole RLS). Le chiamate passano da window.__area.sb, che aggiunge il token e lo rinnova. */
 (function () {
   'use strict';
@@ -38,6 +38,8 @@
     if (s === 'preferiti' && vecchio('pref')) caricaPreferiti();
     if (s === 'note' && vecchio('note')) caricaNote(caricati.note);
     if (s === 'note' && vecchio('progetti')) caricaProgetti(caricati.progetti);
+    if (s === 'note' && vecchio('accessi')) caricaAccessi(caricati.accessi);
+    if (s === 'note' && vecchio('token')) caricaToken(caricati.token);
     if (s === 'comandi' && vecchio('comandi')) caricaComandi(caricati.comandi);
     if (!caricati.anime && s !== 'anime') caricaAnime(true); // per il numero di oggi accanto ad «Anime»
   }
@@ -549,6 +551,7 @@
     return h + esc(t.slice(i));
   }
   function disegnaNote() {
+    $('blocco-note').hidden = !mostra('note');
     var q = $('no-cerca').value.trim(), ql = q.toLowerCase();
     var l = note.filter(function (n) { return !ql || ((n.titolo || '') + '\n' + n.testo).toLowerCase().indexOf(ql) >= 0; });
     if (!l.length) { $('no-lista').innerHTML = '<div class="vuoto">' + (note.length ? 'Nessuna nota con «' + esc(q) + '».' : 'Non hai ancora note: tocca «+ Nota» per scrivere la prima.') + '</div>'; return; }
@@ -600,7 +603,22 @@
   /* ==================== PROGETTI (4.56) ====================
      Note di progetto nella sezione Note: per ogni lavoro gruppo (sito, app, gioco), repo GitHub, online/deploy,
      database e altri servizi. Tabella progetti su Supabase; una tabella per gruppo, filtro Tutti/Siti/App/Giochi. */
-  var progetti = [], apertoP = null, filtroP = mem.get('filtro-progetti') || '', gruppoP = 'sito';
+  var progetti = [], apertoP = null, gruppoP = 'sito';
+
+  /* 4.57: un filtro solo per tutta la sezione: Tutto, Note, Progetti, Siti, App, Giochi, Accessi, API token,
+     Monitoraggio attività (solo titoli dei token con il link ai consumi). Ricordato nel browser. */
+  var FILTRI = { '': ['note', 'progetti', 'accessi', 'token'], note: ['note'], progetti: ['progetti'], sito: ['progetti'], app: ['progetti'], gioco: ['progetti'],
+    accessi: ['accessi'], token: ['token'], monitoraggio: ['monitoraggio'] };
+  var filtroN = mem.get('filtro-note'); if (filtroN == null || !FILTRI[filtroN]) filtroN = '';
+  function mostra(b) { return FILTRI[filtroN].indexOf(b) >= 0; }
+  function gruppoFiltro() { return /^(sito|app|gioco)$/.test(filtroN) ? filtroN : ''; }
+  function disegnaTutto() {
+    [].forEach.call(document.querySelectorAll('.no-filtri .tab'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.f === filtroN)); });
+    disegnaNote(); disegnaProgetti(); disegnaAccessi(); disegnaToken();
+  }
+  [].forEach.call(document.querySelectorAll('.no-filtri .tab'), function (b) {
+    b.onclick = function () { filtroN = b.dataset.f; mem.set('filtro-note', filtroN); disegnaTutto(); };
+  });
   var GRUPPI = [['sito', 'Siti'], ['app', 'App'], ['gioco', 'Giochi']];
   function caricaProgetti(silenzioso) {
     return sb('/rest/v1/progetti?select=*&order=nome.asc').then(function (d) {
@@ -611,8 +629,8 @@
   function ordinaProgetti() { progetti.sort(function (a, b) { return a.nome.localeCompare(b.nome, 'it', { sensitivity: 'base' }); }); }
   function cellaP(v, q, l) { return '<td data-l="' + l + '">' + (v ? evidenzia(v, q) : '<span class="no">—</span>') + '</td>'; }
   function disegnaProgetti() {
-    [].forEach.call(document.querySelectorAll('.pg-filtri .tab'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.f === filtroP)); });
-    var q = $('no-cerca').value.trim(), ql = q.toLowerCase();
+    $('blocco-progetti').hidden = !mostra('progetti');
+    var q = $('no-cerca').value.trim(), ql = q.toLowerCase(), filtroP = gruppoFiltro();
     var l = progetti.filter(function (p) {
       return (!filtroP || p.gruppo === filtroP) && (!ql || [p.nome, p.repo, p.online, p.db, p.servizi].join('\n').toLowerCase().indexOf(ql) >= 0);
     });
@@ -636,9 +654,6 @@
       tr.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apriProgetto(tr.dataset.id); } };
     });
   }
-  [].forEach.call(document.querySelectorAll('.pg-filtri .tab'), function (b) {
-    b.onclick = function () { filtroP = b.dataset.f; mem.set('filtro-progetti', filtroP); disegnaProgetti(); };
-  });
   $('no-cerca').addEventListener('input', disegnaProgetti);
 
   function scegliGruppo(g) {
@@ -657,7 +672,7 @@
     apertoP = id ? progetti.filter(function (p) { return p.id === id; })[0] : null;
     $('pg-t').textContent = apertoP ? apertoP.nome : 'Nuovo progetto';
     Object.keys(CAMPI_P).forEach(function (k) { $(CAMPI_P[k]).value = apertoP && apertoP[k] || ''; });
-    scegliGruppo(apertoP ? apertoP.gruppo : (filtroP || 'sito')); $('pg-err').textContent = '';
+    scegliGruppo(apertoP ? apertoP.gruppo : (gruppoFiltro() || 'sito')); $('pg-err').textContent = '';
     $('pg-elimina').hidden = !apertoP;
     if (apertoP) dueTocchi($('pg-elimina'), function () {
       sb('/rest/v1/progetti?id=eq.' + apertoP.id, 'DELETE').then(function () {
@@ -685,6 +700,178 @@
     }).catch(function (er) { $('pg-err').textContent = er.message; })
       .then(function () { $('pg-salva').disabled = false; });
   };
+
+  /* ==================== ACCESSI (4.57) ====================
+     Per ogni account: email, modi di accesso (più di uno) e progetti che lo usano. Tabella accessi su Supabase. */
+  var LOGIN = [['password', 'Password'], ['passkey', 'Passkey'], ['google', 'Google'], ['github', 'GitHub'], ['apple', 'Apple'],
+    ['microsoft', 'Microsoft'], ['email', 'Codice via email'], ['sms', 'SMS']];
+  var NOME_L = {}; LOGIN.forEach(function (x) { NOME_L[x[0]] = x[1]; });
+  var accessi = [], apertoA = null, filtroL = mem.get('filtro-login') || '';
+  if (filtroL && !NOME_L[filtroL]) filtroL = '';
+  function caricaAccessi(silenzioso) {
+    return sb('/rest/v1/accessi?select=*&order=email.asc').then(function (d) {
+      if (!cambiati('accessi', d)) return;
+      accessi = d || []; caricati.accessi = true; ordinaAccessi(); disegnaAccessi();
+    }).catch(function (e) { if (!silenzioso) stato($('no-stato'), 'err', e.message); });
+  }
+  function ordinaAccessi() { accessi.sort(function (a, b) { return a.email.localeCompare(b.email, 'it', { sensitivity: 'base' }); }); }
+  function badge(k) { return '<span class="lg lg-' + esc(k) + '">' + esc(NOME_L[k] || k) + '</span>'; }
+  // filtro per modo di accesso, sopra la tabella
+  $('ac-filtri').innerHTML = '<button type="button" class="tab" data-l="">Tutti</button>' +
+    LOGIN.map(function (x) { return '<button type="button" class="tab" data-l="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('');
+  [].forEach.call($('ac-filtri').querySelectorAll('.tab'), function (b) {
+    b.onclick = function () { filtroL = b.dataset.l; mem.set('filtro-login', filtroL); disegnaAccessi(); };
+  });
+  function disegnaAccessi() {
+    $('blocco-accessi').hidden = !mostra('accessi');
+    [].forEach.call($('ac-filtri').querySelectorAll('.tab'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.l === filtroL)); });
+    var q = $('no-cerca').value.trim(), ql = q.toLowerCase();
+    var l = accessi.filter(function (a) {
+      var nomi = (a.login || []).map(function (k) { return NOME_L[k] || k; }).join(' ');
+      return (!filtroL || (a.login || []).indexOf(filtroL) >= 0) && (!ql || [a.email, nomi, a.progetti].join('\n').toLowerCase().indexOf(ql) >= 0);
+    });
+    if (!l.length) {
+      $('ac-lista').innerHTML = '<div class="vuoto">' + (accessi.length ? 'Nessun accesso da mostrare.' : 'Non hai ancora accessi: tocca «+ Accesso» per aggiungere il primo.') + '</div>';
+      return;
+    }
+    $('ac-lista').innerHTML = '<table class="pg-tab ac-tab"><thead><tr><th>Email</th><th>Login</th><th>Progetti</th></tr></thead><tbody>' +
+      l.map(function (a) {
+        return '<tr tabindex="0" data-id="' + a.id + '"><td>' + evidenzia(a.email, q) + '</td>' +
+          '<td data-l="Login">' + ((a.login || []).length ? a.login.map(badge).join('') : '<span class="no">—</span>') + '</td>' +
+          cellaP(a.progetti, q, 'Progetti') + '</tr>';
+      }).join('') + '</tbody></table>';
+    righeCliccabili($('ac-lista'), apriAccesso);
+  }
+  $('no-cerca').addEventListener('input', disegnaAccessi);
+  function righeCliccabili(box, apri) {
+    [].forEach.call(box.querySelectorAll('tr[data-id]'), function (tr) {
+      tr.onclick = function (e) { if (!e.target.closest('a,button')) apri(tr.dataset.id); };
+      tr.onkeydown = function (e) { if (e.target === tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); apri(tr.dataset.id); } };
+    });
+  }
+
+  $('ac-login').innerHTML = LOGIN.map(function (x) { return '<button type="button" class="tab" data-l="' + x[0] + '" aria-pressed="false">' + esc(x[1]) + '</button>'; }).join('');
+  [].forEach.call($('ac-login').querySelectorAll('.tab'), function (b) {
+    b.onclick = function () { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); };
+  });
+  function loginScelti() { return [].filter.call($('ac-login').querySelectorAll('.tab'), function (b) { return b.getAttribute('aria-pressed') === 'true'; }).map(function (b) { return b.dataset.l; }); }
+  var dA = $('d-accesso');
+  function apriAccesso(id) {
+    apertoA = id ? accessi.filter(function (a) { return a.id === id; })[0] : null;
+    $('ac-t').textContent = apertoA ? apertoA.email : 'Nuovo accesso';
+    $('ac-email').value = apertoA ? apertoA.email : ''; $('ac-progetti').value = apertoA && apertoA.progetti || '';
+    var sc = apertoA ? apertoA.login || [] : (filtroL ? [filtroL] : []);
+    [].forEach.call($('ac-login').querySelectorAll('.tab'), function (b) { b.setAttribute('aria-pressed', String(sc.indexOf(b.dataset.l) >= 0)); });
+    $('ac-err').textContent = ''; $('ac-elimina').hidden = !apertoA;
+    if (apertoA) dueTocchi($('ac-elimina'), function () {
+      sb('/rest/v1/accessi?id=eq.' + apertoA.id, 'DELETE').then(function () {
+        accessi = accessi.filter(function (a) { return a !== apertoA; }); dA.close(); disegnaAccessi(); stato($('no-stato'), 'ok', 'Accesso eliminato');
+      }).catch(function (e) { $('ac-err').textContent = e.message; });
+    });
+    dA.showModal(); $('ac-email').focus();
+  }
+  $('ac-nuovo').onclick = function () { apriAccesso(null); };
+  $('ac-annulla').onclick = function () { dA.close(); };
+  $('f-accesso').onsubmit = function (e) {
+    e.preventDefault();
+    var o = { email: $('ac-email').value.trim(), login: loginScelti(), progetti: $('ac-progetti').value.trim() || null };
+    if (!o.email) { $('ac-err').textContent = 'Scrivi l’email dell’account'; $('ac-email').focus(); return; }
+    if (apertoA && o.email === apertoA.email && o.progetti === apertoA.progetti && o.login.join() === (apertoA.login || []).join()) { dA.close(); return; }
+    $('ac-salva').disabled = true;
+    var fatto = apertoA
+      ? sb('/rest/v1/accessi?id=eq.' + apertoA.id, 'PATCH', Object.assign(o, { aggiornato: new Date().toISOString() }), { Prefer: 'return=representation' })
+      : sb('/rest/v1/accessi', 'POST', o, { Prefer: 'return=representation' });
+    fatto.then(function (d) {
+      var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
+      if (apertoA) Object.assign(apertoA, r); else accessi.push(r);
+      ordinaAccessi(); dA.close(); disegnaAccessi(); stato($('no-stato'), 'ok', 'Salvato');
+    }).catch(function (er) { $('ac-err').textContent = er.message; })
+      .then(function () { $('ac-salva').disabled = false; });
+  };
+
+  /* ==================== API TOKEN (4.57) ====================
+     Titolo, token (nascosto nella tabella, tasto «Copia») e link al monitoraggio dei consumi. Tabella api_token.
+     Il filtro «Monitoraggio attività» mostra solo i titoli con accanto il link. */
+  var tokens = [], apertoT = null;
+  function caricaToken(silenzioso) {
+    return sb('/rest/v1/api_token?select=*&order=titolo.asc').then(function (d) {
+      if (!cambiati('token', d)) return;
+      tokens = d || []; caricati.token = true; ordinaToken(); disegnaToken();
+    }).catch(function (e) { if (!silenzioso) stato($('no-stato'), 'err', e.message); });
+  }
+  function ordinaToken() { tokens.sort(function (a, b) { return a.titolo.localeCompare(b.titolo, 'it', { sensitivity: 'base' }); }); }
+  function linkSicuro(u) { // solo http e https; senza schema si aggiunge https://
+    u = (u || '').trim(); if (!u) return '';
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
+    return /^https?:\/\//i.test(u) ? u : '';
+  }
+  function link(u, q) {
+    var h = linkSicuro(u); if (!h) return u ? evidenzia(u, q) : '<span class="no">—</span>';
+    return '<a href="' + esc(h) + '" target="_blank" rel="noopener noreferrer">' + evidenzia(u.replace(/^https?:\/\//i, '').replace(/\/$/, ''), q) + '</a>';
+  }
+  function nascosto(t) { return t ? '••••••' + esc(t.length > 8 ? t.slice(-4) : '') : ''; }
+  function disegnaToken() {
+    var q = $('no-cerca').value.trim(), ql = q.toLowerCase();
+    $('blocco-token').hidden = !mostra('token'); $('blocco-monitoraggio').hidden = !mostra('monitoraggio');
+    var l = tokens.filter(function (t) { return !ql || [t.titolo, t.monitoraggio].join('\n').toLowerCase().indexOf(ql) >= 0; });
+    var vuoto = '<div class="vuoto">' + (tokens.length ? 'Nessun API token da mostrare.' : 'Non hai ancora API token: tocca «+ API token» per aggiungere il primo.') + '</div>';
+    if (!l.length) { $('tk-lista').innerHTML = $('mo-lista').innerHTML = vuoto; return; }
+    $('tk-lista').innerHTML = '<table class="pg-tab tk-tab"><thead><tr><th>Titolo</th><th>API token</th><th>Monitoraggio attività</th></tr></thead><tbody>' +
+      l.map(function (t) {
+        return '<tr tabindex="0" data-id="' + t.id + '"><td>' + evidenzia(t.titolo, q) + '</td>' +
+          '<td data-l="Token">' + (t.token ? '<span class="tk-val">' + nascosto(t.token) + '</span><button type="button" class="copia" data-id="' + t.id + '">Copia</button>' : '<span class="no">—</span>') + '</td>' +
+          '<td data-l="Consumi">' + link(t.monitoraggio, q) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    righeCliccabili($('tk-lista'), apriToken);
+    [].forEach.call($('tk-lista').querySelectorAll('.copia'), function (b) {
+      b.onclick = function () {
+        var t = tokens.filter(function (x) { return x.id === b.dataset.id; })[0]; if (!t || !navigator.clipboard) return;
+        navigator.clipboard.writeText(t.token).then(function () { b.textContent = 'Copiato ✓'; setTimeout(function () { b.textContent = 'Copia'; }, 1800); });
+      };
+    });
+    $('mo-lista').innerHTML = '<ul class="mo-lista">' + l.map(function (t) {
+      return '<li class="mo-riga"><b>' + evidenzia(t.titolo, q) + '</b>' + link(t.monitoraggio, q) + '</li>';
+    }).join('') + '</ul>';
+  }
+  $('no-cerca').addEventListener('input', disegnaToken);
+
+  var dT = $('d-token');
+  function vediToken(si) { $('tk-token').type = si ? 'text' : 'password'; $('tk-mostra').textContent = si ? 'Nascondi' : 'Mostra'; $('tk-mostra').setAttribute('aria-pressed', String(si)); }
+  $('tk-mostra').onclick = function () { vediToken($('tk-token').type === 'password'); };
+  function apriToken(id) {
+    apertoT = id ? tokens.filter(function (t) { return t.id === id; })[0] : null;
+    $('tk-t').textContent = apertoT ? apertoT.titolo : 'Nuovo API token';
+    $('tk-titolo').value = apertoT ? apertoT.titolo : ''; $('tk-token').value = apertoT && apertoT.token || ''; $('tk-mon').value = apertoT && apertoT.monitoraggio || '';
+    vediToken(false); $('tk-err').textContent = ''; $('tk-elimina').hidden = !apertoT;
+    if (apertoT) dueTocchi($('tk-elimina'), function () {
+      sb('/rest/v1/api_token?id=eq.' + apertoT.id, 'DELETE').then(function () {
+        tokens = tokens.filter(function (t) { return t !== apertoT; }); dT.close(); disegnaToken(); stato($('no-stato'), 'ok', 'API token eliminato');
+      }).catch(function (e) { $('tk-err').textContent = e.message; });
+    });
+    dT.showModal(); $('tk-titolo').focus();
+  }
+  $('tk-nuovo').onclick = function () { apriToken(null); };
+  $('tk-annulla').onclick = function () { dT.close(); };
+  dT.addEventListener('close', function () { $('tk-token').value = ''; vediToken(false); });
+  $('f-token').onsubmit = function (e) {
+    e.preventDefault();
+    var o = { titolo: $('tk-titolo').value.trim(), token: $('tk-token').value.trim() || null, monitoraggio: $('tk-mon').value.trim() || null };
+    if (!o.titolo) { $('tk-err').textContent = 'Scrivi il titolo'; $('tk-titolo').focus(); return; }
+    if (o.monitoraggio && !linkSicuro(o.monitoraggio)) { $('tk-err').textContent = 'Il link deve iniziare con https://'; $('tk-mon').focus(); return; }
+    if (o.monitoraggio) o.monitoraggio = linkSicuro(o.monitoraggio);
+    if (apertoT && o.titolo === apertoT.titolo && o.token === apertoT.token && o.monitoraggio === apertoT.monitoraggio) { dT.close(); return; }
+    $('tk-salva').disabled = true;
+    var fatto = apertoT
+      ? sb('/rest/v1/api_token?id=eq.' + apertoT.id, 'PATCH', Object.assign(o, { aggiornato: new Date().toISOString() }), { Prefer: 'return=representation' })
+      : sb('/rest/v1/api_token', 'POST', o, { Prefer: 'return=representation' });
+    fatto.then(function (d) {
+      var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
+      if (apertoT) Object.assign(apertoT, r); else tokens.push(r);
+      ordinaToken(); dT.close(); disegnaToken(); stato($('no-stato'), 'ok', 'Salvato');
+    }).catch(function (er) { $('tk-err').textContent = er.message; })
+      .then(function () { $('tk-salva').disabled = false; });
+  };
+  disegnaTutto();
 
   /* ==================== COMANDI (4.20) ====================
      Ogni comando: nome, app da portare davanti (facoltativa) e tasti («cmd+shift+4», più passi separati da spazi).
@@ -946,7 +1133,7 @@
   /* ---------- collegamento con l'area ---------- */
   window.__personale = {
     vista: vista,
-    esci: function () { anime = []; pref = []; cartelle = []; note = []; progetti = []; comandi = []; chiaveMac = null; caricati = {}; letti = {}; impronta = {}; chiudiTendina(); }
+    esci: function () { anime = []; pref = []; cartelle = []; note = []; progetti = []; accessi = []; tokens = []; comandi = []; chiaveMac = null; caricati = {}; letti = {}; impronta = {}; chiudiTendina(); }
   };
   // l'area può essere già entrata prima che questo file arrivasse
   if (!$('vista-lavori').hidden || !$('esci').hidden) vista('lavori');
@@ -957,6 +1144,7 @@
     if (sezione === 'preferiti' && !document.querySelector('dialog[open]')) caricaPreferiti();
     if (sezione === 'note' && !document.querySelector('dialog[open]')) caricaNote(true);
     if (sezione === 'note' && !document.querySelector('dialog[open]')) caricaProgetti(true);
+    if (sezione === 'note' && !document.querySelector('dialog[open]')) { caricaAccessi(true); caricaToken(true); }
     if (sezione === 'comandi' && !document.querySelector('dialog[open]')) caricaComandi(true);
   });
 })();

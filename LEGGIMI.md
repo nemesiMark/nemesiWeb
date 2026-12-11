@@ -679,6 +679,14 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 ### 4.57 — 11/12/2026
 - Corretto: le tabelle dei progetti restavano vuote. Il servizio `/api/area/dati` (`api/area/[azione].mjs`) accetta solo le tabelle del suo elenco e `progetti` mancava: aggiunta.
 
+### 4.57 — 11/12/2026
+- **Accessi e API token nelle Note** (richiesta di Mark): accanto a «+ Nota» e «+ Progetto» ci sono «+ Accesso» e «+ API token».
+  - Accesso: Email, Login (Password, Passkey, Google, GitHub, Apple, Microsoft, Codice via email, SMS; anche più di uno, ognuno con il suo colore) e Progetti. Tabella con filtro per modo di accesso.
+  - API token: Titolo, API token (nella tabella si vedono solo le ultime 4 cifre, tasto «Copia»; nel modulo «Mostra» / «Nascondi») e Monitoraggio attività (link alla pagina dei consumi, solo `http`/`https`, senza schema si aggiunge `https://`).
+  - Un clic su una riga apre il modulo per cambiarla o eliminarla; sul telefono ogni riga diventa una scheda.
+- **Filtro unico** in cima alla sezione: Tutto, Note, Progetti, Siti, App, Giochi, Accessi, API token, Monitoraggio attività (ricordato nel browser). «Monitoraggio attività» mostra solo i titoli dei token con accanto il link ai consumi. La ricerca cerca in tutto.
+- Dati su Supabase, tabelle `accessi` e `api_token` (migrazione `20261211140000_accessi_token.sql`, solo l'account di Mark, `anon` senza permessi).
+
 ### 4.56 — 11/12/2026
 - **Note di progetto** (richiesta di Mark): nella sezione Note il pulsante «+ Progetto» apre un modulo con Progetto, Gruppo (Sito, App, Gioco), Repo GitHub (vuoto = nessun repo), Online / deploy, Database e Altri servizi.
   - Sotto le note, una tabella per gruppo (Siti, App, Giochi) con le cinque colonne; un clic su una riga apre il modulo per cambiarla o eliminarla. Filtro Tutti / Siti / App / Giochi (ricordato nel browser); la ricerca delle note cerca anche nei progetti. Sul telefono ogni riga diventa una scheda.
