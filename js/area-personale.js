@@ -450,7 +450,7 @@
       if (!g.id && !dentro.length && !modifica) return ''; // «Altro» vuoto si vede solo in modifica, per trascinarci dentro
       var titolo = '<h2 class="titolo-cat"><span>' + esc(g.nome) + '</span>' +
         (g.id ? '<button class="cat-mod" type="button" data-cat="' + g.id + '" aria-label="Modifica la categoria ' + esc(g.nome) + '">✎</button>' : '') + '</h2>';
-      return '<section class="gruppo-pref" data-cat="' + g.id + '"' + (filtroP && filtroP !== (g.id || 'altro') ? ' hidden' : '') + '>' + titolo + '<div class="barra-pref">' +
+      return '<section class="gruppo-pref" data-cat="' + g.id + '"' + (nascosta(g.id) ? ' hidden' : '') + '>' + titolo + '<div class="barra-pref">' +
         (dentro.length ? dentro.map(function (x) { return x.url ? linkA(x) : quadroCart(x); }).join('') : '<span class="vuoto niente">Vuota</span>') + '</div></section>';
     }).join('');
     [].forEach.call(b.querySelectorAll('.cart'), function (btn) { btn.onclick = function (e) { e.stopPropagation(); if (modifica) apriCart(btn.dataset.c); else apriTendina(btn); }; });
@@ -467,21 +467,24 @@
       onStart: function () { trascinato = true; }, onEnd: function () { setTimeout(function () { trascinato = false; }, 60); riordina(); } }));
   }
 
-  // 4.67: filtro in alto come quello delle Note: Tutte o una categoria sola, ricordato nel browser
-  var filtroP = mem.get('filtro-pref') || '';
+  // 4.68: filtro in alto come quello delle Note, ma con più categorie insieme; nessuna scelta = Tutte. Ricordato nel browser
+  var filtroP = mem.get('filtro-pref2') || [];
+  function nascosta(id) { return filtroP.length && filtroP.indexOf(id || 'altro') < 0; }
   function disegnaFiltri(gruppi) {
     var f = $('pr-filtri');
     var visibili = gruppi.filter(function (g) { return g.id || pref.concat(cartelle).some(function (x) { return !x.cartella_id && !catDi(x); }); });
-    if (filtroP && !visibili.some(function (g) { return (g.id || 'altro') === filtroP; })) filtroP = ''; // categoria sparita: torna a Tutte
+    filtroP = filtroP.filter(function (k) { return visibili.some(function (g) { return (g.id || 'altro') === k; }); }); // categorie sparite
     f.hidden = visibili.length < 2;
-    f.innerHTML = [{ id: '', nome: 'Tutte' }].concat(visibili).map(function (g) {
-      var k = g.nome === 'Tutte' && !g.id ? '' : (g.id || 'altro');
-      return '<button type="button" class="tab" data-f="' + k + '" aria-pressed="' + (k === filtroP) + '">' + esc(g.nome) + '</button>';
+    f.innerHTML = '<button type="button" class="tab" data-f="" aria-pressed="' + !filtroP.length + '">Tutte</button>' + visibili.map(function (g) {
+      var k = g.id || 'altro';
+      return '<button type="button" class="tab" data-f="' + k + '" aria-pressed="' + (filtroP.indexOf(k) >= 0) + '">' + esc(g.nome) + '</button>';
     }).join('');
   }
   $('pr-filtri').addEventListener('click', function (e) {
     var bt = e.target.closest('.tab'); if (!bt) return;
-    filtroP = bt.dataset.f; mem.set('filtro-pref', filtroP);
+    var k = bt.dataset.f;
+    filtroP = !k ? [] : filtroP.indexOf(k) >= 0 ? filtroP.filter(function (x) { return x !== k; }) : filtroP.concat([k]);
+    mem.set('filtro-pref2', filtroP);
     disegnaPref();
   });
 
