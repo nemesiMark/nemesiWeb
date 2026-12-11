@@ -676,6 +676,11 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.66 — 11/12/2026
+- **Preferiti: filtri per categoria in alto** (richiesta di Mark): un pulsante per ogni categoria («Altro» solo se ha link) più «Tutte». Ogni pulsante accende o spegne la sua categoria, quindi se ne vedono anche più insieme; «Tutte» le riaccende tutte. Le categorie spente restano salvate nel browser (`nemesiweb-pref-nascoste`). Se sono tutte spente compare un avviso.
+- **Molto meno spazio tra le categorie**: 10 px tra un gruppo e l'altro (prima fino a 30) e titolo senza i 22 px sopra che gli dava la regola `.pers h2`.
+- `area-personale.js?v=20`.
+
 ### 4.65 — 11/12/2026
 - **Quadrati dei Preferiti molto più piccoli** (richiesta di Mark): larghezza minima 92 px sul computer (prima 150) e 72 px sul telefono (prima 96), quindi più quadrati per riga. Icona al massimo 40 px, nome a 12 px, spazio interno ridotto; angoli come prima.
 - `area-personale.js?v=19`.

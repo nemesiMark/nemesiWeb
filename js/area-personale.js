@@ -443,15 +443,17 @@
     b.classList.toggle('in-modifica', modifica);
     if (!pref.length && !cartelle.length && !categorie.length) { b.innerHTML = '<span class="vuoto">Nessun link: tocca «+ Link» per aggiungere il primo.</span>'; return; }
     var gruppi = categorie.slice().sort(perOrdine).concat([{ id: '', nome: 'Altro' }]);
+    disegnaFiltri(gruppi);
     b.innerHTML = gruppi.map(function (g) {
       var dentro = pref.filter(function (p) { return !p.cartella_id && catDi(p) === g.id; })
         .concat(cartelle.filter(function (c) { return catDi(c) === g.id; })).sort(perOrdine);
       if (!g.id && !dentro.length && !modifica) return ''; // «Altro» vuoto si vede solo in modifica, per trascinarci dentro
       var titolo = '<h2 class="titolo-cat"><span>' + esc(g.nome) + '</span>' +
         (g.id ? '<button class="cat-mod" type="button" data-cat="' + g.id + '" aria-label="Modifica la categoria ' + esc(g.nome) + '">✎</button>' : '') + '</h2>';
-      return '<section class="gruppo-pref" data-cat="' + g.id + '">' + titolo + '<div class="barra-pref">' +
+      return '<section class="gruppo-pref" data-cat="' + g.id + '"' + (nascoste.indexOf(g.id || 'altro') >= 0 ? ' hidden' : '') + '>' + titolo + '<div class="barra-pref">' +
         (dentro.length ? dentro.map(function (x) { return x.url ? linkA(x) : quadroCart(x); }).join('') : '<span class="vuoto niente">Vuota</span>') + '</div></section>';
-    }).join('');
+    }).join('') + '<p class="vuoto" id="pr-nessuna" hidden>Nessuna categoria accesa: tocca un filtro in alto.</p>';
+    mostraNessuna();
     [].forEach.call(b.querySelectorAll('.cart'), function (btn) { btn.onclick = function (e) { e.stopPropagation(); if (modifica) apriCart(btn.dataset.c); else apriTendina(btn); }; });
     colonne();
     if (!modifica || !window.Sortable) return;
@@ -465,6 +467,36 @@
       forceFallback: true, fallbackTolerance: 4, animation: 150, ghostClass: 'sortable-ghost', fallbackClass: 'sortable-drag',
       onStart: function () { trascinato = true; }, onEnd: function () { setTimeout(function () { trascinato = false; }, 60); riordina(); } }));
   }
+
+  // 4.66: filtri in alto, uno per categoria; ognuno accende o spegne la sua. Le categorie spente restano salvate nel browser
+  var nascoste = mem.get('pref-nascoste') || [];
+  function disegnaFiltri(gruppi) {
+    var f = $('pr-filtri');
+    var visibili = gruppi.filter(function (g) { return g.id || pref.concat(cartelle).some(function (x) { return !x.cartella_id && !catDi(x); }); });
+    f.hidden = visibili.length < 2;
+    var tutte = !visibili.some(function (g) { return nascoste.indexOf(g.id || 'altro') >= 0; });
+    f.innerHTML = '<button type="button" data-f="*" aria-pressed="' + tutte + '">Tutte</button>' + visibili.map(function (g) {
+      var k = g.id || 'altro';
+      return '<button type="button" data-f="' + k + '" aria-pressed="' + (nascoste.indexOf(k) < 0) + '">' + esc(g.nome) + '</button>';
+    }).join('');
+  }
+  function mostraNessuna() {
+    var n = $('pr-nessuna'); if (!n) return;
+    n.hidden = [].some.call($('pr-barra').querySelectorAll('.gruppo-pref'), function (s) { return !s.hidden; });
+  }
+  $('pr-filtri').addEventListener('click', function (e) {
+    var bt = e.target.closest('button[data-f]'); if (!bt) return;
+    var k = bt.dataset.f, tasti = [].slice.call(this.querySelectorAll('button[data-f]'));
+    if (k === '*') nascoste = [];
+    else if (nascoste.indexOf(k) >= 0) nascoste = nascoste.filter(function (x) { return x !== k; });
+    else nascoste = nascoste.concat([k]);
+    mem.set('pref-nascoste', nascoste);
+    chiudiTendina();
+    tasti.forEach(function (x) { if (x.dataset.f !== '*') x.setAttribute('aria-pressed', String(nascoste.indexOf(x.dataset.f) < 0)); });
+    tasti[0].setAttribute('aria-pressed', String(tasti.every(function (x) { return x.dataset.f === '*' || x.getAttribute('aria-pressed') === 'true'; })));
+    [].forEach.call($('pr-barra').querySelectorAll('.gruppo-pref'), function (s) { s.hidden = nascoste.indexOf(s.dataset.cat || 'altro') >= 0; });
+    mostraNessuna(); colonne();
+  });
 
   var tendina = null;
   function chiudiTendina() { if (tendina) { tendina.btn.setAttribute('aria-expanded', 'false'); tendina.el.remove(); tendina = null; } }
