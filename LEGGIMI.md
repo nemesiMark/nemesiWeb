@@ -676,6 +676,10 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.60 — 11/12/2026
+- Corretto: Safari proponeva le password di iCloud in tutti i campi della sezione Note (anche in «Cerca»), nonostante i trucchi della 4.59. Ora i campi di una riga della sezione (Cerca, Titolo della nota, Progetto, Repo GitHub, Email, Titolo, Log in with, API token, Monitoraggio attività) sono `textarea` di una riga (classe `campo1`): Safari non propone mai il Portachiavi nelle textarea.
+  - Aspetto uguale a prima. Invio salva il modulo, gli a capo incollati diventano spazi, Esc svuota la ricerca.
+
 ### 4.59 — 11/12/2026
 - Corretto: Safari proponeva ancora le password di iCloud nel campo «Log in with». Safari ignora `autocomplete="off"` e riconosce i campi di accesso dal nome: ora gli id non contengono più «login» o «email» (`tk-via`, `ac-ind`), ogni campo dei moduli Accesso e API token ha un `name` con «search» e le etichette «Log in with» ed «Email» hanno uno spazio invisibile.
 

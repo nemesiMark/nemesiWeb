@@ -922,6 +922,9 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
 .ac-tab th:first-child,.ac-tab td:first-child,.tk-tab th:first-child,.tk-tab td:first-child{width:28%}
 .tk-tab th:nth-child(2),.tk-tab td:nth-child(2){width:18%}
 #tk-token{padding-right:96px}
+/* 4.60: nella sezione Note i campi di una riga sono textarea (Safari non ci propone mai il Portachiavi) */
+textarea.campo1,.d-nota textarea.campo1{display:block;width:100%;box-sizing:border-box;height:48px;min-height:48px!important;padding:13px 16px;line-height:20px;resize:none;overflow:hidden;white-space:pre;font-size:16px;font-family:inherit}
+#no-cerca.campo1{height:44px;min-height:44px!important;padding:11px 16px}
 /* 4.58: il token è un campo di testo (niente Portachiavi); i pallini li fa il CSS */
 #tk-token.celato{-webkit-text-security:disc;text-security:disc}
 [hidden]#blocco-note,[hidden]#blocco-progetti,[hidden]#blocco-accessi,[hidden]#blocco-token,[hidden]#blocco-monitoraggio{display:none}
@@ -1202,7 +1205,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   <div class="wrap pers">
     <div class="pers-testa">
       <h1>Note</h1>
-      <input type="search" id="no-cerca" placeholder="Cerca" aria-label="Cerca in note, progetti, accessi e API token" autocomplete="off">
+      <textarea id="no-cerca" placeholder="Cerca" aria-label="Cerca in note, progetti, accessi e API token" autocomplete="off" class="campo1" spellcheck="false" rows="1" wrap="off"></textarea>
       <button class="btn pri" type="button" id="no-nuova">+ Nota</button>
       <button class="btn" type="button" id="pg-nuovo">+ Progetto</button>
       <button class="btn" type="button" id="ac-nuovo">+ Accesso</button>
@@ -1310,7 +1313,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <dialog id="d-nota" class="d-nota" aria-labelledby="no-t">
   <form id="f-nota" method="dialog" novalidate>
     <h2 id="no-t">Nuova nota</h2>
-    <div class="campo"><label for="no-titolo">Titolo <span class="facolt">(facoltativo)</span></label><input type="text" id="no-titolo" maxlength="200" autocomplete="off"></div>
+    <div class="campo"><label for="no-titolo">Titolo <span class="facolt">(facoltativo)</span></label><textarea id="no-titolo" maxlength="200" autocomplete="off" class="campo1" spellcheck="false" rows="1" wrap="off"></textarea></div>
     <div class="campo"><label for="no-testo">Nota</label><textarea id="no-testo" maxlength="20000" rows="10"></textarea></div>
     <label class="fissa"><input type="checkbox" id="no-fissa"> Tienila in cima</label>
     <p class="nota-pw" id="no-quando" hidden></p>
@@ -1326,13 +1329,13 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <dialog id="d-progetto" class="d-nota" aria-labelledby="pg-t">
   <form id="f-progetto" method="dialog" novalidate>
     <h2 id="pg-t">Nuovo progetto</h2>
-    <div class="campo"><label for="pg-nome">Progetto</label><input type="text" id="pg-nome" maxlength="120" autocomplete="off"></div>
+    <div class="campo"><label for="pg-nome">Progetto</label><textarea id="pg-nome" maxlength="120" autocomplete="off" class="campo1" spellcheck="false" rows="1" wrap="off"></textarea></div>
     <div class="campo"><span class="etichetta" id="pg-gruppo-l">Gruppo</span>
       <div class="pg-gruppo" role="radiogroup" aria-labelledby="pg-gruppo-l">
         <button type="button" class="tab" role="radio" data-g="sito" aria-checked="true">Sito</button><button type="button" class="tab" role="radio" data-g="app" aria-checked="false">App</button><button type="button" class="tab" role="radio" data-g="gioco" aria-checked="false">Gioco</button>
       </div>
     </div>
-    <div class="campo"><label for="pg-repo">Repo GitHub <span class="facolt">(vuoto = nessun repo)</span></label><input type="text" id="pg-repo" maxlength="500" autocomplete="off" placeholder="Es. nemesiMark/nemesiWeb"></div>
+    <div class="campo"><label for="pg-repo">Repo GitHub <span class="facolt">(vuoto = nessun repo)</span></label><textarea id="pg-repo" maxlength="500" autocomplete="off" placeholder="Es. nemesiMark/nemesiWeb" class="campo1" spellcheck="false" rows="1" wrap="off"></textarea></div>
     <div class="campo"><label for="pg-online">Online / deploy</label><textarea id="pg-online" maxlength="2000" rows="2"></textarea></div>
     <div class="campo"><label for="pg-db">Database</label><textarea id="pg-db" maxlength="2000" rows="2"></textarea></div>
     <div class="campo"><label for="pg-servizi">Altri servizi</label><textarea id="pg-servizi" maxlength="4000" rows="3"></textarea></div>
@@ -1348,7 +1351,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <dialog id="d-accesso" class="d-nota" aria-labelledby="ac-t">
   <form id="f-accesso" method="dialog" novalidate>
     <h2 id="ac-t">Nuovo accesso</h2>
-    <div class="campo"><label for="ac-ind">E&#8203;mail</label><input type="text" id="ac-ind" name="search-ind" maxlength="320" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Es. nome@gmail.com" aria-label="Email"></div>
+    <div class="campo"><label for="ac-ind">E&#8203;mail</label><textarea id="ac-ind" maxlength="320" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Es. nome@gmail.com" aria-label="Email" class="campo1" rows="1" wrap="off"></textarea></div>
     <div class="campo"><span class="etichetta" id="ac-login-l">Login <span class="facolt">(anche più di uno)</span></span>
       <div class="pg-gruppo ac-login" role="group" aria-labelledby="ac-login-l" id="ac-login"></div>
     </div>
@@ -1365,10 +1368,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <dialog id="d-token" class="d-nota" aria-labelledby="tk-t">
   <form id="f-token" method="dialog" novalidate>
     <h2 id="tk-t">Nuovo API token</h2>
-    <div class="campo"><label for="tk-titolo">Titolo</label><input type="text" id="tk-titolo" name="search-titolo" maxlength="120" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Es. Resend nemesiweb"></div>
-    <div class="campo"><label for="tk-via">Lo&#8203;g in with</label><input type="text" id="tk-via" name="search-via" aria-label="Log in with" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Es. GitHub"></div>
-    <div class="campo"><label for="tk-token">API token</label><input type="text" id="tk-token" name="search-token" class="celato" maxlength="4000" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-form-type="other"><button class="mostra" type="button" id="tk-mostra" aria-pressed="false">Mostra</button></div>
-    <div class="campo"><label for="tk-mon">Monitoraggio attività <span class="facolt">(link alla pagina dei consumi)</span></label><input type="text" id="tk-mon" name="search-mon" maxlength="2000" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="https://"></div>
+    <div class="campo"><label for="tk-titolo">Titolo</label><textarea id="tk-titolo" maxlength="120" autocomplete="off" placeholder="Es. Resend nemesiweb" class="campo1" spellcheck="false" rows="1" wrap="off"></textarea></div>
+    <div class="campo"><label for="tk-via">Lo&#8203;g in with</label><textarea id="tk-via" aria-label="Log in with" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Es. GitHub" class="campo1" rows="1" wrap="off"></textarea></div>
+    <div class="campo"><label for="tk-token">API token</label><textarea id="tk-token" class="campo1 celato" maxlength="4000" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" rows="1" wrap="off"></textarea><button class="mostra" type="button" id="tk-mostra" aria-pressed="false">Mostra</button></div>
+    <div class="campo"><label for="tk-mon">Monitoraggio attività <span class="facolt">(link alla pagina dei consumi)</span></label><textarea id="tk-mon" maxlength="2000" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" class="campo1" rows="1" wrap="off"></textarea></div>
     <p class="errore" id="tk-err" role="alert"></p>
     <div class="azioni">
       <button class="btn del" type="button" id="tk-elimina" hidden>Elimina</button>

@@ -563,6 +563,15 @@
     [].forEach.call($('no-lista').querySelectorAll('.nota'), function (b) { b.onclick = function () { apriNota(b.dataset.id); }; });
   }
   $('no-cerca').oninput = disegnaNote;
+  /* 4.60: i campi di una riga della sezione Note sono textarea (così Safari non propone il Portachiavi):
+     Invio salva il modulo, gli a capo incollati diventano spazi, Esc svuota la ricerca. */
+  [].forEach.call(document.querySelectorAll('textarea.campo1'), function (t) {
+    t.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (t.form) t.form.requestSubmit(); }
+      else if (e.key === 'Escape' && t.id === 'no-cerca' && t.value) { e.preventDefault(); t.value = ''; t.dispatchEvent(new Event('input')); }
+    });
+    t.addEventListener('input', function () { if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/\s*[\r\n]+\s*/g, ' '); });
+  });
 
   var dN = $('d-nota');
   function apriNota(id) {
