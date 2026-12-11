@@ -676,6 +676,9 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.57 — 11/12/2026
+- Corretto: le tabelle dei progetti restavano vuote. Il servizio `/api/area/dati` (`api/area/[azione].mjs`) accetta solo le tabelle del suo elenco e `progetti` mancava: aggiunta.
+
 ### 4.56 — 11/12/2026
 - **Note di progetto** (richiesta di Mark): nella sezione Note il pulsante «+ Progetto» apre un modulo con Progetto, Gruppo (Sito, App, Gioco), Repo GitHub (vuoto = nessun repo), Online / deploy, Database e Altri servizi.
   - Sotto le note, una tabella per gruppo (Siti, App, Giochi) con le cinque colonne; un clic su una riga apre il modulo per cambiarla o eliminarla. Filtro Tutti / Siti / App / Giochi (ricordato nel browser); la ricerca delle note cerca anche nei progetti. Sul telefono ogni riga diventa una scheda.

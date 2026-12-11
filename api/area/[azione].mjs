@@ -286,8 +286,8 @@ function cookieApp(valore, durata) {
 }
 
 /* ---------- Anime, Preferiti e Note (4.05: passano da qui, con il token del cookie) ----------
-   Solo le tabelle personali (dalla 4.20 anche comandi e comandi_chiave), e cambi o cancellazioni solo di una riga precisa (id=eq.…). */
-const DATI = /^\/rest\/v1\/(anime|preferiti|cartelle|note|comandi|comandi_chiave)(\?[A-Za-z0-9_.,=&*-]{0,300})?$/;
+   Solo le tabelle personali (dalla 4.20 anche comandi e comandi_chiave, dalla 4.57 progetti), e cambi o cancellazioni solo di una riga precisa (id=eq.…). */
+const DATI = /^\/rest\/v1\/(anime|preferiti|cartelle|note|progetti|comandi|comandi_chiave)(\?[A-Za-z0-9_.,=&*-]{0,300})?$/;
 const UNA_RIGA = /[?&]id=eq\.[0-9a-f-]{36}(&|$)/;
 async function datiPersonali(req, res, token) {
   const p = String((req.query && req.query.p) || ""), metodo = req.method;
