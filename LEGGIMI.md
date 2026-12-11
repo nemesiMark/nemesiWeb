@@ -676,6 +676,12 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.56 — 11/12/2026
+- **Note di progetto** (richiesta di Mark): nella sezione Note il pulsante «+ Progetto» apre un modulo con Progetto, Gruppo (Sito, App, Gioco), Repo GitHub (vuoto = nessun repo), Online / deploy, Database e Altri servizi.
+  - Sotto le note, una tabella per gruppo (Siti, App, Giochi) con le cinque colonne; un clic su una riga apre il modulo per cambiarla o eliminarla. Filtro Tutti / Siti / App / Giochi (ricordato nel browser); la ricerca delle note cerca anche nei progetti. Sul telefono ogni riga diventa una scheda.
+  - Dati su Supabase, tabella `progetti` (migrazione `20261211130000_progetti.sql`, solo l'account di Mark, `anon` senza permessi). Inseriti i 13 lavori di `Sites/` e `Apps/` (4 siti, 6 app, 3 giochi).
+- **Note tutte della stessa misura**: altezza fissa di 220 px; titolo al massimo su 2 righe, testo su 5.
+
 ### 4.55 — 11/12/2026
 - **Sicurezza** (report dell'11/12/2026, punti F1 e F8, richiesta di Mark):
   - La tabella `contenuti` non si legge più senza accesso: migrazione `20261211120000_contenuti_privati.sql` (tolta la regola «tutti leggono», `anon` senza permessi, legge solo l'amministratore). La build di Vercel la legge con la chiave segreta `SUPABASE_SECRET` (nuova variabile su Vercel, Production e Preview, dal Portachiavi).

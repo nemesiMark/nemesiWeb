@@ -1,7 +1,7 @@
 /* Area riservata di Nemesi: sezioni personali (dalla 3.81).
    Menu a sinistra (Sito / Personale), Anime (oggi, settimana, elenco), Preferiti (barra stile Chrome con cartelle)
-   e, dalla 3.95, Note (fogli con titolo e testo, le fissate in cima); dalla 4.20 Comandi (un clic preme i tasti sul Mac).
-   I dati stanno su Supabase (tabelle anime, cartelle, preferiti, note): li legge e li cambia solo l'account di Mark
+   e, dalla 3.95, Note (fogli con titolo e testo, le fissate in cima; dalla 4.56 anche i progetti); dalla 4.20 Comandi (un clic preme i tasti sul Mac).
+   I dati stanno su Supabase (tabelle anime, cartelle, preferiti, note, progetti): li legge e li cambia solo l'account di Mark
    (regole RLS). Le chiamate passano da window.__area.sb, che aggiunge il token e lo rinnova. */
 (function () {
   'use strict';
@@ -37,6 +37,7 @@
     if (s === 'anime' && vecchio('anime')) caricaAnime(caricati.anime);
     if (s === 'preferiti' && vecchio('pref')) caricaPreferiti();
     if (s === 'note' && vecchio('note')) caricaNote(caricati.note);
+    if (s === 'note' && vecchio('progetti')) caricaProgetti(caricati.progetti);
     if (s === 'comandi' && vecchio('comandi')) caricaComandi(caricati.comandi);
     if (!caricati.anime && s !== 'anime') caricaAnime(true); // per il numero di oggi accanto ad «Anime»
   }
@@ -596,6 +597,95 @@
       .then(function () { $('no-salva').disabled = false; });
   };
 
+  /* ==================== PROGETTI (4.56) ====================
+     Note di progetto nella sezione Note: per ogni lavoro gruppo (sito, app, gioco), repo GitHub, online/deploy,
+     database e altri servizi. Tabella progetti su Supabase; una tabella per gruppo, filtro Tutti/Siti/App/Giochi. */
+  var progetti = [], apertoP = null, filtroP = mem.get('filtro-progetti') || '', gruppoP = 'sito';
+  var GRUPPI = [['sito', 'Siti'], ['app', 'App'], ['gioco', 'Giochi']];
+  function caricaProgetti(silenzioso) {
+    return sb('/rest/v1/progetti?select=*&order=nome.asc').then(function (d) {
+      if (!cambiati('progetti', d)) return;
+      progetti = d || []; caricati.progetti = true; disegnaProgetti();
+    }).catch(function (e) { if (!silenzioso) stato($('no-stato'), 'err', e.message); });
+  }
+  function ordinaProgetti() { progetti.sort(function (a, b) { return a.nome.localeCompare(b.nome, 'it', { sensitivity: 'base' }); }); }
+  function cellaP(v, q, l) { return '<td data-l="' + l + '">' + (v ? evidenzia(v, q) : '<span class="no">—</span>') + '</td>'; }
+  function disegnaProgetti() {
+    [].forEach.call(document.querySelectorAll('.pg-filtri .tab'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.f === filtroP)); });
+    var q = $('no-cerca').value.trim(), ql = q.toLowerCase();
+    var l = progetti.filter(function (p) {
+      return (!filtroP || p.gruppo === filtroP) && (!ql || [p.nome, p.repo, p.online, p.db, p.servizi].join('\n').toLowerCase().indexOf(ql) >= 0);
+    });
+    if (!l.length) {
+      $('pg-lista').innerHTML = '<div class="vuoto">' + (progetti.length ? 'Nessun progetto da mostrare.' : 'Non hai ancora progetti: tocca «+ Progetto» per aggiungere il primo.') + '</div>';
+      return;
+    }
+    $('pg-lista').innerHTML = GRUPPI.map(function (g) {
+      var r = l.filter(function (p) { return p.gruppo === g[0]; });
+      if (!r.length) return '';
+      return '<section class="pg-grp"><h3>' + g[1] + ' · ' + r.length + '</h3><table class="pg-tab"><thead><tr>' +
+        '<th>Progetto</th><th>Repo GitHub</th><th>Online / deploy</th><th>Database</th><th>Altri servizi</th></tr></thead><tbody>' +
+        r.map(function (p) {
+          return '<tr tabindex="0" data-id="' + p.id + '">' + '<td>' + evidenzia(p.nome, q) + '</td>' +
+            (p.repo ? cellaP(p.repo, q, 'Repo') : '<td data-l="Repo"><span class="no">Nessun repo</span></td>') +
+            cellaP(p.online, q, 'Online') + cellaP(p.db, q, 'Database') + cellaP(p.servizi, q, 'Altro') + '</tr>';
+        }).join('') + '</tbody></table></section>';
+    }).join('');
+    [].forEach.call($('pg-lista').querySelectorAll('tr[data-id]'), function (tr) {
+      tr.onclick = function () { apriProgetto(tr.dataset.id); };
+      tr.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apriProgetto(tr.dataset.id); } };
+    });
+  }
+  [].forEach.call(document.querySelectorAll('.pg-filtri .tab'), function (b) {
+    b.onclick = function () { filtroP = b.dataset.f; mem.set('filtro-progetti', filtroP); disegnaProgetti(); };
+  });
+  $('no-cerca').addEventListener('input', disegnaProgetti);
+
+  function scegliGruppo(g) {
+    gruppoP = g;
+    [].forEach.call(document.querySelectorAll('.pg-gruppo .tab'), function (b) { b.setAttribute('aria-checked', String(b.dataset.g === g)); b.tabIndex = b.dataset.g === g ? 0 : -1; });
+  }
+  [].forEach.call(document.querySelectorAll('.pg-gruppo .tab'), function (b, i, tutti) {
+    b.onclick = function () { scegliGruppo(b.dataset.g); };
+    b.onkeydown = function (e) { // frecce come in un gruppo di scelte
+      var d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+      if (!d) return; e.preventDefault(); var n = tutti[(i + d + tutti.length) % tutti.length]; scegliGruppo(n.dataset.g); n.focus();
+    };
+  });
+  var dP = $('d-progetto'), CAMPI_P = { nome: 'pg-nome', repo: 'pg-repo', online: 'pg-online', db: 'pg-db', servizi: 'pg-servizi' };
+  function apriProgetto(id) {
+    apertoP = id ? progetti.filter(function (p) { return p.id === id; })[0] : null;
+    $('pg-t').textContent = apertoP ? apertoP.nome : 'Nuovo progetto';
+    Object.keys(CAMPI_P).forEach(function (k) { $(CAMPI_P[k]).value = apertoP && apertoP[k] || ''; });
+    scegliGruppo(apertoP ? apertoP.gruppo : (filtroP || 'sito')); $('pg-err').textContent = '';
+    $('pg-elimina').hidden = !apertoP;
+    if (apertoP) dueTocchi($('pg-elimina'), function () {
+      sb('/rest/v1/progetti?id=eq.' + apertoP.id, 'DELETE').then(function () {
+        progetti = progetti.filter(function (p) { return p !== apertoP; }); dP.close(); disegnaProgetti(); stato($('no-stato'), 'ok', 'Progetto eliminato');
+      }).catch(function (e) { $('pg-err').textContent = e.message; });
+    });
+    dP.showModal(); $('pg-nome').focus();
+  }
+  $('pg-nuovo').onclick = function () { apriProgetto(null); };
+  $('pg-annulla').onclick = function () { dP.close(); };
+  $('f-progetto').onsubmit = function (e) {
+    e.preventDefault();
+    var o = { gruppo: gruppoP };
+    Object.keys(CAMPI_P).forEach(function (k) { o[k] = $(CAMPI_P[k]).value.trim() || null; });
+    if (!o.nome) { $('pg-err').textContent = 'Scrivi il nome del progetto'; $('pg-nome').focus(); return; }
+    if (apertoP && Object.keys(o).every(function (k) { return o[k] === apertoP[k]; })) { dP.close(); return; }
+    $('pg-salva').disabled = true;
+    var fatto = apertoP
+      ? sb('/rest/v1/progetti?id=eq.' + apertoP.id, 'PATCH', Object.assign(o, { aggiornato: new Date().toISOString() }), { Prefer: 'return=representation' })
+      : sb('/rest/v1/progetti', 'POST', o, { Prefer: 'return=representation' });
+    fatto.then(function (d) {
+      var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
+      if (apertoP) Object.assign(apertoP, r); else progetti.push(r);
+      ordinaProgetti(); dP.close(); disegnaProgetti(); stato($('no-stato'), 'ok', 'Salvato');
+    }).catch(function (er) { $('pg-err').textContent = er.message; })
+      .then(function () { $('pg-salva').disabled = false; });
+  };
+
   /* ==================== COMANDI (4.20) ====================
      Ogni comando: nome, app da portare davanti (facoltativa) e tasti («cmd+shift+4», più passi separati da spazi).
      Il clic apre shortcuts://run-shortcut con il comando rapido «Nemesi Comandi», che riceve tre righe:
@@ -856,7 +946,7 @@
   /* ---------- collegamento con l'area ---------- */
   window.__personale = {
     vista: vista,
-    esci: function () { anime = []; pref = []; cartelle = []; note = []; comandi = []; chiaveMac = null; caricati = {}; letti = {}; impronta = {}; chiudiTendina(); }
+    esci: function () { anime = []; pref = []; cartelle = []; note = []; progetti = []; comandi = []; chiaveMac = null; caricati = {}; letti = {}; impronta = {}; chiudiTendina(); }
   };
   // l'area può essere già entrata prima che questo file arrivasse
   if (!$('vista-lavori').hidden || !$('esci').hidden) vista('lavori');
@@ -866,6 +956,7 @@
     if (sezione === 'anime' && !document.querySelector('dialog[open]')) caricaAnime(true);
     if (sezione === 'preferiti' && !document.querySelector('dialog[open]')) caricaPreferiti();
     if (sezione === 'note' && !document.querySelector('dialog[open]')) caricaNote(true);
+    if (sezione === 'note' && !document.querySelector('dialog[open]')) caricaProgetti(true);
     if (sezione === 'comandi' && !document.querySelector('dialog[open]')) caricaComandi(true);
   });
 })();

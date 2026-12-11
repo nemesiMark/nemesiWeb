@@ -867,15 +867,16 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
 
 /* ---------- Note (3.95): fogli di vetro con il filo turchese, le fissate in cima ---------- */
 #no-cerca,#co-cerca{max-width:260px;min-height:40px;margin-left:auto}
-.note{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:start}
+.note{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));grid-auto-rows:220px;gap:14px}
 .note>.vuoto{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:14px}
 .nota{position:relative;isolation:isolate;display:flex;flex-direction:column;gap:8px;width:100%;min-height:120px;padding:16px 18px 14px;border:1px solid rgba(255,255,255,.08);border-radius:16px;text-align:left;color:var(--ink);
   background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015));-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);box-shadow:var(--ombra);
   transition:border-color 250ms ease,box-shadow 300ms ease,transform 250ms var(--ease)}
 .nota::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;opacity:0;transition:opacity 300ms ease;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),var(--tema-a),transparent 70%)}
 .nota>*{position:relative;z-index:1}
-.nota b{font:600 17px/1.3 var(--head);color:#fff;overflow-wrap:anywhere}
-.nota .tx{font-size:15px;line-height:1.5;color:#c9d0de;white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical;overflow:hidden}
+.nota{height:100%;overflow:hidden}
+.nota b{font:600 17px/1.3 var(--head);color:#fff;overflow-wrap:anywhere;flex:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nota .tx{font-size:15px;line-height:1.5;color:#c9d0de;white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;flex:none}
 .nota small{margin-top:auto;font-size:12.5px;color:#8c95a9}
 .nota.fissata{border-color:rgba(79,240,228,.45);box-shadow:var(--ombra),0 0 34px -14px rgba(79,240,228,.7)}
 .nota.fissata small::before{content:"● ";color:var(--ciano)}
@@ -887,6 +888,34 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
 .fissa input{width:20px;height:20px;accent-color:var(--ciano)}
 @media (max-width:560px){.pers-testa #no-cerca{order:3;max-width:none;margin-left:0;flex-basis:100%}.note{grid-template-columns:1fr}.d-nota textarea{min-height:200px!important}}
 @media (prefers-reduced-motion:reduce){.nota{transition:none}.nota:hover{transform:none}}
+/* 4.56: note di progetto */
+.note>.vuoto{grid-row:span 1;align-self:start}
+.pg-testa{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:34px 0 4px}
+.pg-testa h2{margin:0 auto 0 0!important}
+.pg-filtri,.pg-gruppo{display:flex;gap:8px;flex-wrap:wrap}
+.pg-filtri .tab[aria-pressed="true"],.pg-gruppo .tab[aria-checked="true"]{background:var(--ciano);border-color:var(--ciano);color:#03201e;box-shadow:0 0 22px -6px var(--ciano)}
+.etichetta{display:block;font-size:14px;font-weight:500;margin-bottom:8px}
+#d-progetto textarea{min-height:70px!important;line-height:1.45}
+.pg-grp h3{font:600 13px/1.2 var(--head);text-transform:uppercase;letter-spacing:.08em;color:#8c95a9;margin:22px 0 10px}
+.pg-tab{width:100%;border-collapse:separate;border-spacing:0;border:1px solid rgba(255,255,255,.08);border-radius:16px;overflow:hidden;font-size:14px;line-height:1.45;table-layout:fixed}
+.pg-tab th{text-align:left;font:600 12px/1.2 var(--head);text-transform:uppercase;letter-spacing:.06em;color:#8c95a9;padding:12px 14px;background:rgba(255,255,255,.03)}
+.pg-tab td{padding:12px 14px;border-top:1px solid rgba(255,255,255,.06);vertical-align:top;color:#c9d0de;overflow-wrap:anywhere;white-space:pre-line}
+.pg-tab th:first-child,.pg-tab td:first-child{width:15%}
+.pg-tab td:first-child{color:#fff;font-weight:600}
+.pg-tab tbody tr{cursor:pointer;transition:background-color 150ms ease}
+.pg-tab tbody tr:hover,.pg-tab tbody tr:focus-visible{background:rgba(79,240,228,.07);outline:none}
+.pg-tab .no{color:#6f7890}
+.pg-tab mark{background:rgba(79,240,228,.3);color:#fff;border-radius:2px}
+@media (max-width:760px){
+  .pg-tab,.pg-tab tbody,.pg-tab tr,.pg-tab td{display:block;width:auto!important}
+  .pg-tab{border:0;border-radius:0;overflow:visible}
+  .pg-tab thead{display:none}
+  .pg-tab tr{border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:6px 0;margin-bottom:12px;background:rgba(255,255,255,.02)}
+  .pg-tab td{border:0;padding:5px 16px;display:grid;grid-template-columns:78px 1fr;gap:10px}
+  .pg-tab td::before{content:attr(data-l);font:600 11px/1.6 var(--head);text-transform:uppercase;letter-spacing:.06em;color:#8c95a9}
+  .pg-tab td:first-child{display:block;font-size:17px;padding-top:10px}
+  .pg-tab td:first-child::before{content:none}
+}
 
 /* ---------- Sito (testi e foto) ---------- */
 .tabs{background:rgba(5,7,13,.6);-webkit-backdrop-filter:var(--vetro);backdrop-filter:var(--vetro);border-bottom:1px solid rgba(255,255,255,.06)}
@@ -1150,9 +1179,18 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
       <h1>Note</h1>
       <input type="search" id="no-cerca" placeholder="Cerca nelle note" aria-label="Cerca nelle note" autocomplete="off">
       <button class="btn pri" type="button" id="no-nuova">+ Nota</button>
+      <button class="btn" type="button" id="pg-nuovo">+ Progetto</button>
     </div>
     <p class="stato" id="no-stato" aria-live="polite"></p>
     <div class="note" id="no-lista"></div>
+    <!-- 4.56: note di progetto (tabella progetti) -->
+    <div class="pg-testa">
+      <h2>Progetti</h2>
+      <div class="pg-filtri" role="group" aria-label="Mostra i progetti">
+        <button type="button" class="tab" data-f="" aria-pressed="true">Tutti</button><button type="button" class="tab" data-f="sito" aria-pressed="false">Siti</button><button type="button" class="tab" data-f="app" aria-pressed="false">App</button><button type="button" class="tab" data-f="gioco" aria-pressed="false">Giochi</button>
+      </div>
+    </div>
+    <div id="pg-lista"></div>
   </div>
 </main>
 
@@ -1235,6 +1273,28 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
       <button class="btn del" type="button" id="no-elimina" hidden>Elimina</button>
       <button class="btn" type="button" id="no-annulla">Annulla</button>
       <button class="btn pri" type="submit" id="no-salva">Salva</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-progetto" class="d-nota" aria-labelledby="pg-t">
+  <form id="f-progetto" method="dialog" novalidate>
+    <h2 id="pg-t">Nuovo progetto</h2>
+    <div class="campo"><label for="pg-nome">Progetto</label><input type="text" id="pg-nome" maxlength="120" autocomplete="off"></div>
+    <div class="campo"><span class="etichetta" id="pg-gruppo-l">Gruppo</span>
+      <div class="pg-gruppo" role="radiogroup" aria-labelledby="pg-gruppo-l">
+        <button type="button" class="tab" role="radio" data-g="sito" aria-checked="true">Sito</button><button type="button" class="tab" role="radio" data-g="app" aria-checked="false">App</button><button type="button" class="tab" role="radio" data-g="gioco" aria-checked="false">Gioco</button>
+      </div>
+    </div>
+    <div class="campo"><label for="pg-repo">Repo GitHub <span class="facolt">(vuoto = nessun repo)</span></label><input type="text" id="pg-repo" maxlength="500" autocomplete="off" placeholder="Es. nemesiMark/nemesiWeb"></div>
+    <div class="campo"><label for="pg-online">Online / deploy</label><textarea id="pg-online" maxlength="2000" rows="2"></textarea></div>
+    <div class="campo"><label for="pg-db">Database</label><textarea id="pg-db" maxlength="2000" rows="2"></textarea></div>
+    <div class="campo"><label for="pg-servizi">Altri servizi</label><textarea id="pg-servizi" maxlength="4000" rows="3"></textarea></div>
+    <p class="errore" id="pg-err" role="alert"></p>
+    <div class="azioni">
+      <button class="btn del" type="button" id="pg-elimina" hidden>Elimina</button>
+      <button class="btn" type="button" id="pg-annulla">Annulla</button>
+      <button class="btn pri" type="submit" id="pg-salva">Salva</button>
     </div>
   </form>
 </dialog>
