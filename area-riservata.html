@@ -937,6 +937,7 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
 .lg{display:inline-block;margin:0 6px 6px 0;padding:3px 10px;border-radius:999px;font:600 12px/1.5 var(--head);letter-spacing:.03em;border:1px solid currentColor;white-space:nowrap}
 .lg-password{color:#c9d0de}.lg-passkey{color:var(--ciano)}.lg-google{color:#7fb2ff}.lg-github{color:#d7b8ff}
 .lg-apple{color:#f3f4f6}.lg-microsoft{color:#7ee0a1}.lg-email{color:var(--rame)}.lg-sms{color:#ffd166}
+.lg-facebook{color:#5b9cff}.lg-authenticator{color:#ff9f7a}
 .tk-val{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;margin-right:8px}
 .copia{min-height:32px;padding:0 12px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#c9d0de;font-size:13px;cursor:pointer}
 .copia:hover,.copia:focus-visible{border-color:var(--ciano);color:#fff}
@@ -1354,11 +1355,13 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <dialog id="d-accesso" class="d-nota" aria-labelledby="ac-t">
   <form id="f-accesso" method="dialog" novalidate>
     <h2 id="ac-t">Nuovo accesso</h2>
+    <div class="campo"><label for="ac-tit">Titolo <span class="facolt">(facoltativo)</span></label><textarea id="ac-tit" maxlength="200" autocomplete="off" placeholder="Es. Account Google di lavoro" class="campo1" spellcheck="false" rows="1" wrap="off"></textarea></div>
     <div class="campo"><label for="ac-ind">E&#8203;mail</label><textarea id="ac-ind" maxlength="320" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Es. nome@gmail.com" aria-label="Email" class="campo1" rows="1" wrap="off"></textarea></div>
     <div class="campo"><span class="etichetta" id="ac-login-l">Login <span class="facolt">(anche più di uno)</span></span>
       <div class="pg-gruppo ac-login" role="group" aria-labelledby="ac-login-l" id="ac-login"></div>
     </div>
     <div class="campo"><label for="ac-progetti">Progetti</label><textarea id="ac-progetti" maxlength="4000" rows="3" placeholder="I progetti che usano questo account"></textarea></div>
+    <div class="campo"><label for="ac-note">Note <span class="facolt">(facoltativo)</span></label><textarea id="ac-note" maxlength="4000" rows="3" placeholder="Altro da ricordare su questo account"></textarea></div>
     <p class="errore" id="ac-err" role="alert"></p>
     <div class="azioni">
       <button class="btn del" type="button" id="ac-elimina" hidden>Elimina</button>
@@ -1634,7 +1637,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <script src="js/vendor/sortable/Sortable.min.js"></script>
 <script src="js/area-riservata.js?v=1"></script>
 
-<script src="js/area-personale.js?v=15"></script>
+<script src="js/area-personale.js?v=16"></script>
 <script src="js/area-effetti.js?v=3"></script>
 </body>
 </html>

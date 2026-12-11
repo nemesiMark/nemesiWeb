@@ -676,6 +676,11 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.62 — 11/12/2026
+- **Nuovo accesso: campi «Titolo» e «Note»** (richiesta di Mark): Titolo prima di Email, Note dopo Progetti, tutti e due facoltativi. Entrano nella ricerca; il titolo, se c'è, è anche il titolo della finestra. Colonne `titolo` e `note` (migrazione `20261211160000_accessi_titolo_note.sql`).
+- **Login: Facebook e Google Authenticator** fra i modi di accesso, anche nei filtri sopra la tabella, con il loro colore.
+- `area-personale.js?v=16`.
+
 ### 4.61 — 11/12/2026
 - Corretto: il Portachiavi di iCloud si agganciava anche alle textarea della 4.60. Ora i nove campi di una riga della sezione Note sono riquadri modificabili (`contenteditable="plaintext-only"`, `role="textbox"`): nell'HTML restano `textarea.campo1`, e `js/area-personale.js` le sostituisce all'avvio con un `div` che ha la stessa `id` e una proprietà `value`, così il resto del codice non cambia.
   - Testo segnaposto con `data-ph`, limite di caratteri, Invio salva, a capo diventano spazi, Esc svuota la ricerca, clic sull'etichetta porta nel campo. Il token resta a pallini (`-webkit-text-security`).

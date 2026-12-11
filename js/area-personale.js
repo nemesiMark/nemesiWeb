@@ -732,9 +732,9 @@
   };
 
   /* ==================== ACCESSI (4.57) ====================
-     Per ogni account: email, modi di accesso (più di uno) e progetti che lo usano. Tabella accessi su Supabase. */
+     Per ogni account: titolo e note (dalla 4.62), email, modi di accesso (più di uno) e progetti che lo usano. Tabella accessi su Supabase. */
   var LOGIN = [['password', 'Password'], ['passkey', 'Passkey'], ['google', 'Google'], ['github', 'GitHub'], ['apple', 'Apple'],
-    ['microsoft', 'Microsoft'], ['email', 'Codice via email'], ['sms', 'SMS']];
+    ['microsoft', 'Microsoft'], ['facebook', 'Facebook'], ['email', 'Codice via email'], ['sms', 'SMS'], ['authenticator', 'Google Authenticator']];
   var NOME_L = {}; LOGIN.forEach(function (x) { NOME_L[x[0]] = x[1]; });
   var accessi = [], apertoA = null, filtroL = mem.get('filtro-login') || '';
   if (filtroL && !NOME_L[filtroL]) filtroL = '';
@@ -758,7 +758,7 @@
     var q = $('no-cerca').value.trim(), ql = q.toLowerCase();
     var l = accessi.filter(function (a) {
       var nomi = (a.login || []).map(function (k) { return NOME_L[k] || k; }).join(' ');
-      return (!filtroL || (a.login || []).indexOf(filtroL) >= 0) && (!ql || [a.email, nomi, a.progetti].join('\n').toLowerCase().indexOf(ql) >= 0);
+      return (!filtroL || (a.login || []).indexOf(filtroL) >= 0) && (!ql || [a.titolo, a.email, nomi, a.progetti, a.note].join('\n').toLowerCase().indexOf(ql) >= 0);
     });
     if (!l.length) {
       $('ac-lista').innerHTML = '<div class="vuoto">' + (accessi.length ? 'Nessun accesso da mostrare.' : 'Non hai ancora accessi: tocca «+ Accesso» per aggiungere il primo.') + '</div>';
@@ -788,7 +788,8 @@
   var dA = $('d-accesso');
   function apriAccesso(id) {
     apertoA = id ? accessi.filter(function (a) { return a.id === id; })[0] : null;
-    $('ac-t').textContent = apertoA ? apertoA.email : 'Nuovo accesso';
+    $('ac-t').textContent = apertoA ? apertoA.titolo || apertoA.email : 'Nuovo accesso';
+    $('ac-tit').value = apertoA && apertoA.titolo || ''; $('ac-note').value = apertoA && apertoA.note || '';
     $('ac-ind').value = apertoA ? apertoA.email : ''; $('ac-progetti').value = apertoA && apertoA.progetti || '';
     var sc = apertoA ? apertoA.login || [] : (filtroL ? [filtroL] : []);
     [].forEach.call($('ac-login').querySelectorAll('.tab'), function (b) { b.setAttribute('aria-pressed', String(sc.indexOf(b.dataset.l) >= 0)); });
@@ -798,15 +799,15 @@
         accessi = accessi.filter(function (a) { return a !== apertoA; }); dA.close(); disegnaAccessi(); stato($('no-stato'), 'ok', 'Accesso eliminato');
       }).catch(function (e) { $('ac-err').textContent = e.message; });
     });
-    dA.showModal(); $('ac-ind').focus();
+    dA.showModal(); $('ac-tit').focus();
   }
   $('ac-nuovo').onclick = function () { apriAccesso(null); };
   $('ac-annulla').onclick = function () { dA.close(); };
   $('f-accesso').onsubmit = function (e) {
     e.preventDefault();
-    var o = { email: $('ac-ind').value.trim(), login: loginScelti(), progetti: $('ac-progetti').value.trim() || null };
+    var o = { titolo: $('ac-tit').value.trim() || null, email: $('ac-ind').value.trim(), login: loginScelti(), progetti: $('ac-progetti').value.trim() || null, note: $('ac-note').value.trim() || null };
     if (!o.email) { $('ac-err').textContent = 'Scrivi l’email dell’account'; $('ac-ind').focus(); return; }
-    if (apertoA && o.email === apertoA.email && o.progetti === apertoA.progetti && o.login.join() === (apertoA.login || []).join()) { dA.close(); return; }
+    if (apertoA && o.titolo === (apertoA.titolo || null) && o.note === (apertoA.note || null) && o.email === apertoA.email && o.progetti === apertoA.progetti && o.login.join() === (apertoA.login || []).join()) { dA.close(); return; }
     $('ac-salva').disabled = true;
     var fatto = apertoA
       ? sb('/rest/v1/accessi?id=eq.' + apertoA.id, 'PATCH', Object.assign(o, { aggiornato: new Date().toISOString() }), { Prefer: 'return=representation' })
