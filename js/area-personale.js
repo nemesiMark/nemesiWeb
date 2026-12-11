@@ -1,5 +1,5 @@
 /* Area riservata di Nemesi: sezioni personali (dalla 3.81).
-   Menu a sinistra (Sito / Personale), Anime (oggi, settimana, elenco), Preferiti (barra stile Chrome con cartelle)
+   Menu a sinistra (Sito / Personale), Anime (oggi, settimana, elenco), Preferiti (categorie con quadrati e cartelle)
    e, dalla 3.95, Note (fogli con titolo e testo, le fissate in cima; dalla 4.56 anche i progetti, dalla 4.57 accessi e API token, dalla 4.58 con «Log in with»); dalla 4.20 Comandi (un clic preme i tasti sul Mac).
    I dati stanno su Supabase (tabelle anime, cartelle, preferiti, note, progetti, accessi, api_token): li legge e li cambia solo l'account di Mark
    (regole RLS). Le chiamate passano da window.__area.sb, che aggiunge il token e lo rinnova. */
@@ -380,17 +380,18 @@
   };
 
   /* ==================== PREFERITI ==================== */
-  var pref = [], cartelle = [], aperta = null, sortable = null;
+  // 4.64: i preferiti si dividono in categorie (gruppi con un titolo, uno sotto l'altro); quelli senza categoria vanno in «Altro», in fondo
+  var pref = [], cartelle = [], categorie = [], aperta = null, sortable = [];
   function caricaPreferiti() {
     if (!caricati.pref) stato($('pr-stato'), 'lav', 'Caricamento…');
-    return Promise.all([sb('/rest/v1/preferiti?select=*&order=ordine.asc,nome.asc'), sb('/rest/v1/cartelle?select=*&order=ordine.asc,nome.asc')])
-      .then(function (r) { stato($('pr-stato'), '', ''); if (!cambiati('pref', r)) return; pref = r[0] || []; cartelle = r[1] || []; caricati.pref = true; disegnaPref(); })
+    return Promise.all([sb('/rest/v1/preferiti?select=*&order=ordine.asc,nome.asc'), sb('/rest/v1/cartelle?select=*&order=ordine.asc,nome.asc'), sb('/rest/v1/categorie?select=*&order=ordine.asc,nome.asc')])
+      .then(function (r) { stato($('pr-stato'), '', ''); if (!cambiati('pref', r)) return; pref = r[0] || []; cartelle = r[1] || []; categorie = r[2] || []; caricati.pref = true; disegnaPref(); })
       .catch(function (e) { stato($('pr-stato'), 'err', e.message); });
   }
   function host(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
   // icone vere dei lavori di Mark (le pagine su github.io e sul Mac non hanno un'icona che Google conosca)
   var ICONE = [[/github\.io\/olimp|\/Sites\/olimp\//i, 'olimp.svg'], [/github\.io\/rainink|\/Sites\/rainInk\//i, 'rainink.svg'],
-    [/\/Sites\/nemesiWeb(-film)?\//i, '../logo/icona.svg'], [/\/excel\//i, 'excel.svg'], [/\/metalgear\//i, 'metalgear.svg'],
+    [/\/Sites\/nemesiWeb(-film)?\/|^https?:\/\/(www\.)?nemesiweb\.it/i, '../logo/icona.svg'], [/\/excel\//i, 'excel.svg'], [/\/metalgear\//i, 'metalgear.svg'],
     [/\/radente\//i, 'radente.svg'], [/\/turni\//i, 'turni.png'], [/\/word\//i, 'word.svg?v=2'], [/flow\.google\.com|labs\.google\/fx\/tools\/flow/i, 'flow.png']];
   function icona(p) { // icona del sito (dal servizio di Google); se non arriva, l'iniziale
     var h = host(p.url), iniz = esc(p.nome.charAt(0).toUpperCase()).replace(/'/g, '');
@@ -408,14 +409,15 @@
   }, true);
   // 3.97: solo indirizzi web (il database accetta già solo http e https)
   function linkA(p) { var u = /^https?:\/\//i.test(p.url) ? p.url : '#'; return '<a href="' + esc(u) + '" data-id="' + p.id + '" draggable="false" target="_blank" rel="noopener noreferrer" title="' + esc(p.url) + '">' + icona(p) + '<span>' + esc(p.nome) + '</span></a>'; }
+  function quadroCart(c) { return '<button class="cart" type="button" data-c="' + c.id + '" aria-expanded="false"><span class="ico-l cartella" aria-hidden="true"><svg viewBox="0 0 24 24" width="60%" height="60%" fill="currentColor"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.7 0 1.3.3 1.8.8L12.2 6h6.3A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></span><span>' + esc(c.nome) + '</span></button>'; }
+  // categoria di un link o di una cartella ('' = «Altro», anche se la sua categoria non c'è più)
+  function catDi(x) { return x.categoria_id && categorie.some(function (c) { return c.id === x.categoria_id; }) ? x.categoria_id : ''; }
+  function perOrdine(a, b) { return a.ordine - b.ordine; }
 
-  // i quadrati riempiono tutto il riquadro: si sceglie il numero di colonne che lascia meno buchi nell'ultima riga
+  // tutte le categorie hanno lo stesso numero di colonne, così i quadrati sono uguali e allineati
   function colonne() {
-    var b = $('pr-barra'), n = b.querySelectorAll(':scope>a,:scope>.cart').length; if (!n) return;
-    var W = b.clientWidth - 24, gap = W < 560 ? 8 : 12, min = W < 560 ? 96 : 150;
-    var maxc = Math.max(2, Math.min(n, Math.floor((W + gap) / (min + gap)))), best = maxc, buchi = 99;
-    for (var c = maxc; c >= Math.max(2, Math.ceil(maxc / 2)); c--) { var v = (c - n % c) % c; if (v < buchi) { buchi = v; best = c; } }
-    b.style.gridTemplateColumns = 'repeat(' + best + ',minmax(0,1fr))';
+    var b = $('pr-barra'), W = b.clientWidth - 28, gap = W < 560 ? 8 : 12, min = W < 560 ? 96 : 150;
+    if (W > 0) b.style.setProperty('--col', Math.max(2, Math.floor((W + gap) / (min + gap))));
   }
   window.addEventListener('resize', function () { if (!$('vista-preferiti').hidden) colonne(); });
 
@@ -423,30 +425,45 @@
   $('pr-modifica').onclick = function () {
     modifica = !modifica; chiudiTendina();
     this.setAttribute('aria-pressed', String(modifica)); this.textContent = modifica ? 'Fatto' : '✎ Modifica';
-    $('pr-barra').classList.toggle('in-modifica', modifica); $('pr-aiuto').hidden = !modifica;
-    if (sortable) sortable.option('disabled', !modifica);
+    $('pr-aiuto').hidden = !modifica;
+    disegnaPref();
   };
   $('pr-barra').addEventListener('click', function (e) { // in modifica il tocco apre la scheda invece del sito
     if (!modifica) return;
     if (trascinato) { e.preventDefault(); e.stopPropagation(); return; } // fine di un trascinamento: niente scheda
+    var k = e.target.closest('.cat-mod'); if (k) { e.preventDefault(); e.stopPropagation(); apriCategoria(k.dataset.cat); return; }
     var a = e.target.closest('a[data-id]'); if (!a) return;
     e.preventDefault(); e.stopPropagation(); chiudiTendina(); apriPref(a.dataset.id);
   }, true);
 
   function disegnaPref() {
-    var b = $('pr-barra'), sciolti = pref.filter(function (p) { return !p.cartella_id; });
+    var b = $('pr-barra');
     chiudiTendina();
-    if (!pref.length && !cartelle.length) b.innerHTML = '<span class="vuoto">Nessun link: tocca «+ Link» per aggiungere il primo.</span>';
-    else b.innerHTML = sciolti.concat(cartelle).sort(function (x, y) { return x.ordine - y.ordine; }).map(function (x) {
-      return x.url ? linkA(x) : '<button class="cart" type="button" data-c="' + x.id + '" aria-expanded="false"><span class="ico-l cartella" aria-hidden="true"><svg viewBox="0 0 24 24" width="60%" height="60%" fill="currentColor"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.7 0 1.3.3 1.8.8L12.2 6h6.3A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></span><span>' + esc(x.nome) + '</span></button>';
+    sortable.forEach(function (s) { s.destroy(); }); sortable = [];
+    b.classList.toggle('in-modifica', modifica);
+    if (!pref.length && !cartelle.length && !categorie.length) { b.innerHTML = '<span class="vuoto">Nessun link: tocca «+ Link» per aggiungere il primo.</span>'; return; }
+    var gruppi = categorie.slice().sort(perOrdine).concat([{ id: '', nome: 'Altro' }]);
+    b.innerHTML = gruppi.map(function (g) {
+      var dentro = pref.filter(function (p) { return !p.cartella_id && catDi(p) === g.id; })
+        .concat(cartelle.filter(function (c) { return catDi(c) === g.id; })).sort(perOrdine);
+      if (!g.id && !dentro.length && !modifica) return ''; // «Altro» vuoto si vede solo in modifica, per trascinarci dentro
+      var titolo = '<h2 class="titolo-cat"><span>' + esc(g.nome) + '</span>' +
+        (g.id ? '<button class="cat-mod" type="button" data-cat="' + g.id + '" aria-label="Modifica la categoria ' + esc(g.nome) + '">✎</button>' : '') + '</h2>';
+      return '<section class="gruppo-pref" data-cat="' + g.id + '">' + titolo + '<div class="barra-pref">' +
+        (dentro.length ? dentro.map(function (x) { return x.url ? linkA(x) : quadroCart(x); }).join('') : '<span class="vuoto niente">Vuota</span>') + '</div></section>';
     }).join('');
     [].forEach.call(b.querySelectorAll('.cart'), function (btn) { btn.onclick = function (e) { e.stopPropagation(); if (modifica) apriCart(btn.dataset.c); else apriTendina(btn); }; });
     colonne();
-    if (sortable) sortable.destroy();
-    sortable = window.Sortable && b.children.length > 1 ? window.Sortable.create(b, { draggable: 'a[data-id],.cart', filter: '.tendina', preventOnFilter: false, ignore: '.niente', forceFallback: true, fallbackTolerance: 4, animation: 150, disabled: !modifica,
+    if (!modifica || !window.Sortable) return;
+    var opz = { group: 'pref', draggable: 'a[data-id],.cart', filter: '.tendina', preventOnFilter: false, ignore: '.niente', forceFallback: true, fallbackTolerance: 4, animation: 150,
       ghostClass: 'sortable-ghost', chosenClass: 'sortable-chosen', fallbackClass: 'sortable-drag',
       onStart: function () { trascinato = true; chiudiTendina(); },
-      onEnd: function () { setTimeout(function () { trascinato = false; }, 60); riordina(); } }) : null;
+      onEnd: function () { setTimeout(function () { trascinato = false; }, 60); riordina(); } };
+    [].forEach.call(b.querySelectorAll('.barra-pref'), function (g) { sortable.push(window.Sortable.create(g, opz)); });
+    // anche le categorie si spostano, prendendole dal titolo («Altro» resta in fondo)
+    sortable.push(window.Sortable.create(b, { draggable: '.gruppo-pref:not([data-cat=""])', handle: '.titolo-cat', filter: '.cat-mod', preventOnFilter: false,
+      forceFallback: true, fallbackTolerance: 4, animation: 150, ghostClass: 'sortable-ghost', fallbackClass: 'sortable-drag',
+      onStart: function () { trascinato = true; }, onEnd: function () { setTimeout(function () { trascinato = false; }, 60); riordina(); } }));
   }
 
   var tendina = null;
@@ -456,7 +473,7 @@
     var dentro = pref.filter(function (p) { return p.cartella_id === btn.dataset.c; });
     var el = document.createElement('div'); el.className = 'tendina';
     el.innerHTML = dentro.length ? dentro.map(function (p) { return linkA(p); }).join('') : '<div class="vuoto">Cartella vuota</div>';
-    var barra = $('pr-barra'); barra.appendChild(el);
+    var barra = btn.parentNode; barra.appendChild(el);
     var x = btn.offsetLeft, max = barra.clientWidth - el.offsetWidth - 6;
     el.style.left = Math.max(6, Math.min(x, max)) + 'px'; el.style.top = (btn.offsetTop + btn.offsetHeight + 4) + 'px';
     btn.setAttribute('aria-expanded', 'true'); tendina = { btn: btn, el: el };
@@ -466,25 +483,41 @@
 
   // link e cartelle condividono la stessa numerazione (come la barra di Chrome): una cartella viene subito prima dei suoi link
   function maxOrdine() { return pref.concat(cartelle).reduce(function (m, x) { return Math.max(m, x.ordine + 1); }, 0); }
-  function riordina() { // ordine dei quadrati trascinati; i link di una cartella la seguono, nel loro ordine
-    var cambiP = [], cambiC = [], n = 0;
-    function metti(x, lista) { if (x.ordine !== n) { x.ordine = n; lista.push(x); } n++; }
-    [].forEach.call($('pr-barra').querySelectorAll(':scope>a[data-id],:scope>.cart'), function (el) {
-      if (el.dataset.c) {
-        var c = cartelle.filter(function (x) { return x.id === el.dataset.c; })[0]; if (!c) return;
-        metti(c, cambiC);
-        pref.filter(function (p) { return p.cartella_id === c.id; }).sort(function (a, b) { return a.ordine - b.ordine; }).forEach(function (p) { metti(p, cambiP); });
-      } else { var p = pref.filter(function (x) { return x.id === el.dataset.id; })[0]; if (p) metti(p, cambiP); }
+  function riordina() { // ordine e categoria dei quadrati trascinati; i link di una cartella la seguono, nel loro ordine
+    var cambiP = [], cambiC = [], cambiK = [], n = 0;
+    function metti(x, lista, cat) {
+      var giu = x.ordine !== n || (cat !== undefined && (x.categoria_id || null) !== cat);
+      x.ordine = n; if (cat !== undefined) x.categoria_id = cat;
+      if (giu) lista.push(x); n++;
+    }
+    [].forEach.call($('pr-barra').querySelectorAll('.gruppo-pref'), function (sez, i) {
+      var cat = sez.dataset.cat || null;
+      if (cat) { var k = categorie.filter(function (c) { return c.id === cat; })[0]; if (k && k.ordine !== i) { k.ordine = i; cambiK.push(k); } }
+      [].forEach.call(sez.querySelectorAll('.barra-pref>a[data-id],.barra-pref>.cart'), function (el) {
+        if (el.dataset.c) {
+          var c = cartelle.filter(function (x) { return x.id === el.dataset.c; })[0]; if (!c) return;
+          metti(c, cambiC, cat);
+          pref.filter(function (p) { return p.cartella_id === c.id; }).sort(perOrdine).forEach(function (p) { metti(p, cambiP); });
+        } else { var p = pref.filter(function (x) { return x.id === el.dataset.id; })[0]; if (p) metti(p, cambiP, cat); }
+      });
     });
     pref.filter(function (p) { return p.cartella_id && !cartelle.some(function (c) { return c.id === p.cartella_id; }); }).forEach(function (p) { metti(p, cambiP); });
-    pref.sort(function (a, b) { return a.ordine - b.ordine; }); cartelle.sort(function (a, b) { return a.ordine - b.ordine; });
+    pref.sort(perOrdine); cartelle.sort(perOrdine); categorie.sort(perOrdine);
     disegnaPref();
-    if (!cambiP.length && !cambiC.length) return;
+    if (!cambiP.length && !cambiC.length && !cambiK.length) return;
     stato($('pr-stato'), 'lav', 'Salvo l\'ordine…');
-    Promise.all(cambiP.map(function (p) { return sb('/rest/v1/preferiti?id=eq.' + p.id, 'PATCH', { ordine: p.ordine }, { Prefer: 'return=minimal' }); })
-      .concat(cambiC.map(function (c) { return sb('/rest/v1/cartelle?id=eq.' + c.id, 'PATCH', { ordine: c.ordine }, { Prefer: 'return=minimal' }); })))
+    function salva(tab, x, o) { return sb('/rest/v1/' + tab + '?id=eq.' + x.id, 'PATCH', o, { Prefer: 'return=minimal' }); }
+    Promise.all(cambiP.map(function (p) { return salva('preferiti', p, { ordine: p.ordine, categoria_id: p.categoria_id || null }); })
+      .concat(cambiC.map(function (c) { return salva('cartelle', c, { ordine: c.ordine, categoria_id: c.categoria_id || null }); }))
+      .concat(cambiK.map(function (k) { return salva('categorie', k, { ordine: k.ordine }); })))
       .then(function () { stato($('pr-stato'), 'ok', 'Ordine salvato'); })
       .catch(function (e) { stato($('pr-stato'), 'err', e.message); caricaPreferiti(); });
+  }
+
+  // menu «Categoria» delle schede di link e cartelle
+  function sceltaCat(sel, val) {
+    sel.innerHTML = categorie.slice().sort(perOrdine).map(function (c) { return '<option value="' + c.id + '">' + esc(c.nome) + '</option>'; }).join('') + '<option value="">Altro</option>';
+    sel.value = val || '';
   }
 
   /* scheda di un link */
@@ -497,7 +530,8 @@
     apertoP = id ? pref.filter(function (p) { return p.id === id; })[0] : null;
     $('pr-t').textContent = apertoP ? 'Modifica link' : 'Nuovo link';
     $('pr-url').value = apertoP ? apertoP.url : ''; $('pr-nome').value = apertoP ? apertoP.nome : ''; nomeAuto = !apertoP;
-    $('pr-cart').innerHTML = '<option value="">Nessuna (nella barra)</option>' + cartelle.map(function (c) { return '<option value="' + c.id + '">' + esc(c.nome) + '</option>'; }).join('');
+    sceltaCat($('pr-categ'), apertoP ? catDi(apertoP) : '');
+    $('pr-cart').innerHTML = '<option value="">Nessuna</option>' + cartelle.map(function (c) { return '<option value="' + c.id + '">' + esc(c.nome) + '</option>'; }).join('');
     $('pr-cart').value = apertoP && apertoP.cartella_id || '';
     $('pr-err').textContent = ''; $('pr-elimina').hidden = !apertoP;
     if (apertoP) dueTocchi($('pr-elimina'), function () {
@@ -514,8 +548,8 @@
     var url = sistemaUrl($('pr-url').value), nome = $('pr-nome').value.trim();
     if (!/^https?:\/\/[^\s<>"']+\.[^\s<>"']+/i.test(url)) { $('pr-err').textContent = 'L\'indirizzo non sembra giusto: scrivilo come https://www.sito.it'; $('pr-url').focus(); return; }
     if (!nome) { $('pr-err').textContent = 'Scrivi un nome'; $('pr-nome').focus(); return; }
-    var o = { url: url, nome: nome, cartella_id: $('pr-cart').value || null };
-    if (!apertoP) o.ordine = maxOrdine();
+    var o = { url: url, nome: nome, cartella_id: $('pr-cart').value || null, categoria_id: $('pr-categ').value || null };
+    if (!apertoP || (apertoP.categoria_id || null) !== o.categoria_id) o.ordine = maxOrdine(); // in una categoria nuova va in fondo
     var fatto = apertoP ? sb('/rest/v1/preferiti?id=eq.' + apertoP.id, 'PATCH', o, { Prefer: 'return=representation' }) : sb('/rest/v1/preferiti', 'POST', o, { Prefer: 'return=representation' });
     fatto.then(function (d) {
       var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
@@ -530,6 +564,7 @@
     apertaC = id ? cartelle.filter(function (c) { return c.id === id; })[0] : null;
     $('ca-t').textContent = apertaC ? 'Cartella «' + apertaC.nome + '»' : 'Nuova cartella';
     $('ca-nome').value = apertaC ? apertaC.nome : ''; $('ca-err').textContent = '';
+    sceltaCat($('ca-categ'), apertaC ? catDi(apertaC) : '');
     $('ca-elimina').hidden = $('ca-nota').hidden = !apertaC;
     if (apertaC) dueTocchi($('ca-elimina'), function () {
       sb('/rest/v1/cartelle?id=eq.' + apertaC.id, 'DELETE').then(function () {
@@ -546,14 +581,46 @@
     e.preventDefault();
     var nome = $('ca-nome').value.trim();
     if (!nome) { $('ca-err').textContent = 'Scrivi un nome'; $('ca-nome').focus(); return; }
-    var o = { nome: nome };
-    if (!apertaC) o.ordine = maxOrdine();
+    var o = { nome: nome, categoria_id: $('ca-categ').value || null };
+    if (!apertaC || (apertaC.categoria_id || null) !== o.categoria_id) o.ordine = maxOrdine();
     var fatto = apertaC ? sb('/rest/v1/cartelle?id=eq.' + apertaC.id, 'PATCH', o, { Prefer: 'return=representation' }) : sb('/rest/v1/cartelle', 'POST', o, { Prefer: 'return=representation' });
     fatto.then(function (d) {
       var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
       if (apertaC) Object.assign(apertaC, r); else cartelle.push(r);
       dC.close(); disegnaPref(); stato($('pr-stato'), 'ok', 'Salvato');
     }).catch(function (er) { $('ca-err').textContent = er.message; });
+  };
+
+  /* scheda di una categoria (4.64) */
+  var dK = $('d-categ'), apertaK = null;
+  function apriCategoria(id) {
+    apertaK = id ? categorie.filter(function (c) { return c.id === id; })[0] : null;
+    $('ct-t').textContent = apertaK ? 'Categoria «' + apertaK.nome + '»' : 'Nuova categoria';
+    $('ct-nome').value = apertaK ? apertaK.nome : ''; $('ct-err').textContent = '';
+    $('ct-elimina').hidden = $('ct-nota').hidden = !apertaK;
+    if (apertaK) dueTocchi($('ct-elimina'), function () {
+      sb('/rest/v1/categorie?id=eq.' + apertaK.id, 'DELETE').then(function () {
+        categorie = categorie.filter(function (c) { return c !== apertaK; });
+        pref.concat(cartelle).forEach(function (x) { if (x.categoria_id === apertaK.id) x.categoria_id = null; });
+        dK.close(); disegnaPref(); stato($('pr-stato'), 'ok', 'Categoria eliminata');
+      }).catch(function (e) { $('ct-err').textContent = e.message; });
+    });
+    dK.showModal(); $('ct-nome').focus();
+  }
+  $('pr-nuova-categ').onclick = function () { apriCategoria(null); };
+  $('ct-annulla').onclick = function () { dK.close(); };
+  $('f-categ').onsubmit = function (e) {
+    e.preventDefault();
+    var nome = $('ct-nome').value.trim();
+    if (!nome) { $('ct-err').textContent = 'Scrivi un nome'; $('ct-nome').focus(); return; }
+    var o = { nome: nome };
+    if (!apertaK) o.ordine = categorie.reduce(function (m, c) { return Math.max(m, c.ordine + 1); }, 0);
+    var fatto = apertaK ? sb('/rest/v1/categorie?id=eq.' + apertaK.id, 'PATCH', o, { Prefer: 'return=representation' }) : sb('/rest/v1/categorie', 'POST', o, { Prefer: 'return=representation' });
+    fatto.then(function (d) {
+      var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
+      if (apertaK) Object.assign(apertaK, r); else categorie.push(r);
+      dK.close(); disegnaPref(); stato($('pr-stato'), 'ok', 'Salvato');
+    }).catch(function (er) { $('ct-err').textContent = er.message; });
   };
 
   /* ==================== NOTE (3.95) ==================== */

@@ -574,19 +574,27 @@ dialog select:focus,dialog input:focus,dialog textarea:focus{outline:none;border
 .due-campi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .facolt{color:var(--mute);font-weight:400}
 /* preferiti: barra come quella di Chrome */
-.barra-pref{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;position:relative}
+.barra-pref{display:grid;grid-template-columns:repeat(var(--col,5),minmax(0,1fr));gap:12px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;position:relative}
 .barra-pref>a,.barra-pref>.cart{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,1.4vw,16px);aspect-ratio:1;min-width:0;padding:10px 8px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.03);color:var(--ink);text-decoration:none;font-size:clamp(13px,1.1vw,17px);font-weight:500;line-height:1.25;text-align:center;transition:background-color 150ms ease,transform 150ms ease}
 .barra-pref>a span:last-child,.barra-pref>.cart span:last-child{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word}
 .barra-pref>*>.ico,.barra-pref>*>.ico-l{width:clamp(36px,32%,88px);height:auto;aspect-ratio:1;border-radius:18%;font-size:clamp(17px,2vw,34px)}
 .barra-pref>.cart>.ico-l.cartella{background:#3a3a3c;color:#f5f5f7}
 @media (hover:hover) and (pointer:fine){.barra-pref>a:hover,.barra-pref>.cart:hover{background:rgba(0,0,0,.08);transform:translateY(-2px)}}
 .barra-pref>.cart[aria-expanded="true"]{background:rgba(0,0,0,.1);border-color:var(--ink)}
-.barra-pref.in-modifica>a,.barra-pref.in-modifica>.cart{border-style:dashed;border-color:var(--ink);cursor:grab}
-.barra-pref.in-modifica>a::after,.barra-pref.in-modifica>.cart::after{content:"✎";position:absolute;top:8px;right:10px;font-size:15px;color:var(--mute)}
+.in-modifica .barra-pref>a,.in-modifica .barra-pref>.cart{border-style:dashed;border-color:var(--ink);cursor:grab}
+.in-modifica .barra-pref>a::after,.in-modifica .barra-pref>.cart::after{content:"✎";position:absolute;top:8px;right:10px;font-size:15px;color:var(--mute)}
 .barra-pref .sortable-ghost{opacity:.35}
-.barra-pref.in-modifica>.sortable-chosen,.barra-pref .sortable-drag{animation:none!important;cursor:grabbing}
+.in-modifica .barra-pref>.sortable-chosen,.barra-pref .sortable-drag{animation:none!important;cursor:grabbing}
 .barra-pref .sortable-drag{opacity:.95!important;box-shadow:0 24px 50px -12px rgba(0,0,0,.6);z-index:50}
 .pr-aiuto{margin:0 0 10px;color:var(--mute);font-size:14px}
+/* 4.64: categorie dei preferiti, una sotto l'altra, ognuna con il suo titolo */
+.pref-cat{display:grid;gap:clamp(18px,2.4vw,30px)}
+.gruppo-pref{min-width:0}
+.titolo-cat{display:flex;align-items:center;gap:8px;margin:0 0 10px;font:600 13px/1.2 var(--testo,-apple-system,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.cat-mod{display:none;min-width:36px;min-height:36px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;font-size:15px;letter-spacing:0;cursor:pointer}
+.in-modifica .cat-mod{display:inline-grid;place-items:center}
+.in-modifica .gruppo-pref:not([data-cat=""]) .titolo-cat{cursor:grab}
+.barra-pref>.vuoto{grid-column:1/-1;padding:10px 4px;font-size:14px}
 #pr-modifica[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 @media (prefers-reduced-motion:reduce){.barra-pref>a,.barra-pref>.cart{transition:none}.barra-pref>a:hover,.barra-pref>.cart:hover{transform:none}}
 .ico{flex:none;width:18px;height:18px;border-radius:3px;object-fit:contain}
@@ -814,8 +822,8 @@ label{color:#c9d0de}
   .barra-pref>a:hover>.ico,.barra-pref>a:hover>.ico-l,.barra-pref>.cart:hover>.ico-l{transform:translateZ(30px) scale(1.12);filter:drop-shadow(0 10px 18px rgba(0,0,0,.7)) drop-shadow(0 0 16px rgba(240,180,136,.45))}
 }
 .barra-pref>.cart[aria-expanded="true"]{border-color:var(--rame);box-shadow:0 0 0 1px var(--rame),0 0 36px -8px rgba(240,180,136,.7)}
-.barra-pref.in-modifica>a,.barra-pref.in-modifica>.cart{border-color:rgba(240,180,136,.6);animation:trema 2.2s ease-in-out infinite}
-.barra-pref.in-modifica>*:nth-child(2n){animation-delay:-1.1s}
+.in-modifica .barra-pref>a,.in-modifica .barra-pref>.cart{border-color:rgba(240,180,136,.6);animation:trema 2.2s ease-in-out infinite}
+.in-modifica .barra-pref>*:nth-child(2n){animation-delay:-1.1s}
 @keyframes trema{0%,100%{rotate:0deg}25%{rotate:-.6deg}75%{rotate:.6deg}}
 .tendina{background:rgba(12,15,25,.92);-webkit-backdrop-filter:var(--vetro);backdrop-filter:var(--vetro);border:1px solid rgba(240,180,136,.3);border-radius:14px;box-shadow:0 30px 60px -20px rgba(0,0,0,.95),0 0 40px -16px rgba(240,180,136,.5);animation:apri 260ms var(--ease) both;transform-origin:top center}
 @keyframes apri{from{opacity:0;transform:translateY(-6px) scale(.96)}to{opacity:1;transform:none}}
@@ -823,6 +831,10 @@ label{color:#c9d0de}
 @media (hover:hover) and (pointer:fine){.tendina a:hover{background:rgba(240,180,136,.14)}}
 #pr-modifica[aria-pressed="true"]{background:var(--rame);color:#2a1205;border-color:var(--rame);box-shadow:0 0 24px -4px rgba(240,180,136,.8)}
 .pr-aiuto{color:#c9b29e}
+.titolo-cat{color:#f0b488}
+.titolo-cat::after{content:"";flex:1;height:1px;margin-left:6px;background:linear-gradient(90deg,rgba(240,180,136,.35),transparent)}
+.cat-mod{border-color:rgba(240,180,136,.4);color:#f0b488}
+.pref-cat>.sortable-ghost{opacity:.35}
 
 /* ---------- Comandi (4.20): gruppi per app, tasti come tasti veri, un clic li preme sul Mac ---------- */
 .comandi{display:grid;gap:22px}
@@ -994,7 +1006,7 @@ dialog h2{color:#fff}
 /* movimento ridotto: niente animazioni né inclinazioni */
 @media (prefers-reduced-motion:reduce){
   .top::after,.pers-testa h1,.pag-head h1,.login h1,.login .eroe,.login .eroe img,.login form,.login form::before,.pers::before,#vista-lavori::before,
-  .oggi .quando.presto,.barra-pref.in-modifica>a,.barra-pref.in-modifica>.cart,.tendina,.menu-sez:not([hidden]),
+  .oggi .quando.presto,.in-modifica .barra-pref>a,.in-modifica .barra-pref>.cart,.tendina,.menu-sez:not([hidden]),
   .entra .pers-testa,.entra .riquadro,.entra .settimana,.entra .oggi li,.entra .giorno,.entra .elenco-a li,.entra .barra-pref>a,.entra .barra-pref>.cart,.entra .nota,.entra .comando,.entra .slot,.entra .card,.entra .pag-head,.entra .tabs{animation:none!important}
   .barra-pref>a,.barra-pref>.cart{transform:none!important}
   .btn.pri::after{display:none}
@@ -1163,18 +1175,19 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   </form>
 </dialog>
 
-<!-- PREFERITI (dati su Supabase, tabelle preferiti e cartelle) -->
+<!-- PREFERITI (dati su Supabase, tabelle categorie, preferiti e cartelle) -->
 <main id="vista-preferiti" hidden>
   <div class="wrap pers">
     <div class="pers-testa">
       <h1>Preferiti</h1>
       <button class="btn" type="button" id="pr-modifica" aria-pressed="false">✎ Modifica</button>
+      <button class="btn" type="button" id="pr-nuova-categ">+ Categoria</button>
       <button class="btn" type="button" id="pr-nuova-cart">+ Cartella</button>
       <button class="btn pri" type="button" id="pr-nuovo">+ Link</button>
     </div>
     <p class="stato" id="pr-stato" aria-live="polite"></p>
-    <p class="pr-aiuto" id="pr-aiuto" hidden>Tocca un quadrato per cambiarlo o eliminarlo, trascinalo col mouse per metterlo dove vuoi. Dentro una cartella, tocca un link per cambiarlo.</p>
-    <div class="barra-pref" id="pr-barra" aria-label="Barra dei preferiti"></div>
+    <p class="pr-aiuto" id="pr-aiuto" hidden>Tocca un quadrato per cambiarlo o eliminarlo, trascinalo col mouse per metterlo dove vuoi, anche in un'altra categoria. Trascina il titolo di una categoria per spostarla, tocca ✎ per cambiarle nome. Dentro una cartella, tocca un link per cambiarlo.</p>
+    <div class="pref-cat" id="pr-barra" aria-label="Preferiti per categoria"></div>
   </div>
 </main>
 
@@ -1183,7 +1196,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
     <h2 id="pr-t">Nuovo link</h2>
     <div class="campo"><label for="pr-url">Indirizzo</label><input type="url" id="pr-url" maxlength="2000" placeholder="https://…" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" required></div>
     <div class="campo"><label for="pr-nome">Nome <span class="facolt">(breve, come nella barra)</span></label><input type="text" id="pr-nome" maxlength="80" required></div>
-    <div class="campo"><label for="pr-cart">Cartella</label><select id="pr-cart"></select></div>
+    <div class="campo"><label for="pr-categ">Categoria</label><select id="pr-categ"></select></div>
+    <div class="campo"><label for="pr-cart">Cartella <span class="facolt">(se c'è, il link sta nella categoria della cartella)</span></label><select id="pr-cart"></select></div>
     <p class="errore" id="pr-err" role="alert"></p>
     <div class="azioni">
       <button class="btn del" type="button" id="pr-elimina" hidden>Elimina</button>
@@ -1197,11 +1211,26 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   <form id="f-cart" method="dialog" novalidate>
     <h2 id="ca-t">Nuova cartella</h2>
     <div class="campo"><label for="ca-nome">Nome</label><input type="text" id="ca-nome" maxlength="60" required></div>
-    <p class="nota-pw" id="ca-nota" hidden>Se la elimini, i suoi link restano e tornano nella barra.</p>
+    <div class="campo"><label for="ca-categ">Categoria</label><select id="ca-categ"></select></div>
+    <p class="nota-pw" id="ca-nota" hidden>Se la elimini, i suoi link restano e vanno in «Altro».</p>
     <p class="errore" id="ca-err" role="alert"></p>
     <div class="azioni">
       <button class="btn del" type="button" id="ca-elimina" hidden>Elimina</button>
       <button class="btn" type="button" id="ca-annulla">Annulla</button>
+      <button class="btn pri" type="submit">Salva</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-categ" aria-labelledby="ct-t">
+  <form id="f-categ" method="dialog" novalidate>
+    <h2 id="ct-t">Nuova categoria</h2>
+    <div class="campo"><label for="ct-nome">Nome</label><input type="text" id="ct-nome" maxlength="60" required></div>
+    <p class="nota-pw" id="ct-nota" hidden>Se la elimini, i suoi link e le sue cartelle restano e vanno in «Altro».</p>
+    <p class="errore" id="ct-err" role="alert"></p>
+    <div class="azioni">
+      <button class="btn del" type="button" id="ct-elimina" hidden>Elimina</button>
+      <button class="btn" type="button" id="ct-annulla">Annulla</button>
       <button class="btn pri" type="submit">Salva</button>
     </div>
   </form>
@@ -1640,7 +1669,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <script src="js/vendor/sortable/Sortable.min.js"></script>
 <script src="js/area-riservata.js?v=1"></script>
 
-<script src="js/area-personale.js?v=17"></script>
+<script src="js/area-personale.js?v=18"></script>
 <script src="js/area-effetti.js?v=3"></script>
 </body>
 </html>
