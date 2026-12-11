@@ -676,6 +676,10 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.69 — 11/12/2026
+- **Accessi ordinati per titolo** (richiesta di Mark): la tabella va in ordine alfabetico di titolo, non più di email. Un accesso senza titolo si ordina con la sua email.
+- `area-personale.js?v=23`.
+
 ### 4.68 — 11/12/2026
 - **Filtro dei Preferiti a scelta multipla e arancio** (richiesta di Mark): stessi pulsanti delle Note, ma ogni categoria si accende o si spegne e se ne vedono più insieme; «Tutte» toglie le scelte e mostra tutto (nessuna scelta = Tutte). Pulsante scelto color rame, il colore della sezione. Scelta salvata nel browser (`nemesiweb-filtro-pref2`).
 - `area-personale.js?v=22`.

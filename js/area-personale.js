@@ -833,7 +833,7 @@
       accessi = d || []; caricati.accessi = true; ordinaAccessi(); disegnaAccessi();
     }).catch(function (e) { if (!silenzioso) stato($('no-stato'), 'err', e.message); });
   }
-  function ordinaAccessi() { accessi.sort(function (a, b) { return a.email.localeCompare(b.email, 'it', { sensitivity: 'base' }); }); }
+  function ordinaAccessi() { /* 4.69: per titolo (senza titolo vale l'email) */ accessi.sort(function (a, b) { return (a.titolo || a.email || '').localeCompare(b.titolo || b.email || '', 'it', { sensitivity: 'base', numeric: true }); }); }
   function badge(k) { return '<span class="lg lg-' + esc(k) + '">' + esc(NOME_L[k] || k) + '</span>'; }
   // filtro per modo di accesso, sopra la tabella
   $('ac-filtri').innerHTML = '<button type="button" class="tab" data-l="">Tutti</button>' +
