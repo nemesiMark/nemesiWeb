@@ -676,6 +676,10 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.67 — 11/12/2026
+- **Filtro dei Preferiti uguale a quello delle Note** (richiesta di Mark): stessi pulsanti (`pg-filtri` e `tab`), stesso colore del pulsante scelto e stessa posizione, sotto la riga del titolo. Come nelle Note si sceglie una cosa sola: «Tutte» o una categoria. La scelta resta salvata nel browser (`nemesiweb-filtro-pref`); se la categoria non c'è più, torna «Tutte». Tolti i filtri a più scelte della 4.66 e il loro stile.
+- `area-personale.js?v=21`.
+
 ### 4.66 — 11/12/2026
 - **Preferiti: filtri per categoria in alto** (richiesta di Mark): un pulsante per ogni categoria («Altro» solo se ha link) più «Tutte». Ogni pulsante accende o spegne la sua categoria, quindi se ne vedono anche più insieme; «Tutte» le riaccende tutte. Le categorie spente restano salvate nel browser (`nemesiweb-pref-nascoste`). Se sono tutte spente compare un avviso.
 - **Molto meno spazio tra le categorie**: 10 px tra un gruppo e l'altro (prima fino a 30) e titolo senza i 22 px sopra che gli dava la regola `.pers h2`.

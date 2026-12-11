@@ -590,11 +590,6 @@ dialog select:focus,dialog input:focus,dialog textarea:focus{outline:none;border
 /* 4.64: categorie dei preferiti, una sotto l'altra, ognuna con il suo titolo */
 .pref-cat{display:grid;gap:10px}
 .pers .titolo-cat{margin:0 0 6px}/* 4.66: «.pers h2» metteva 22px sopra il titolo */
-/* 4.66: filtri per categoria (ognuno accende o spegne la sua) */
-.filtri-cat{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
-.filtri-cat button{min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--mute);font:500 13px/1 var(--testo,-apple-system,sans-serif);cursor:pointer;transition:background-color 150ms ease,color 150ms ease,border-color 150ms ease}
-.filtri-cat button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
-.pref-cat>.vuoto{color:var(--mute);font-size:14px}
 .gruppo-pref{min-width:0}
 .titolo-cat{display:flex;align-items:center;gap:8px;margin:0 0 10px;font:600 13px/1.2 var(--testo,-apple-system,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
 .cat-mod{display:none;min-width:36px;min-height:36px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;font-size:15px;letter-spacing:0;cursor:pointer}
@@ -841,9 +836,6 @@ label{color:#c9d0de}
 .titolo-cat::after{content:"";flex:1;height:1px;margin-left:6px;background:linear-gradient(90deg,rgba(240,180,136,.35),transparent)}
 .cat-mod{border-color:rgba(240,180,136,.4);color:#f0b488}
 .pref-cat>.sortable-ghost{opacity:.35}
-.filtri-cat button{border-color:rgba(240,180,136,.3);color:#c9b29e}
-.filtri-cat button[aria-pressed="true"]{background:rgba(240,180,136,.16);border-color:var(--rame);color:#f6d3b5}
-@media (hover:hover) and (pointer:fine){.filtri-cat button:hover{border-color:var(--rame);color:#f6d3b5}}
 
 /* ---------- Comandi (4.20): gruppi per app, tasti come tasti veri, un clic li preme sul Mac ---------- */
 .comandi{display:grid;gap:22px}
@@ -1194,9 +1186,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
       <button class="btn" type="button" id="pr-nuova-cart">+ Cartella</button>
       <button class="btn pri" type="button" id="pr-nuovo">+ Link</button>
     </div>
+    <!-- 4.67: filtro per categoria, uguale a quello delle Note -->
+    <div class="pg-filtri pr-filtri" id="pr-filtri" role="group" aria-label="Mostra" hidden></div>
     <p class="stato" id="pr-stato" aria-live="polite"></p>
     <p class="pr-aiuto" id="pr-aiuto" hidden>Tocca un quadrato per cambiarlo o eliminarlo, trascinalo col mouse per metterlo dove vuoi, anche in un'altra categoria. Trascina il titolo di una categoria per spostarla, tocca ✎ per cambiarle nome. Dentro una cartella, tocca un link per cambiarlo.</p>
-    <div class="filtri-cat" id="pr-filtri" role="group" aria-label="Mostra le categorie" hidden></div>
     <div class="pref-cat" id="pr-barra" aria-label="Preferiti per categoria"></div>
   </div>
 </main>
@@ -1679,7 +1672,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <script src="js/vendor/sortable/Sortable.min.js"></script>
 <script src="js/area-riservata.js?v=1"></script>
 
-<script src="js/area-personale.js?v=20"></script>
+<script src="js/area-personale.js?v=21"></script>
 <script src="js/area-effetti.js?v=3"></script>
 </body>
 </html>
