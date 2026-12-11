@@ -919,7 +919,10 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
 
 /* 4.57: filtro unico, accessi, API token, monitoraggio attività */
 .no-filtri{margin:-6px 0 18px}
-.ac-tab th:first-child,.ac-tab td:first-child,.tk-tab th:first-child,.tk-tab td:first-child{width:28%}
+.tk-tab th:first-child,.tk-tab td:first-child{width:28%}
+.ac-tab th:nth-child(1){width:16%}.ac-tab th:nth-child(2){width:24%}.ac-tab th:nth-child(3){width:20%}
+.ac-tab td:nth-child(2){color:#fff}
+@media (max-width:760px){.ac-tab td.vuota{display:none}}
 .tk-tab th:nth-child(2),.tk-tab td:nth-child(2){width:18%}
 #tk-token{padding-right:96px}
 /* 4.61: nella sezione Note i campi di una riga sono riquadri modificabili (il Portachiavi di iCloud non si aggancia) */
@@ -1637,7 +1640,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <script src="js/vendor/sortable/Sortable.min.js"></script>
 <script src="js/area-riservata.js?v=1"></script>
 
-<script src="js/area-personale.js?v=16"></script>
+<script src="js/area-personale.js?v=17"></script>
 <script src="js/area-effetti.js?v=3"></script>
 </body>
 </html>

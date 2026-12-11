@@ -764,11 +764,12 @@
       $('ac-lista').innerHTML = '<div class="vuoto">' + (accessi.length ? 'Nessun accesso da mostrare.' : 'Non hai ancora accessi: tocca «+ Accesso» per aggiungere il primo.') + '</div>';
       return;
     }
-    $('ac-lista').innerHTML = '<table class="pg-tab ac-tab"><thead><tr><th>Email</th><th>Login</th><th>Progetti</th></tr></thead><tbody>' +
+    $('ac-lista').innerHTML = '<table class="pg-tab ac-tab"><thead><tr><th>Titolo</th><th>Email</th><th>Login</th><th>Progetti</th><th>Note</th></tr></thead><tbody>' +
       l.map(function (a) {
-        return '<tr tabindex="0" data-id="' + a.id + '"><td>' + evidenzia(a.email, q) + '</td>' +
+        return '<tr tabindex="0" data-id="' + a.id + '">' + (a.titolo ? '<td>' + evidenzia(a.titolo, q) + '</td>' : '<td class="vuota"><span class="no">—</span></td>') +
+          '<td data-l="Email">' + evidenzia(a.email, q) + '</td>' +
           '<td data-l="Login">' + ((a.login || []).length ? a.login.map(badge).join('') : '<span class="no">—</span>') + '</td>' +
-          cellaP(a.progetti, q, 'Progetti') + '</tr>';
+          cellaP(a.progetti, q, 'Progetti') + cellaP(a.note, q, 'Note') + '</tr>';
       }).join('') + '</tbody></table>';
     righeCliccabili($('ac-lista'), apriAccesso);
   }

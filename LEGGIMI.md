@@ -676,6 +676,10 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.63 — 11/12/2026
+- **Tabella degli accessi con Titolo e Note** (richiesta di Mark): colonne Titolo (prima di Email, in bianco e in grassetto) e Note (dopo Progetti); un campo vuoto mostra «—». Sul telefono, se manca il titolo, la scheda comincia dall'email.
+- `area-personale.js?v=17`.
+
 ### 4.62 — 11/12/2026
 - **Nuovo accesso: campi «Titolo» e «Note»** (richiesta di Mark): Titolo prima di Email, Note dopo Progetti, tutti e due facoltativi. Entrano nella ricerca; il titolo, se c'è, è anche il titolo della finestra. Colonne `titolo` e `note` (migrazione `20261211160000_accessi_titolo_note.sql`).
 - **Login: Facebook e Google Authenticator** fra i modi di accesso, anche nei filtri sopra la tabella, con il loro colore.
