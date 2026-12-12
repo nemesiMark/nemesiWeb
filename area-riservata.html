@@ -1082,6 +1082,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .tk-cella .tk-val{margin-right:0}
 .tk-cella .copia{min-height:30px;padding:0 14px}
 @media (min-width:761px){.tk-tab td{vertical-align:middle;padding-top:18px;padding-bottom:18px}}
+/* 4.79: colonna del token al centro, monitoraggio attività contro il bordo destro (solo computer) */
+@media (min-width:761px){.tk-tab th:nth-child(2),.tk-tab td:nth-child(2){text-align:center}.tk-tab th:nth-child(3),.tk-tab td:nth-child(3){text-align:right}}
 /* 4.77: titoli e intestazioni più evidenti in tutta l'area (richiesta di Mark) */
 .pers h2{font-size:17px;font-weight:700;letter-spacing:.06em;color:#fff;padding-left:11px;border-left:3px solid var(--acc)}
 .pg-grp h3{font-size:14.5px;font-weight:700;color:var(--acc)}

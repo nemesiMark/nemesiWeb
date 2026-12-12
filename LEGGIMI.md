@@ -1203,3 +1203,6 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 - **Salva fermo mentre salva** in link, cartelle e categorie dei Preferiti: un doppio clic creava due link uguali.
 - **Messaggio di errore giusto**: se una sezione non si carica dice «Non caricato, riprova»; prima diceva «Non salvato».
 - `area-personale.js?v=28`, `area-riservata.js?v=2`.
+
+### 4.79 — 12/12/2026
+- **Info, API token sul computer**: la colonna «API token» (token e «Copia») sta al centro; «Monitoraggio attività» sta contro il bordo destro. Sul telefono non cambia niente.
