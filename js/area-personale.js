@@ -72,6 +72,15 @@
     if (s === 'note' && vecchio('token')) caricaToken(caricati.token);
     if (s === 'comandi' && vecchio('comandi')) caricaComandi(caricati.comandi);
     if (!caricati.anime && s !== 'anime') caricaAnime(true); // per il numero di oggi accanto ad «Anime»
+    if (s === 'preferiti' && caricati.pref) colonne(); // 4.81: letti di nascosto, le colonne si misurano ora
+    if (!precaricato) { precaricato = true; setTimeout(precarica, 1200); }
+  }
+  // 4.81: dopo l'entrata legge in silenzio anche le altre sezioni, così al cambio i contenuti ci sono già
+  var precaricato = false;
+  function precarica() {
+    if (!dentro) return;
+    [['anime', caricaAnime], ['pref', caricaPreferiti], ['note', caricaNote], ['progetti', caricaProgetti], ['accessi', caricaAccessi], ['token', caricaToken], ['comandi', caricaComandi]]
+      .forEach(function (x) { if (!caricati[x[0]]) x[1](true); });
   }
   var letti = {}, impronta = {};
   function vecchio(k) { return !caricati[k] || Date.now() - (letti[k] || 0) > 60000; }

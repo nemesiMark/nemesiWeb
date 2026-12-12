@@ -999,9 +999,9 @@ dialog h2{color:#fff}
 .stato.ok{color:var(--ok)}
 
 /* ---------- entrate: quando si apre una vista, gli elementi salgono uno dopo l'altro ---------- */
-@keyframes entra{from{opacity:0;transform:translateY(18px) scale(.985);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+@keyframes entra{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}/* 4.81: niente sfocatura, più leggera e più breve */
 .entra .pers-testa,.entra .riquadro,.entra .settimana,.entra .oggi li,.entra .giorno,.entra .elenco-a li,.entra .barra-pref>a,.entra .barra-pref>.cart,.entra .nota,.entra .comando,
-.entra .slot,.entra .card,.entra .pag-head,.entra .tabs{animation:entra 700ms var(--ease) both;animation-delay:calc(var(--i,0) * 45ms + 60ms)}
+.entra .slot,.entra .card,.entra .pag-head,.entra .tabs{animation:entra 420ms var(--ease) both;animation-delay:calc(var(--i,0) * 25ms)}
 @media (min-width:900px){.menu-sez:not([hidden]){animation:dalbordo 700ms var(--ease) both}}  /* sul telefono il menu entra già con transform: l'animazione lo terrebbe sempre aperto */
 @keyframes dalbordo{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
 
@@ -1741,7 +1741,7 @@ html,body{overflow-x:clip}/* sul telefono il pianeta in alto a destra faceva sco
 <script src="js/vendor/sortable/Sortable.min.js"></script>
 <script src="js/area-riservata.js?v=2"></script>
 
-<script src="js/area-personale.js?v=28"></script>
-<script src="js/area-effetti.js?v=3"></script>
+<script src="js/area-personale.js?v=29"></script>
+<script src="js/area-effetti.js?v=4"></script>
 </body>
 </html>

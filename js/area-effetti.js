@@ -94,8 +94,8 @@
 
   /* ---------- entrate ---------- */
   var ELEMENTI = '.pers-testa,.riquadro,.settimana,.oggi li,.giorno,.elenco-a li,.barra-pref>a,.barra-pref>.cart,.nota,.comando,.slot,.card,.pag-head,.tabs';
-  function numera(box) { // ordine d'entrata: dall'alto in basso, al massimo 24 passi
-    [].forEach.call(box.querySelectorAll(ELEMENTI), function (el, i) { el.style.setProperty('--i', Math.min(i, 24)); });
+  function numera(box) { // ordine d'entrata: dall'alto in basso, al massimo 10 passi (4.81: prima 24, gli ultimi arrivavano dopo quasi 2 secondi)
+    [].forEach.call(box.querySelectorAll(ELEMENTI), function (el, i) { el.style.setProperty('--i', Math.min(i, 10)); });
   }
   ['vista-anime', 'vista-preferiti', 'vista-note', 'vista-comandi', 'vista-lavori'].forEach(function (id) {
     var box = document.getElementById(id); if (!box) return;
@@ -109,7 +109,7 @@
       obs = new MutationObserver(function () { numera(box); });
       obs.observe(box, { childList: true, subtree: true });
       clearTimeout(fine_);
-      fine_ = setTimeout(function () { box.classList.remove('entra'); if (obs) { obs.disconnect(); obs = null; } }, 1600);
+      fine_ = setTimeout(function () { box.classList.remove('entra'); if (obs) { obs.disconnect(); obs = null; } }, 1000);
     }
     new MutationObserver(function () { if (!box.hidden) entra(); }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
     if (!box.hidden) entra();

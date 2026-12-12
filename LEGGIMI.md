@@ -1209,3 +1209,8 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 
 ### 4.80 — 12/12/2026
 - **Menu laterale dell'area sul computer**: resta stretto, con i soli pianeti; si apre sopra la pagina quando passi con il mouse (o con Tab) e mostra i nomi. Il numero degli anime di oggi resta visibile sul pianeta. Sul telefono il menu non cambia.
+
+### 4.81 — 12/12/2026
+- **Cambio di sezione più rapido**: un secondo dopo l'entrata l'area legge in silenzio anche le altre sezioni (Anime, Preferiti, Info, Comandi). Al primo cambio i contenuti ci sono già; prima arrivavano solo dopo il clic.
+- **Entrata più breve**: gli elementi salgono in meno di 0,7 secondi (prima quasi 2) e senza sfocatura, che pesava sul Mac.
+- `area-personale.js?v=29`, `area-effetti.js?v=4`.
