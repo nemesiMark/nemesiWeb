@@ -1109,7 +1109,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
       <li>modificare i testi</li>
       <li>seguire gli anime della settimana</li>
       <li>aprire i tuoi link preferiti</li>
-      <li>scrivere le tue note</li>
+      <li>tenere note, progetti, accessi e API token</li>
       <li>aprire Word ed Excel</li>
       <li>lanciare i tuoi comandi da tastiera sul Mac</li>
       <li>cambiare la password</li>
@@ -1137,7 +1137,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   <h3>Personale</h3>
   <button type="button" data-sez="anime"><img class="pianeta" src="images/area/bio.webp" alt="" width="34" height="34">Anime <span class="num" id="num-anime" hidden></span></button>
   <button type="button" data-sez="preferiti"><img class="pianeta" src="images/area/rame.webp" alt="" width="34" height="34">Preferiti</button>
-  <button type="button" data-sez="note"><img class="pianeta" src="images/area/ghiaccio.webp" alt="" width="34" height="34">Note</button>
+  <button type="button" data-sez="note"><img class="pianeta" src="images/area/ghiaccio.webp" alt="" width="34" height="34">Info</button>
   <button type="button" data-sez="tool"><img class="pianeta" src="images/area/ossidiana.webp" alt="" width="34" height="34">Tool</button>
   <button type="button" data-sez="comandi"><img class="pianeta" src="images/area/lava.webp" alt="" width="34" height="34">Comandi</button>
 </nav>
@@ -1279,16 +1279,16 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <main id="vista-note" hidden>
   <div class="wrap pers">
     <div class="pers-testa">
-      <h1>Note</h1>
+      <h1>Info</h1>
       <textarea id="no-cerca" placeholder="Cerca" aria-label="Cerca in note, progetti, accessi e API token" autocomplete="off" class="campo1" spellcheck="false" rows="1" wrap="off"></textarea>
       <button class="btn pri" type="button" id="no-nuova">+ Nota</button>
       <button class="btn" type="button" id="pg-nuovo">+ Progetto</button>
       <button class="btn" type="button" id="ac-nuovo">+ Accesso</button>
       <button class="btn" type="button" id="tk-nuovo">+ API token</button>
     </div>
-    <!-- 4.57: un filtro per tutto; 4.72: scelta multipla (note, siti, app, giochi, accessi, API token) -->
+    <!-- 4.57: un filtro per tutto; 4.75: una scelta sola (note, siti, app, giochi, accessi, API token), di base Note -->
     <div class="pg-filtri no-filtri" role="group" aria-label="Mostra">
-      <button type="button" class="tab" data-f="" aria-pressed="true">Tutto</button><button type="button" class="tab" data-f="note" aria-pressed="false">Note</button><button type="button" class="tab" data-f="sito" aria-pressed="false">Siti</button><button type="button" class="tab" data-f="app" aria-pressed="false">App</button><button type="button" class="tab" data-f="gioco" aria-pressed="false">Giochi</button><button type="button" class="tab" data-f="accessi" aria-pressed="false">Accessi</button><button type="button" class="tab" data-f="token" aria-pressed="false">API token</button>
+      <button type="button" class="tab" data-f="note" aria-pressed="true">Note</button><button type="button" class="tab" data-f="sito" aria-pressed="false">Siti</button><button type="button" class="tab" data-f="app" aria-pressed="false">App</button><button type="button" class="tab" data-f="gioco" aria-pressed="false">Giochi</button><button type="button" class="tab" data-f="accessi" aria-pressed="false">Accessi</button><button type="button" class="tab" data-f="token" aria-pressed="false">API token</button>
     </div>
     <p class="stato" id="no-stato" aria-live="polite"></p>
     <div id="blocco-note"><div class="note" id="no-lista"></div></div>
@@ -1707,7 +1707,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <script src="js/vendor/sortable/Sortable.min.js"></script>
 <script src="js/area-riservata.js?v=1"></script>
 
-<script src="js/area-personale.js?v=25"></script>
+<script src="js/area-personale.js?v=26"></script>
 <script src="js/area-effetti.js?v=3"></script>
 </body>
 </html>

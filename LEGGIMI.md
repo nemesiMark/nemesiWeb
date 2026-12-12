@@ -1174,3 +1174,7 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 
 ### 4.74 — 12/12/2026
 - **Preferiti, icone di Streaming Community e Fctv33**: Google dava solo il globo grigio. Ora le icone vere sono in `images/preferiti/` (`streamingcommunity.svg`: logo bianco su cerchio nero; `fctv33.svg`: esagono bianco), prese dai siti. Si riconoscono dall'indirizzo (`streaming-community`, `fctv33`), così restano anche quando il dominio cambia. `area-personale.js?v=25`.
+
+### 4.75 — 12/12/2026
+- **Area riservata, la sezione Note si chiama Info** (menu, titolo e riassunto della pagina d'ingresso).
+- **Filtro di Info a scelta singola**: tolto «Tutto», si sceglie una voce sola fra Note, Siti, App, Giochi, Accessi e API token. Di base è scelta Note. La scelta resta nel browser (chiave nuova `filtro-info`). `area-personale.js?v=26`.

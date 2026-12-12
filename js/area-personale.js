@@ -725,30 +725,23 @@
      database e altri servizi. Tabella progetti su Supabase; una tabella per gruppo, filtro Tutti/Siti/App/Giochi. */
   var progetti = [], apertoPg = null, gruppoP = 'sito';
 
-  /* 4.57: un filtro solo per tutta la sezione. 4.72: scelta multipla come in Preferiti (Note, Siti, App, Giochi,
-     Accessi, API token); nessuna scelta = Tutto. Tolti «Progetti» e «Monitoraggio attività». Ricordato nel browser. */
+  /* 4.57: un filtro solo per tutta la sezione. 4.72: scelta multipla. 4.75: la sezione si chiama Info,
+     una scelta sola (Note, Siti, App, Giochi, Accessi, API token), niente «Tutto», di base Note. Ricordato nel browser. */
   var CHIAVI_N = ['note', 'sito', 'app', 'gioco', 'accessi', 'token'];
-  var filtroN = mem.get('filtro-note2'); if (!Array.isArray(filtroN)) filtroN = [];
-  filtroN = filtroN.filter(function (k) { return CHIAVI_N.indexOf(k) >= 0; });
-  function scelti(k) { return !filtroN.length || filtroN.indexOf(k) >= 0; }
-  function gruppiScelti() { return filtroN.filter(function (k) { return /^(sito|app|gioco)$/.test(k); }); }
+  var filtroN = mem.get('filtro-info'); if (CHIAVI_N.indexOf(filtroN) < 0) filtroN = 'note';
+  function gruppiScelti() { return /^(sito|app|gioco)$/.test(filtroN) ? [filtroN] : []; }
   function mostra(b) {
-    if (b === 'monitoraggio') return false;
-    if (b === 'progetti') return !filtroN.length || gruppiScelti().length > 0;
-    return scelti(b);
+    if (b === 'progetti') return gruppiScelti().length > 0;
+    return filtroN === b;
   }
   function disegnaTutto() {
     [].forEach.call(document.querySelectorAll('.no-filtri .tab'), function (b) {
-      var k = b.dataset.f; b.setAttribute('aria-pressed', String(!k ? !filtroN.length : filtroN.indexOf(k) >= 0));
+      b.setAttribute('aria-pressed', String(b.dataset.f === filtroN));
     });
     disegnaNote(); disegnaProgetti(); disegnaAccessi(); disegnaToken();
   }
   [].forEach.call(document.querySelectorAll('.no-filtri .tab'), function (b) {
-    b.onclick = function () {
-      var k = b.dataset.f;
-      filtroN = !k ? [] : filtroN.indexOf(k) >= 0 ? filtroN.filter(function (x) { return x !== k; }) : filtroN.concat([k]);
-      mem.set('filtro-note2', filtroN); disegnaTutto();
-    };
+    b.onclick = function () { filtroN = b.dataset.f; mem.set('filtro-info', filtroN); disegnaTutto(); };
   });
   var GRUPPI = [['sito', 'Siti'], ['app', 'App'], ['gioco', 'Giochi']];
   function caricaProgetti(silenzioso) {
