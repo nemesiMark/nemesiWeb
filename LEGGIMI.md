@@ -1164,3 +1164,7 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - **Pulizia**: eliminato (nel Cestino del Mac) l'archivio `~/Documents/work/_archivio/nemesiWeb/` (5,7 GB: scena Blender e fumo dell'apertura, video di spunto, versioni e texture vecchie). Nel progetto non c'era altro di inutile: restano le sorgenti delle texture (fuori da git), il vecchio sito film e i file originali del logo, come deciso con Mark.
 - **Vercel**: progetto `nemesiweb` collegato e pubblicato su https://nemesiweb.vercel.app con `AREA_EMAIL`; provati online accesso, password sbagliata, testo salvato e rimesso, conflitto, foto caricata e tolta, rinnovo; file interni (data, scripts, supabase, `.md`) non raggiungibili. Vercel collegato al repo GitHub (pubblica a ogni push su `main`) con il Deploy Hook «area-riservata» come `DEPLOY_HOOK`.
 - **GitHub Pages fermo alla 3.80**: disattivata l'azione «Pubblica il sito» (`.github/workflows/pubblica.yml`), così https://nemesiweb.it/ resta com'era, con la vecchia area riservata funzionante, finché il dominio non passa a Vercel.
+
+### 4.72 — 12/12/2026
+- **Note, filtro in alto a scelta multipla** come in Preferiti: si accendono più voci insieme (Note, Siti, App, Giochi, Accessi, API token); nessuna scelta = Tutto. Tolte le voci «Progetti» e «Monitoraggio attività». Il filtro si ricorda nel browser con la chiave nuova `filtro-note2`.
+- **API token**: tolto il campo «Log in with» dalla finestra e la colonna dalla tabella. I valori già scritti restano su Supabase (`login_con`) e la ricerca li trova ancora.

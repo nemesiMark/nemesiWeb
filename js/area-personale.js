@@ -724,19 +724,30 @@
      database e altri servizi. Tabella progetti su Supabase; una tabella per gruppo, filtro Tutti/Siti/App/Giochi. */
   var progetti = [], apertoPg = null, gruppoP = 'sito';
 
-  /* 4.57: un filtro solo per tutta la sezione: Tutto, Note, Progetti, Siti, App, Giochi, Accessi, API token,
-     Monitoraggio attività (solo titoli dei token con il link ai consumi). Ricordato nel browser. */
-  var FILTRI = { '': ['note', 'progetti', 'accessi', 'token'], note: ['note'], progetti: ['progetti'], sito: ['progetti'], app: ['progetti'], gioco: ['progetti'],
-    accessi: ['accessi'], token: ['token'], monitoraggio: ['monitoraggio'] };
-  var filtroN = mem.get('filtro-note'); if (filtroN == null || !FILTRI[filtroN]) filtroN = '';
-  function mostra(b) { return FILTRI[filtroN].indexOf(b) >= 0; }
-  function gruppoFiltro() { return /^(sito|app|gioco)$/.test(filtroN) ? filtroN : ''; }
+  /* 4.57: un filtro solo per tutta la sezione. 4.72: scelta multipla come in Preferiti (Note, Siti, App, Giochi,
+     Accessi, API token); nessuna scelta = Tutto. Tolti «Progetti» e «Monitoraggio attività». Ricordato nel browser. */
+  var CHIAVI_N = ['note', 'sito', 'app', 'gioco', 'accessi', 'token'];
+  var filtroN = mem.get('filtro-note2'); if (!Array.isArray(filtroN)) filtroN = [];
+  filtroN = filtroN.filter(function (k) { return CHIAVI_N.indexOf(k) >= 0; });
+  function scelti(k) { return !filtroN.length || filtroN.indexOf(k) >= 0; }
+  function gruppiScelti() { return filtroN.filter(function (k) { return /^(sito|app|gioco)$/.test(k); }); }
+  function mostra(b) {
+    if (b === 'monitoraggio') return false;
+    if (b === 'progetti') return !filtroN.length || gruppiScelti().length > 0;
+    return scelti(b);
+  }
   function disegnaTutto() {
-    [].forEach.call(document.querySelectorAll('.no-filtri .tab'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.f === filtroN)); });
+    [].forEach.call(document.querySelectorAll('.no-filtri .tab'), function (b) {
+      var k = b.dataset.f; b.setAttribute('aria-pressed', String(!k ? !filtroN.length : filtroN.indexOf(k) >= 0));
+    });
     disegnaNote(); disegnaProgetti(); disegnaAccessi(); disegnaToken();
   }
   [].forEach.call(document.querySelectorAll('.no-filtri .tab'), function (b) {
-    b.onclick = function () { filtroN = b.dataset.f; mem.set('filtro-note', filtroN); disegnaTutto(); };
+    b.onclick = function () {
+      var k = b.dataset.f;
+      filtroN = !k ? [] : filtroN.indexOf(k) >= 0 ? filtroN.filter(function (x) { return x !== k; }) : filtroN.concat([k]);
+      mem.set('filtro-note2', filtroN); disegnaTutto();
+    };
   });
   var GRUPPI = [['sito', 'Siti'], ['app', 'App'], ['gioco', 'Giochi']];
   function caricaProgetti(silenzioso) {
@@ -749,9 +760,9 @@
   function cellaP(v, q, l) { return '<td data-l="' + l + '">' + (v ? evidenzia(v, q) : '<span class="no">—</span>') + '</td>'; }
   function disegnaProgetti() {
     $('blocco-progetti').hidden = !mostra('progetti');
-    var q = $('no-cerca').value.trim(), ql = q.toLowerCase(), filtroP = gruppoFiltro();
+    var q = $('no-cerca').value.trim(), ql = q.toLowerCase(), gs = gruppiScelti();
     var l = progetti.filter(function (p) {
-      return (!filtroP || p.gruppo === filtroP) && (!ql || [p.nome, p.repo, p.online, p.db, p.servizi].join('\n').toLowerCase().indexOf(ql) >= 0);
+      return (!gs.length || gs.indexOf(p.gruppo) >= 0) && (!ql || [p.nome, p.repo, p.online, p.db, p.servizi].join('\n').toLowerCase().indexOf(ql) >= 0);
     });
     if (!l.length) {
       $('pg-lista').innerHTML = '<div class="vuoto">' + (progetti.length ? 'Nessun progetto da mostrare.' : 'Non hai ancora progetti: tocca «+ Progetto» per aggiungere il primo.') + '</div>';
@@ -791,7 +802,7 @@
     apertoPg = id ? progetti.filter(function (p) { return p.id === id; })[0] : null;
     $('pg-t').textContent = apertoPg ? apertoPg.nome : 'Nuovo progetto';
     Object.keys(CAMPI_P).forEach(function (k) { $(CAMPI_P[k]).value = apertoPg && apertoPg[k] || ''; });
-    scegliGruppo(apertoPg ? apertoPg.gruppo : (gruppoFiltro() || 'sito')); $('pg-err').textContent = '';
+    scegliGruppo(apertoPg ? apertoPg.gruppo : (gruppiScelti()[0] || 'sito')); $('pg-err').textContent = '';
     $('pg-elimina').hidden = !apertoPg;
     if (apertoPg) dueTocchi($('pg-elimina'), function () {
       sb('/rest/v1/progetti?id=eq.' + apertoPg.id, 'DELETE').then(function () {
@@ -934,13 +945,12 @@
   function disegnaToken() {
     var q = $('no-cerca').value.trim(), ql = q.toLowerCase();
     $('blocco-token').hidden = !mostra('token'); $('blocco-monitoraggio').hidden = !mostra('monitoraggio');
-    var l = tokens.filter(function (t) { return !ql || [t.titolo, t.login_con, t.monitoraggio].join('\n').toLowerCase().indexOf(ql) >= 0; });
+    var l = tokens.filter(function (t) { return !ql || [t.titolo, t.monitoraggio].join('\n').toLowerCase().indexOf(ql) >= 0; });
     var vuoto = '<div class="vuoto">' + (tokens.length ? 'Nessun API token da mostrare.' : 'Non hai ancora API token: tocca «+ API token» per aggiungere il primo.') + '</div>';
     if (!l.length) { $('tk-lista').innerHTML = $('mo-lista').innerHTML = vuoto; return; }
-    $('tk-lista').innerHTML = '<table class="pg-tab tk-tab"><thead><tr><th>Titolo</th><th>Log in with</th><th>API token</th><th>Monitoraggio attività</th></tr></thead><tbody>' +
+    $('tk-lista').innerHTML = '<table class="pg-tab tk-tab"><thead><tr><th>Titolo</th><th>API token</th><th>Monitoraggio attività</th></tr></thead><tbody>' +
       l.map(function (t) {
         return '<tr tabindex="0" data-id="' + t.id + '"><td>' + evidenzia(t.titolo, q) + '</td>' +
-          '<td data-l="Log in with">' + (t.login_con ? evidenzia(t.login_con, q) : '<span class="no">—</span>') + '</td>' +
           '<td data-l="Token">' + (t.token ? '<span class="tk-val">' + nascosto(t.token) + '</span><button type="button" class="copia" data-id="' + t.id + '">Copia</button>' : '<span class="no">—</span>') + '</td>' +
           '<td data-l="Consumi">' + link(t.monitoraggio, q) + '</td></tr>';
       }).join('') + '</tbody></table>';
@@ -963,7 +973,7 @@
   function apriToken(id) {
     apertoT = id ? tokens.filter(function (t) { return t.id === id; })[0] : null;
     $('tk-t').textContent = apertoT ? apertoT.titolo : 'Nuovo API token';
-    $('tk-titolo').value = apertoT ? apertoT.titolo : ''; $('tk-via').value = apertoT && apertoT.login_con || ''; $('tk-token').value = apertoT && apertoT.token || ''; $('tk-mon').value = apertoT && apertoT.monitoraggio || '';
+    $('tk-titolo').value = apertoT ? apertoT.titolo : ''; $('tk-token').value = apertoT && apertoT.token || ''; $('tk-mon').value = apertoT && apertoT.monitoraggio || '';
     vediToken(false); $('tk-err').textContent = ''; $('tk-elimina').hidden = !apertoT;
     if (apertoT) dueTocchi($('tk-elimina'), function () {
       sb('/rest/v1/api_token?id=eq.' + apertoT.id, 'DELETE').then(function () {
@@ -977,11 +987,11 @@
   dT.addEventListener('close', function () { $('tk-token').value = ''; vediToken(false); });
   $('f-token').onsubmit = function (e) {
     e.preventDefault();
-    var o = { titolo: $('tk-titolo').value.trim(), login_con: $('tk-via').value.trim() || null, token: $('tk-token').value.trim() || null, monitoraggio: $('tk-mon').value.trim() || null };
+    var o = { titolo: $('tk-titolo').value.trim(), token: $('tk-token').value.trim() || null, monitoraggio: $('tk-mon').value.trim() || null };
     if (!o.titolo) { $('tk-err').textContent = 'Scrivi il titolo'; $('tk-titolo').focus(); return; }
     if (o.monitoraggio && !linkSicuro(o.monitoraggio)) { $('tk-err').textContent = 'Il link deve iniziare con https://'; $('tk-mon').focus(); return; }
     if (o.monitoraggio) o.monitoraggio = linkSicuro(o.monitoraggio);
-    if (apertoT && o.titolo === apertoT.titolo && o.login_con === (apertoT.login_con || null) && o.token === apertoT.token && o.monitoraggio === apertoT.monitoraggio) { dT.close(); return; }
+    if (apertoT && o.titolo === apertoT.titolo && o.token === apertoT.token && o.monitoraggio === apertoT.monitoraggio) { dT.close(); return; }
     $('tk-salva').disabled = true;
     var fatto = apertoT
       ? sb('/rest/v1/api_token?id=eq.' + apertoT.id, 'PATCH', Object.assign(o, { aggiornato: new Date().toISOString() }), { Prefer: 'return=representation' })

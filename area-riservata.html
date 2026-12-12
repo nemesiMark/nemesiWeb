@@ -1279,9 +1279,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
       <button class="btn" type="button" id="ac-nuovo">+ Accesso</button>
       <button class="btn" type="button" id="tk-nuovo">+ API token</button>
     </div>
-    <!-- 4.57: un filtro per tutto (note, progetti, accessi, API token, monitoraggio attività) -->
+    <!-- 4.57: un filtro per tutto; 4.72: scelta multipla (note, siti, app, giochi, accessi, API token) -->
     <div class="pg-filtri no-filtri" role="group" aria-label="Mostra">
-      <button type="button" class="tab" data-f="" aria-pressed="true">Tutto</button><button type="button" class="tab" data-f="note" aria-pressed="false">Note</button><button type="button" class="tab" data-f="progetti" aria-pressed="false">Progetti</button><button type="button" class="tab" data-f="sito" aria-pressed="false">Siti</button><button type="button" class="tab" data-f="app" aria-pressed="false">App</button><button type="button" class="tab" data-f="gioco" aria-pressed="false">Giochi</button><button type="button" class="tab" data-f="accessi" aria-pressed="false">Accessi</button><button type="button" class="tab" data-f="token" aria-pressed="false">API token</button><button type="button" class="tab" data-f="monitoraggio" aria-pressed="false">Monitoraggio attività</button>
+      <button type="button" class="tab" data-f="" aria-pressed="true">Tutto</button><button type="button" class="tab" data-f="note" aria-pressed="false">Note</button><button type="button" class="tab" data-f="sito" aria-pressed="false">Siti</button><button type="button" class="tab" data-f="app" aria-pressed="false">App</button><button type="button" class="tab" data-f="gioco" aria-pressed="false">Giochi</button><button type="button" class="tab" data-f="accessi" aria-pressed="false">Accessi</button><button type="button" class="tab" data-f="token" aria-pressed="false">API token</button>
     </div>
     <p class="stato" id="no-stato" aria-live="polite"></p>
     <div id="blocco-note"><div class="note" id="no-lista"></div></div>
@@ -1439,7 +1439,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   <form id="f-token" method="dialog" novalidate>
     <h2 id="tk-t">Nuovo API token</h2>
     <div class="campo"><label for="tk-titolo">Titolo</label><textarea id="tk-titolo" maxlength="120" autocomplete="off" placeholder="Es. Resend nemesiweb" class="campo1" spellcheck="false" rows="1" wrap="off"></textarea></div>
-    <div class="campo"><label for="tk-via">Lo&#8203;g in with</label><textarea id="tk-via" aria-label="Log in with" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Es. GitHub" class="campo1" rows="1" wrap="off"></textarea></div>
     <div class="campo"><label for="tk-token">API token</label><textarea id="tk-token" class="campo1 celato" maxlength="4000" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" rows="1" wrap="off"></textarea><button class="mostra" type="button" id="tk-mostra" aria-pressed="false">Mostra</button></div>
     <div class="campo"><label for="tk-mon">Monitoraggio attività <span class="facolt">(link alla pagina dei consumi)</span></label><textarea id="tk-mon" maxlength="2000" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" class="campo1" rows="1" wrap="off"></textarea></div>
     <p class="errore" id="tk-err" role="alert"></p>
