@@ -676,6 +676,12 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.70 — 12/12/2026
+- **Preferiti: «+ Link» e «Modifica» aprivano la scheda «Nuovo progetto»** (segnalato da Mark). Causa: in `js/area-personale.js` le variabili della scheda dei link (`dP`, `apertoP`) avevano lo stesso nome di quelle dei Progetti, che le sovrascrivevano. Ora i Progetti usano `dPg` e `apertoPg`.
+- Stesso errore negli Anime: «+ Anime» e il clic su un anime aprivano la scheda degli Accessi (`dA` doppia). Ora gli Accessi usano `dAc`. Controllato con uno script: nel file non ci sono altri nomi doppi.
+- Preferiti senza link né categorie: la barra dei filtri ora si nasconde.
+- `area-personale.js?v=24`.
+
 ### 4.69 — 11/12/2026
 - **Accessi ordinati per titolo** (richiesta di Mark): la tabella va in ordine alfabetico di titolo, non più di email. Un accesso senza titolo si ordina con la sua email.
 - `area-personale.js?v=23`.

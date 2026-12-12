@@ -441,7 +441,7 @@
     chiudiTendina();
     sortable.forEach(function (s) { s.destroy(); }); sortable = [];
     b.classList.toggle('in-modifica', modifica);
-    if (!pref.length && !cartelle.length && !categorie.length) { b.innerHTML = '<span class="vuoto">Nessun link: tocca «+ Link» per aggiungere il primo.</span>'; return; }
+    if (!pref.length && !cartelle.length && !categorie.length) { $('pr-filtri').hidden = true; b.innerHTML = '<span class="vuoto">Nessun link: tocca «+ Link» per aggiungere il primo.</span>'; return; }
     var gruppi = categorie.slice().sort(perOrdine).concat([{ id: '', nome: 'Altro' }]);
     disegnaFiltri(gruppi);
     b.innerHTML = gruppi.map(function (g) {
@@ -722,7 +722,7 @@
   /* ==================== PROGETTI (4.56) ====================
      Note di progetto nella sezione Note: per ogni lavoro gruppo (sito, app, gioco), repo GitHub, online/deploy,
      database e altri servizi. Tabella progetti su Supabase; una tabella per gruppo, filtro Tutti/Siti/App/Giochi. */
-  var progetti = [], apertoP = null, gruppoP = 'sito';
+  var progetti = [], apertoPg = null, gruppoP = 'sito';
 
   /* 4.57: un filtro solo per tutta la sezione: Tutto, Note, Progetti, Siti, App, Giochi, Accessi, API token,
      Monitoraggio attività (solo titoli dei token con il link ai consumi). Ricordato nel browser. */
@@ -786,36 +786,36 @@
       if (!d) return; e.preventDefault(); var n = tutti[(i + d + tutti.length) % tutti.length]; scegliGruppo(n.dataset.g); n.focus();
     };
   });
-  var dP = $('d-progetto'), CAMPI_P = { nome: 'pg-nome', repo: 'pg-repo', online: 'pg-online', db: 'pg-db', servizi: 'pg-servizi' };
+  var dPg = $('d-progetto'), CAMPI_P = { nome: 'pg-nome', repo: 'pg-repo', online: 'pg-online', db: 'pg-db', servizi: 'pg-servizi' };
   function apriProgetto(id) {
-    apertoP = id ? progetti.filter(function (p) { return p.id === id; })[0] : null;
-    $('pg-t').textContent = apertoP ? apertoP.nome : 'Nuovo progetto';
-    Object.keys(CAMPI_P).forEach(function (k) { $(CAMPI_P[k]).value = apertoP && apertoP[k] || ''; });
-    scegliGruppo(apertoP ? apertoP.gruppo : (gruppoFiltro() || 'sito')); $('pg-err').textContent = '';
-    $('pg-elimina').hidden = !apertoP;
-    if (apertoP) dueTocchi($('pg-elimina'), function () {
-      sb('/rest/v1/progetti?id=eq.' + apertoP.id, 'DELETE').then(function () {
-        progetti = progetti.filter(function (p) { return p !== apertoP; }); dP.close(); disegnaProgetti(); stato($('no-stato'), 'ok', 'Progetto eliminato');
+    apertoPg = id ? progetti.filter(function (p) { return p.id === id; })[0] : null;
+    $('pg-t').textContent = apertoPg ? apertoPg.nome : 'Nuovo progetto';
+    Object.keys(CAMPI_P).forEach(function (k) { $(CAMPI_P[k]).value = apertoPg && apertoPg[k] || ''; });
+    scegliGruppo(apertoPg ? apertoPg.gruppo : (gruppoFiltro() || 'sito')); $('pg-err').textContent = '';
+    $('pg-elimina').hidden = !apertoPg;
+    if (apertoPg) dueTocchi($('pg-elimina'), function () {
+      sb('/rest/v1/progetti?id=eq.' + apertoPg.id, 'DELETE').then(function () {
+        progetti = progetti.filter(function (p) { return p !== apertoPg; }); dPg.close(); disegnaProgetti(); stato($('no-stato'), 'ok', 'Progetto eliminato');
       }).catch(function (e) { $('pg-err').textContent = e.message; });
     });
-    dP.showModal(); $('pg-nome').focus();
+    dPg.showModal(); $('pg-nome').focus();
   }
   $('pg-nuovo').onclick = function () { apriProgetto(null); };
-  $('pg-annulla').onclick = function () { dP.close(); };
+  $('pg-annulla').onclick = function () { dPg.close(); };
   $('f-progetto').onsubmit = function (e) {
     e.preventDefault();
     var o = { gruppo: gruppoP };
     Object.keys(CAMPI_P).forEach(function (k) { o[k] = $(CAMPI_P[k]).value.trim() || null; });
     if (!o.nome) { $('pg-err').textContent = 'Scrivi il nome del progetto'; $('pg-nome').focus(); return; }
-    if (apertoP && Object.keys(o).every(function (k) { return o[k] === apertoP[k]; })) { dP.close(); return; }
+    if (apertoPg && Object.keys(o).every(function (k) { return o[k] === apertoPg[k]; })) { dPg.close(); return; }
     $('pg-salva').disabled = true;
-    var fatto = apertoP
-      ? sb('/rest/v1/progetti?id=eq.' + apertoP.id, 'PATCH', Object.assign(o, { aggiornato: new Date().toISOString() }), { Prefer: 'return=representation' })
+    var fatto = apertoPg
+      ? sb('/rest/v1/progetti?id=eq.' + apertoPg.id, 'PATCH', Object.assign(o, { aggiornato: new Date().toISOString() }), { Prefer: 'return=representation' })
       : sb('/rest/v1/progetti', 'POST', o, { Prefer: 'return=representation' });
     fatto.then(function (d) {
       var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
-      if (apertoP) Object.assign(apertoP, r); else progetti.push(r);
-      ordinaProgetti(); dP.close(); disegnaProgetti(); stato($('no-stato'), 'ok', 'Salvato');
+      if (apertoPg) Object.assign(apertoPg, r); else progetti.push(r);
+      ordinaProgetti(); dPg.close(); disegnaProgetti(); stato($('no-stato'), 'ok', 'Salvato');
     }).catch(function (er) { $('pg-err').textContent = er.message; })
       .then(function () { $('pg-salva').disabled = false; });
   };
@@ -875,7 +875,7 @@
     b.onclick = function () { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); };
   });
   function loginScelti() { return [].filter.call($('ac-login').querySelectorAll('.tab'), function (b) { return b.getAttribute('aria-pressed') === 'true'; }).map(function (b) { return b.dataset.l; }); }
-  var dA = $('d-accesso');
+  var dAc = $('d-accesso');
   function apriAccesso(id) {
     apertoA = id ? accessi.filter(function (a) { return a.id === id; })[0] : null;
     $('ac-t').textContent = apertoA ? apertoA.titolo || apertoA.email : 'Nuovo accesso';
@@ -886,18 +886,18 @@
     $('ac-err').textContent = ''; $('ac-elimina').hidden = !apertoA;
     if (apertoA) dueTocchi($('ac-elimina'), function () {
       sb('/rest/v1/accessi?id=eq.' + apertoA.id, 'DELETE').then(function () {
-        accessi = accessi.filter(function (a) { return a !== apertoA; }); dA.close(); disegnaAccessi(); stato($('no-stato'), 'ok', 'Accesso eliminato');
+        accessi = accessi.filter(function (a) { return a !== apertoA; }); dAc.close(); disegnaAccessi(); stato($('no-stato'), 'ok', 'Accesso eliminato');
       }).catch(function (e) { $('ac-err').textContent = e.message; });
     });
-    dA.showModal(); $('ac-tit').focus();
+    dAc.showModal(); $('ac-tit').focus();
   }
   $('ac-nuovo').onclick = function () { apriAccesso(null); };
-  $('ac-annulla').onclick = function () { dA.close(); };
+  $('ac-annulla').onclick = function () { dAc.close(); };
   $('f-accesso').onsubmit = function (e) {
     e.preventDefault();
     var o = { titolo: $('ac-tit').value.trim() || null, email: $('ac-ind').value.trim(), login: loginScelti(), progetti: $('ac-progetti').value.trim() || null, note: $('ac-note').value.trim() || null };
     if (!o.email) { $('ac-err').textContent = 'Scrivi l’email dell’account'; $('ac-ind').focus(); return; }
-    if (apertoA && o.titolo === (apertoA.titolo || null) && o.note === (apertoA.note || null) && o.email === apertoA.email && o.progetti === apertoA.progetti && o.login.join() === (apertoA.login || []).join()) { dA.close(); return; }
+    if (apertoA && o.titolo === (apertoA.titolo || null) && o.note === (apertoA.note || null) && o.email === apertoA.email && o.progetti === apertoA.progetti && o.login.join() === (apertoA.login || []).join()) { dAc.close(); return; }
     $('ac-salva').disabled = true;
     var fatto = apertoA
       ? sb('/rest/v1/accessi?id=eq.' + apertoA.id, 'PATCH', Object.assign(o, { aggiornato: new Date().toISOString() }), { Prefer: 'return=representation' })
@@ -905,7 +905,7 @@
     fatto.then(function (d) {
       var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
       if (apertoA) Object.assign(apertoA, r); else accessi.push(r);
-      ordinaAccessi(); dA.close(); disegnaAccessi(); stato($('no-stato'), 'ok', 'Salvato');
+      ordinaAccessi(); dAc.close(); disegnaAccessi(); stato($('no-stato'), 'ok', 'Salvato');
     }).catch(function (er) { $('ac-err').textContent = er.message; })
       .then(function () { $('ac-salva').disabled = false; });
   };
