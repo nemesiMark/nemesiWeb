@@ -1075,6 +1075,13 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .tool p{font-size:15.5px;color:#d6dce7}
 .menu-sez,.top{background:rgba(150,156,170,.14)}
 @media (max-width:560px){select,dialog select{padding:0 30px 0 12px;background-position:right 9px center,0 0;background-size:16px 16px,auto}.passi input[type=number]{padding:0 50px}}
+/* 4.73: tabella API token con tre colonne, token e «Copia» sulla stessa riga */
+.tk-tab th:first-child,.tk-tab td:first-child{width:32%}
+.tk-tab th:nth-child(2),.tk-tab td:nth-child(2){width:30%}
+.tk-cella{display:inline-flex;align-items:center;gap:14px;white-space:nowrap}
+.tk-cella .tk-val{margin-right:0}
+.tk-cella .copia{min-height:30px;padding:0 14px}
+@media (min-width:761px){.tk-tab td{vertical-align:middle;padding-top:18px;padding-bottom:18px}}
 </style>
 </head>
 <body>

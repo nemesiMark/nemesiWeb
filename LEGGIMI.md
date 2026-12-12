@@ -1168,3 +1168,6 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 ### 4.72 — 12/12/2026
 - **Note, filtro in alto a scelta multipla** come in Preferiti: si accendono più voci insieme (Note, Siti, App, Giochi, Accessi, API token); nessuna scelta = Tutto. Tolte le voci «Progetti» e «Monitoraggio attività». Il filtro si ricorda nel browser con la chiave nuova `filtro-note2`.
 - **API token**: tolto il campo «Log in with» dalla finestra e la colonna dalla tabella. I valori già scritti restano su Supabase (`login_con`) e la ricerca li trova ancora.
+
+### 4.73 — 12/12/2026
+- **Tabella API token più ordinata**: colonne a 32% (Titolo), 30% (API token) e il resto per il monitoraggio; il token e «Copia» stanno sulla stessa riga (`.tk-cella`), righe centrate in altezza e più ariose sul computer.

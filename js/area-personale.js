@@ -951,7 +951,7 @@
     $('tk-lista').innerHTML = '<table class="pg-tab tk-tab"><thead><tr><th>Titolo</th><th>API token</th><th>Monitoraggio attività</th></tr></thead><tbody>' +
       l.map(function (t) {
         return '<tr tabindex="0" data-id="' + t.id + '"><td>' + evidenzia(t.titolo, q) + '</td>' +
-          '<td data-l="Token">' + (t.token ? '<span class="tk-val">' + nascosto(t.token) + '</span><button type="button" class="copia" data-id="' + t.id + '">Copia</button>' : '<span class="no">—</span>') + '</td>' +
+          '<td data-l="Token">' + (t.token ? '<span class="tk-cella"><span class="tk-val">' + nascosto(t.token) + '</span><button type="button" class="copia" data-id="' + t.id + '">Copia</button></span>' : '<span class="no">—</span>') + '</td>' +
           '<td data-l="Consumi">' + link(t.monitoraggio, q) + '</td></tr>';
       }).join('') + '</tbody></table>';
     righeCliccabili($('tk-lista'), apriToken);
