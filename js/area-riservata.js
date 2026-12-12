@@ -75,7 +75,9 @@
   }
   // «Esci»: il servizio chiude la sessione su Supabase e toglie i cookie (anche il biglietto di Word ed Excel)
   function esci() { try { fetch(API + '/esci', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: INTEST }).catch(function () {}); } catch (e) {} token = null; dentro = false; mem.set('ar-dentro', null); if (window.__personale) window.__personale.esci(); gallerie = {}; mostraVista('login'); $('pw').value = ''; }
-  $('esci').onclick = function () { if (sel) confermaScelta(); esci(); };
+  // 4.84: prima di uscire chiede conferma
+  $('esci').onclick = function () { $('d-esci').returnValue = ''; $('d-esci').showModal(); };
+  $('d-esci').addEventListener('close', function () { if (this.returnValue !== 'si') return; if (sel) confermaScelta(); esci(); });
   // 3.100: Word ed Excel si aprono con il «biglietto» (cookie che il servizio dà solo a chi è dentro)
   [].forEach.call(document.querySelectorAll('a[data-app]'), function (a) {
     a.onclick = function (e) {

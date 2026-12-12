@@ -1220,3 +1220,7 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 
 ### 4.83 — 12/12/2026
 - **Barra in alto dell'area**: a sinistra c'è solo il simbolo del logo, senza la scritta «nemesi web». «Cambia password» ed «Esci» stanno sempre contro il bordo destro; prima, nelle sezioni senza «Guida», restavano accanto ad «Area riservata».
+
+### 4.84 — 12/12/2026
+- **Esci con conferma**: il tasto «Esci» apre una finestra «Vuoi uscire?» con «Annulla» ed «Esci»; prima l'uscita era immediata. Se la sessione scade, l'area esce da sola come prima.
+- `area-riservata.js?v=3`.

@@ -1632,6 +1632,18 @@ html,body{overflow-x:clip}/* sul telefono il pianeta in alto a destra faceva sco
   </form>
 </dialog>
 
+<!-- 4.84: conferma prima di uscire -->
+<dialog id="d-esci" aria-labelledby="es-t" aria-describedby="es-p">
+  <form method="dialog">
+    <h2 id="es-t">Vuoi uscire?</h2>
+    <p id="es-p">Per tornare nell'area servono di nuovo la password e il codice.</p>
+    <div class="azioni">
+      <button class="btn" type="submit" value="no" id="es-annulla" autofocus>Annulla</button>
+      <button class="btn pri" type="submit" value="si">Esci</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="d-pw" aria-labelledby="pw-t">
   <form id="f-pw" method="dialog" novalidate>
     <h2 id="pw-t">Cambia password</h2>
@@ -1740,7 +1752,7 @@ html,body{overflow-x:clip}/* sul telefono il pianeta in alto a destra faceva sco
 </dialog>
 
 <script src="js/vendor/sortable/Sortable.min.js"></script>
-<script src="js/area-riservata.js?v=2"></script>
+<script src="js/area-riservata.js?v=3"></script>
 
 <script src="js/area-personale.js?v=29"></script>
 <script src="js/area-effetti.js?v=4"></script>
