@@ -1099,6 +1099,17 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* 4.78: revisione dell'area (richiesta di Mark) */
 html,body{overflow-x:clip}/* sul telefono il pianeta in alto a destra faceva scorrere la pagina di lato */
 @media (max-width:899px){.menu-sez{background:rgba(27,34,50,.97)}}/* menu del telefono: prima quasi trasparente, la pagina dietro si leggeva */
+/* 4.80: sul computer il menu resta stretto con i soli pianeti e si apre al passaggio del mouse (o con Tab) */
+@media (min-width:900px) and (hover:hover) and (pointer:fine){
+  .menu-sez{width:84px;overflow-x:hidden;transition:width 260ms var(--ease),background-color 260ms ease,box-shadow 260ms ease}
+  body.con-menu main:not(.login){margin-left:84px}
+  .menu-sez h3,.menu-sez button{white-space:nowrap;overflow:hidden;transition:opacity 200ms ease,color 200ms ease}
+  .menu-sez:not(:hover):not(:focus-within) h3{opacity:0}
+  .menu-sez:not(:hover):not(:focus-within) button{color:transparent}
+  .menu-sez:not(:hover):not(:focus-within) button .num{position:absolute;top:4px;left:38px;min-width:18px;height:18px;padding:0 5px;font-size:10.5px;line-height:18px;color:#0d0820}
+  .menu-sez:hover,.menu-sez:focus-within{width:220px;background:rgba(27,34,50,.97);box-shadow:24px 0 50px -24px rgba(0,0,0,.6)}
+}
+@media (min-width:900px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){.menu-sez,.menu-sez h3,.menu-sez button{transition:none}}
 .barra-pref>a span:last-child,.barra-pref>.cart span:last-child{-webkit-hyphens:auto;hyphens:auto}
 .giorno.intest h3,.giorno.intest p,.giorno.intest .ep{font:700 13px/1.3 var(--head);text-transform:uppercase;letter-spacing:.06em;color:#fff}
 .lg-riga{display:flex;flex-wrap:wrap;align-items:flex-start}

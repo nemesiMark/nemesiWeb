@@ -1206,3 +1206,6 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 
 ### 4.79 — 12/12/2026
 - **Info, API token sul computer**: la colonna «API token» (token e «Copia») sta al centro; «Monitoraggio attività» sta contro il bordo destro. Sul telefono non cambia niente.
+
+### 4.80 — 12/12/2026
+- **Menu laterale dell'area sul computer**: resta stretto, con i soli pianeti; si apre sopra la pagina quando passi con il mouse (o con Tab) e mostra i nomi. Il numero degli anime di oggi resta visibile sul pianeta. Sul telefono il menu non cambia.
