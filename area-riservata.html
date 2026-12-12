@@ -1105,8 +1105,8 @@ html,body{overflow-x:clip}/* sul telefono il pianeta in alto a destra faceva sco
   body.con-menu main:not(.login){margin-left:84px}
   .menu-sez h3,.menu-sez button{white-space:nowrap;overflow:hidden;transition:opacity 200ms ease,color 200ms ease}
   .menu-sez:not(:hover):not(:focus-within) h3{opacity:0}
-  .menu-sez:not(:hover):not(:focus-within) button{color:transparent}
-  .menu-sez:not(:hover):not(:focus-within) button .num{position:absolute;top:4px;left:38px;min-width:18px;height:18px;padding:0 5px;font-size:10.5px;line-height:18px;color:#0d0820}
+  .menu-sez:not(:hover):not(:focus-within) button{color:transparent;overflow:visible}/* 4.82: il pallino del numero non viene più tagliato dal bordo del tasto */
+  .menu-sez:not(:hover):not(:focus-within) button .num{position:absolute;top:3px;left:34px;min-width:18px;height:18px;padding:0 5px;font-size:10.5px;line-height:18px;color:#0d0820}
   .menu-sez:hover,.menu-sez:focus-within{width:220px;background:rgba(27,34,50,.97);box-shadow:24px 0 50px -24px rgba(0,0,0,.6)}
 }
 @media (min-width:900px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){.menu-sez,.menu-sez h3,.menu-sez button{transition:none}}

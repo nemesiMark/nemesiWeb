@@ -1214,3 +1214,6 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 - **Cambio di sezione più rapido**: un secondo dopo l'entrata l'area legge in silenzio anche le altre sezioni (Anime, Preferiti, Info, Comandi). Al primo cambio i contenuti ci sono già; prima arrivavano solo dopo il clic.
 - **Entrata più breve**: gli elementi salgono in meno di 0,7 secondi (prima quasi 2) e senza sfocatura, che pesava sul Mac.
 - `area-personale.js?v=29`, `area-effetti.js?v=4`.
+
+### 4.82 — 12/12/2026
+- **Menu stretto dell'area**: il numero degli anime di oggi si vede intero sull'angolo del pianeta; prima il bordo del tasto lo tagliava.
