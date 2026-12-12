@@ -1224,3 +1224,6 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 ### 4.84 — 12/12/2026
 - **Esci con conferma**: il tasto «Esci» apre una finestra «Vuoi uscire?» con «Annulla» ed «Esci»; prima l'uscita era immediata. Se la sessione scade, l'area esce da sola come prima.
 - `area-riservata.js?v=3`.
+
+### 4.85 — 12/12/2026
+- **Accesso all'area**: tolto l'elenco «Entra per:» sopra la password; restano logo, titolo e campi.
