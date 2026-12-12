@@ -1181,3 +1181,10 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 
 ### 4.76 — 12/12/2026
 - **Info, Accessi: email da un menu a tendina** con le tre email di Mark e «Altro». Con «Altro» compare il campo «Altra email», da scrivere a mano. Un accesso nuovo parte dalla prima email; un accesso con un'email diversa dalle tre si apre su «Altro». Nel file pubblico le email sono scritte al contrario e in base64. `area-personale.js?v=27`.
+
+### 4.77 — 12/12/2026
+- **Titoli e intestazioni più evidenti in tutta l'area riservata** (blocco CSS «4.77» in fondo allo stile di `area-riservata.html`):
+  - titoli di sezione (Progetti, Accessi, API token…): bianchi, più grandi, in grassetto, con una barretta verde accento a sinistra;
+  - sottotitoli dei gruppi (Siti, App, Giochi · numero): verde accento, in grassetto;
+  - intestazioni delle colonne (tabelle di Info, settimana degli Anime, tabella della Guida): bianche, in grassetto, su fondo verde leggero con una riga verde sotto; sul telefono le etichette delle righe sono verdi;
+  - categorie dei Preferiti, gruppi dei Tool, giorni degli Anime e titoli di «Testi e foto»: più chiari e in grassetto.
