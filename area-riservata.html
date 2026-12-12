@@ -350,6 +350,7 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
 /* ================= GUIDA ================= */
 .top .guida-btn{margin-left:auto;gap:6px}
 .top .guida-btn+.cambia-pw{margin-left:0}
+.top .guida-btn[hidden]+.cambia-pw{margin-left:auto}/* 4.83: senza Guida, Cambia password ed Esci restavano a sinistra */
 .guida-btn .q{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:2px;background:var(--acc);color:var(--acc-t);font:600 14px/1 var(--head)}
 .cambia-pw .corto{display:none}
 @media (max-width:480px){.cambia-pw .lungo{display:none}.cambia-pw .corto{display:inline}}
@@ -1122,7 +1123,7 @@ html,body{overflow-x:clip}/* sul telefono il pianeta in alto a destra faceva sco
 <header class="top">
   <div class="wrap">
     <button class="btn link apri-menu" type="button" id="apri-menu" aria-label="Menu" aria-controls="menu-sez" aria-expanded="false" hidden>☰</button>
-    <img src="images/logo/nemesi-web-barra.svg" alt="Nemesi Web" width="1997" height="343">
+    <img src="images/logo/nemesi-simbolo.svg" alt="Nemesi Web" width="1250" height="690"><!-- 4.83: solo il simbolo, senza la scritta -->
     <span class="t">Area riservata</span>
     <button class="btn link guida-btn" type="button" id="apri-guida" aria-label="Guida" hidden><span class="q" aria-hidden="true">?</span><span class="g-lungo">Guida</span></button>
     <button class="btn link cambia-pw" type="button" id="apri-pw" hidden><span class="lungo">Cambia password</span><span class="corto">Password</span></button>

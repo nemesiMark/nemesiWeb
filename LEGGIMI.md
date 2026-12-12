@@ -1217,3 +1217,6 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 
 ### 4.82 — 12/12/2026
 - **Menu stretto dell'area**: il numero degli anime di oggi si vede intero sull'angolo del pianeta; prima il bordo del tasto lo tagliava.
+
+### 4.83 — 12/12/2026
+- **Barra in alto dell'area**: a sinistra c'è solo il simbolo del logo, senza la scritta «nemesi web». «Cambia password» ed «Esci» stanno sempre contro il bordo destro; prima, nelle sezioni senza «Guida», restavano accanto ad «Area riservata».
