@@ -1094,6 +1094,14 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .giorno.intest{background:rgba(205,253,103,.1);border-bottom:1px solid rgba(205,253,103,.38)}
 .giorno.intest p{font-weight:700;color:#fff}
 .pg-tab td::before{font-weight:700;color:var(--acc)}
+/* 4.78: revisione dell'area (richiesta di Mark) */
+html,body{overflow-x:clip}/* sul telefono il pianeta in alto a destra faceva scorrere la pagina di lato */
+@media (max-width:899px){.menu-sez{background:rgba(27,34,50,.97)}}/* menu del telefono: prima quasi trasparente, la pagina dietro si leggeva */
+.barra-pref>a span:last-child,.barra-pref>.cart span:last-child{-webkit-hyphens:auto;hyphens:auto}
+.giorno.intest h3,.giorno.intest p,.giorno.intest .ep{font:700 13px/1.3 var(--head);text-transform:uppercase;letter-spacing:.06em;color:#fff}
+.lg-riga{display:flex;flex-wrap:wrap;align-items:flex-start}
+#vista-lavori .nota-pw{font-size:14.5px;line-height:1.5;color:#d0d7e3}
+@media (max-width:600px){.ac-filtri{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding:2px 16px 6px 0;margin-bottom:10px}.ac-filtri::-webkit-scrollbar{display:none}.ac-filtri .tab{flex:none}}/* filtro del login in una riga che scorre */
 </style>
 </head>
 <body>
@@ -1294,9 +1302,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
       <h1>Info</h1>
       <textarea id="no-cerca" placeholder="Cerca" aria-label="Cerca in note, progetti, accessi e API token" autocomplete="off" class="campo1" spellcheck="false" rows="1" wrap="off"></textarea>
       <button class="btn pri" type="button" id="no-nuova">+ Nota</button>
-      <button class="btn" type="button" id="pg-nuovo">+ Progetto</button>
-      <button class="btn" type="button" id="ac-nuovo">+ Accesso</button>
-      <button class="btn" type="button" id="tk-nuovo">+ API token</button>
+      <button class="btn pri" type="button" id="pg-nuovo" hidden>+ Progetto</button>
+      <button class="btn pri" type="button" id="ac-nuovo" hidden>+ Accesso</button>
+      <button class="btn pri" type="button" id="tk-nuovo" hidden>+ API token</button>
     </div>
     <!-- 4.57: un filtro per tutto; 4.75: una scelta sola (note, siti, app, giochi, accessi, API token), di base Note -->
     <div class="pg-filtri no-filtri" role="group" aria-label="Mostra">
@@ -1718,9 +1726,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 </dialog>
 
 <script src="js/vendor/sortable/Sortable.min.js"></script>
-<script src="js/area-riservata.js?v=1"></script>
+<script src="js/area-riservata.js?v=2"></script>
 
-<script src="js/area-personale.js?v=27"></script>
+<script src="js/area-personale.js?v=28"></script>
 <script src="js/area-effetti.js?v=3"></script>
 </body>
 </html>

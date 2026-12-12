@@ -1188,3 +1188,18 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - sottotitoli dei gruppi (Siti, App, Giochi · numero): verde accento, in grassetto;
   - intestazioni delle colonne (tabelle di Info, settimana degli Anime, tabella della Guida): bianche, in grassetto, su fondo verde leggero con una riga verde sotto; sul telefono le etichette delle righe sono verdi;
   - categorie dei Preferiti, gruppi dei Tool, giorni degli Anime e titoli di «Testi e foto»: più chiari e in grassetto.
+
+### 4.78 — 12/12/2026
+Revisione di grafica e funzioni dell'area riservata, con schermate di prova (computer 1440×900 e telefono 390×844, dati finti, nessun errore in console).
+- **Telefono, pagina che scorreva di lato**: il pianeta in alto a destra usciva di 24 px. Ora `html,body{overflow-x:clip}`.
+- **Telefono, menu delle sezioni**: era quasi trasparente e la pagina dietro si leggeva. Ora ha un fondo scuro pieno.
+- **Info, solo il «+» di quello che si vede**: «+ Nota», «+ Progetto» (Siti, App, Giochi), «+ Accesso» o «+ API token», sempre verde. Prima c'erano sempre tutti e quattro (due righe sul telefono).
+- **Info, progetto salvato in un altro gruppo**: il filtro passa a quel gruppo, così il progetto si vede subito.
+- **Info, Progetti**: gli indirizzi nelle celle (https://…, github.com/…, sito.it) sono link; il clic sul link apre il sito, il clic sul resto della riga apre la scheda.
+- **Info, Accessi sul telefono**: i modi di accesso (Google, Password…) stanno in fila nella loro colonna; prima il secondo finiva sotto l'etichetta. Il filtro del login è una riga sola che scorre di lato.
+- **Preferiti sul telefono**: i nomi lunghi vanno a capo con il trattino («Crunchy-roll»), non più a metà parola senza segno.
+- **Anime, Settimana**: le intestazioni (Giorno, Anime, Episodi, Ora) hanno tutte la stessa misura e lo stesso colore.
+- **Testi e foto**: le spiegazioni sotto i titoli delle sezioni sono più grandi e più chiare.
+- **Salva fermo mentre salva** in link, cartelle e categorie dei Preferiti: un doppio clic creava due link uguali.
+- **Messaggio di errore giusto**: se una sezione non si carica dice «Non caricato, riprova»; prima diceva «Non salvato».
+- `area-personale.js?v=28`, `area-riservata.js?v=2`.

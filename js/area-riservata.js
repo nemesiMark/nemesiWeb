@@ -58,7 +58,7 @@
       body: corpo === undefined ? undefined : JSON.stringify(corpo)
     }).then(function (r) {
       if (r.status === 401) { esci(); throw new Error('Accesso scaduto, entra di nuovo'); }
-      if (!r.ok) throw new Error('Non salvato, riprova (' + r.status + ')');
+      if (!r.ok) throw new Error((metodo && metodo !== 'GET' ? 'Non salvato' : 'Non caricato') + ', riprova (' + r.status + ')'); // 4.78: prima diceva «Non salvato» anche quando non riusciva a leggere
       return r.status === 204 ? null : r.json().catch(function () { return null; });
     }, function () { throw new Error('Nessuna connessione, riprova'); });
   }

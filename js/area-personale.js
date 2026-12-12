@@ -86,6 +86,11 @@
     if (document.body.classList.contains('menu-aperto') && !e.target.closest('#menu-sez,#apri-menu')) chiudiMenu();
   });
 
+  // 4.78: tasto Salva fermo mentre salva (un doppio clic creava due link uguali)
+  function salvando(f, p) {
+    var b = f.querySelector('[type=submit]'); b.disabled = true;
+    return p.then(function (x) { b.disabled = false; return x; }, function (e) { b.disabled = false; throw e; });
+  }
   // due tocchi per eliminare (come nel resto dell'area)
   function dueTocchi(btn, fai) {
     btn.classList.remove('conf'); btn.textContent = 'Elimina';
@@ -573,7 +578,7 @@
     if (!nome) { $('pr-err').textContent = 'Scrivi un nome'; $('pr-nome').focus(); return; }
     var o = { url: url, nome: nome, cartella_id: $('pr-cart').value || null, categoria_id: $('pr-categ').value || null };
     if (!apertoP || (apertoP.categoria_id || null) !== o.categoria_id) o.ordine = maxOrdine(); // in una categoria nuova va in fondo
-    var fatto = apertoP ? sb('/rest/v1/preferiti?id=eq.' + apertoP.id, 'PATCH', o, { Prefer: 'return=representation' }) : sb('/rest/v1/preferiti', 'POST', o, { Prefer: 'return=representation' });
+    var fatto = salvando(this, apertoP ? sb('/rest/v1/preferiti?id=eq.' + apertoP.id, 'PATCH', o, { Prefer: 'return=representation' }) : sb('/rest/v1/preferiti', 'POST', o, { Prefer: 'return=representation' }));
     fatto.then(function (d) {
       var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
       if (apertoP) Object.assign(apertoP, r); else pref.push(r);
@@ -606,7 +611,7 @@
     if (!nome) { $('ca-err').textContent = 'Scrivi un nome'; $('ca-nome').focus(); return; }
     var o = { nome: nome, categoria_id: $('ca-categ').value || null };
     if (!apertaC || (apertaC.categoria_id || null) !== o.categoria_id) o.ordine = maxOrdine();
-    var fatto = apertaC ? sb('/rest/v1/cartelle?id=eq.' + apertaC.id, 'PATCH', o, { Prefer: 'return=representation' }) : sb('/rest/v1/cartelle', 'POST', o, { Prefer: 'return=representation' });
+    var fatto = salvando(this, apertaC ? sb('/rest/v1/cartelle?id=eq.' + apertaC.id, 'PATCH', o, { Prefer: 'return=representation' }) : sb('/rest/v1/cartelle', 'POST', o, { Prefer: 'return=representation' }));
     fatto.then(function (d) {
       var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
       if (apertaC) Object.assign(apertaC, r); else cartelle.push(r);
@@ -638,7 +643,7 @@
     if (!nome) { $('ct-err').textContent = 'Scrivi un nome'; $('ct-nome').focus(); return; }
     var o = { nome: nome };
     if (!apertaK) o.ordine = categorie.reduce(function (m, c) { return Math.max(m, c.ordine + 1); }, 0);
-    var fatto = apertaK ? sb('/rest/v1/categorie?id=eq.' + apertaK.id, 'PATCH', o, { Prefer: 'return=representation' }) : sb('/rest/v1/categorie', 'POST', o, { Prefer: 'return=representation' });
+    var fatto = salvando(this, apertaK ? sb('/rest/v1/categorie?id=eq.' + apertaK.id, 'PATCH', o, { Prefer: 'return=representation' }) : sb('/rest/v1/categorie', 'POST', o, { Prefer: 'return=representation' }));
     fatto.then(function (d) {
       var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
       if (apertaK) Object.assign(apertaK, r); else categorie.push(r);
@@ -738,6 +743,9 @@
     [].forEach.call(document.querySelectorAll('.no-filtri .tab'), function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.f === filtroN));
     });
+    // 4.78: in alto solo il «+» di quello che si vede
+    $('no-nuova').hidden = filtroN !== 'note'; $('pg-nuovo').hidden = !gruppiScelti().length;
+    $('ac-nuovo').hidden = filtroN !== 'accessi'; $('tk-nuovo').hidden = filtroN !== 'token';
     disegnaNote(); disegnaProgetti(); disegnaAccessi(); disegnaToken();
   }
   [].forEach.call(document.querySelectorAll('.no-filtri .tab'), function (b) {
@@ -752,6 +760,18 @@
   }
   function ordinaProgetti() { progetti.sort(function (a, b) { return a.nome.localeCompare(b.nome, 'it', { sensitivity: 'base' }); }); }
   function cellaP(v, q, l) { return '<td data-l="' + l + '">' + (v ? evidenzia(v, q) : '<span class="no">—</span>') + '</td>'; }
+  /* 4.78: nei progetti gli indirizzi (https://…, github.com/…, sito.it) diventano link; il resto resta testo */
+  function conLink(t, q) {
+    var re = /https?:\/\/[^\s<>"'()]+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>"'()]*)?/gi, h = '', i = 0, m;
+    while ((m = re.exec(t))) {
+      var u = m[0].replace(/[.,;:]+$/, ''), prima = t.charAt(m.index - 1);
+      if (prima === '@' || /[\w.-]/.test(prima)) continue; // parte di un'email o di una parola
+      h += evidenzia(t.slice(i, m.index), q) + '<a href="' + esc(/^https?:/i.test(u) ? u : 'https://' + u) + '" target="_blank" rel="noopener noreferrer">' + evidenzia(u, q) + '</a>';
+      i = m.index + u.length; re.lastIndex = i;
+    }
+    return h + evidenzia(t.slice(i), q);
+  }
+  function cellaL(v, q, l) { return '<td data-l="' + l + '">' + (v ? conLink(v, q) : '<span class="no">—</span>') + '</td>'; }
   function disegnaProgetti() {
     $('blocco-progetti').hidden = !mostra('progetti');
     var q = $('no-cerca').value.trim(), ql = q.toLowerCase(), gs = gruppiScelti();
@@ -769,14 +789,11 @@
         '<th>Progetto</th><th>Repo GitHub</th><th>Online / deploy</th><th>Database</th><th>Altri servizi</th></tr></thead><tbody>' +
         r.map(function (p) {
           return '<tr tabindex="0" data-id="' + p.id + '">' + '<td>' + evidenzia(p.nome, q) + '</td>' +
-            (p.repo ? cellaP(p.repo, q, 'Repo') : '<td data-l="Repo"><span class="no">Nessun repo</span></td>') +
-            cellaP(p.online, q, 'Online') + cellaP(p.db, q, 'Database') + cellaP(p.servizi, q, 'Altro') + '</tr>';
+            (p.repo ? cellaL(p.repo, q, 'Repo') : '<td data-l="Repo"><span class="no">Nessun repo</span></td>') +
+            cellaL(p.online, q, 'Online') + cellaL(p.db, q, 'Database') + cellaL(p.servizi, q, 'Altro') + '</tr>';
         }).join('') + '</tbody></table></section>';
     }).join('');
-    [].forEach.call($('pg-lista').querySelectorAll('tr[data-id]'), function (tr) {
-      tr.onclick = function () { apriProgetto(tr.dataset.id); };
-      tr.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apriProgetto(tr.dataset.id); } };
-    });
+    righeCliccabili($('pg-lista'), apriProgetto); // il clic su un link apre il link, non la scheda
   }
   $('no-cerca').addEventListener('input', disegnaProgetti);
 
@@ -820,7 +837,8 @@
     fatto.then(function (d) {
       var r = d && d[0]; if (!r) throw new Error('Non salvato, riprova');
       if (apertoPg) Object.assign(apertoPg, r); else progetti.push(r);
-      ordinaProgetti(); dPg.close(); disegnaProgetti(); stato($('no-stato'), 'ok', 'Salvato');
+      ordinaProgetti(); dPg.close(); stato($('no-stato'), 'ok', 'Salvato');
+      if (r.gruppo !== filtroN) { filtroN = r.gruppo; mem.set('filtro-info', filtroN); disegnaTutto(); } else disegnaProgetti(); // 4.78: si vede subito dove è finito
     }).catch(function (er) { $('pg-err').textContent = er.message; })
       .then(function () { $('pg-salva').disabled = false; });
   };
@@ -862,7 +880,7 @@
       l.map(function (a) {
         return '<tr tabindex="0" data-id="' + a.id + '">' + (a.titolo ? '<td>' + evidenzia(a.titolo, q) + '</td>' : '<td class="vuota"><span class="no">—</span></td>') +
           '<td data-l="Email">' + evidenzia(a.email, q) + '</td>' +
-          '<td data-l="Login">' + ((a.login || []).length ? a.login.map(badge).join('') : '<span class="no">—</span>') + '</td>' +
+          '<td data-l="Login">' + ((a.login || []).length ? '<span class="lg-riga">' + a.login.map(badge).join('') + '</span>' : '<span class="no">—</span>') + '</td>' +
           cellaP(a.progetti, q, 'Progetti') + cellaP(a.note, q, 'Note') + '</tr>';
       }).join('') + '</tbody></table>';
     righeCliccabili($('ac-lista'), apriAccesso);
