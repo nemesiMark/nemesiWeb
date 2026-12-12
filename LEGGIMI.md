@@ -676,6 +676,11 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
   - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
   - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
 
+### 4.71 — 12/12/2026
+- **Area più chiara e più leggibile** (richiesta di Mark, «troppo scuro»): resta il tema spazio, ma lo sfondo passa da quasi nero (`#04060c`) a grigio-blu (`#1b2232`). Riquadri, tabelle, quadrati dei Preferiti, note, comandi, finestre e menu a tendina sono più chiari.
+- Testi grigi più chiari (per esempio `#8c95a9` → `#bcc5d6`, `#c9d0de` → `#e6eaf2`) e testi più grandi: tabelle di Note e Accessi 16 px, settimana degli Anime 17 px, testo delle note 16 px, etichette dei login 13,5 px.
+- Regole nuove in fondo allo stile di `area-riservata.html` (blocco «4.71»).
+
 ### 4.70 — 12/12/2026
 - **Preferiti: «+ Link» e «Modifica» aprivano la scheda «Nuovo progetto»** (segnalato da Mark). Causa: in `js/area-personale.js` le variabili della scheda dei link (`dP`, `apertoP`) avevano lo stesso nome di quelle dei Progetti, che le sovrascrivevano. Ora i Progetti usano `dPg` e `apertoPg`.
 - Stesso errore negli Anime: «+ Anime» e il clic su un anime aprivano la scheda degli Accessi (`dA` doppia). Ora gli Accessi usano `dAc`. Controllato con uno script: nel file non ci sono altri nomi doppi.
