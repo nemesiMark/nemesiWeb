@@ -1427,7 +1427,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   <form id="f-accesso" method="dialog" novalidate>
     <h2 id="ac-t">Nuovo accesso</h2>
     <div class="campo"><label for="ac-tit">Titolo <span class="facolt">(facoltativo)</span></label><textarea id="ac-tit" maxlength="200" autocomplete="off" placeholder="Es. Account Google di lavoro" class="campo1" spellcheck="false" rows="1" wrap="off"></textarea></div>
-    <div class="campo"><label for="ac-ind">E&#8203;mail</label><textarea id="ac-ind" maxlength="320" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Es. nome@gmail.com" aria-label="Email" class="campo1" rows="1" wrap="off"></textarea></div>
+    <div class="campo"><label for="ac-scelta">E&#8203;mail</label><select id="ac-scelta"></select></div>
+    <div class="campo" id="ac-ind-c" hidden><label for="ac-ind">Altra e&#8203;mail</label><textarea id="ac-ind" maxlength="320" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Es. nome@gmail.com" aria-label="Email" class="campo1" rows="1" wrap="off"></textarea></div>
     <div class="campo"><span class="etichetta" id="ac-login-l">Login <span class="facolt">(anche più di uno)</span></span>
       <div class="pg-gruppo ac-login" role="group" aria-labelledby="ac-login-l" id="ac-login"></div>
     </div>
@@ -1707,7 +1708,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <script src="js/vendor/sortable/Sortable.min.js"></script>
 <script src="js/area-riservata.js?v=1"></script>
 
-<script src="js/area-personale.js?v=26"></script>
+<script src="js/area-personale.js?v=27"></script>
 <script src="js/area-effetti.js?v=3"></script>
 </body>
 </html>

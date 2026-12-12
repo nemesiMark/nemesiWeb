@@ -1178,3 +1178,6 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 ### 4.75 — 12/12/2026
 - **Area riservata, la sezione Note si chiama Info** (menu, titolo e riassunto della pagina d'ingresso).
 - **Filtro di Info a scelta singola**: tolto «Tutto», si sceglie una voce sola fra Note, Siti, App, Giochi, Accessi e API token. Di base è scelta Note. La scelta resta nel browser (chiave nuova `filtro-info`). `area-personale.js?v=26`.
+
+### 4.76 — 12/12/2026
+- **Info, Accessi: email da un menu a tendina** con le tre email di Mark e «Altro». Con «Altro» compare il campo «Altra email», da scrivere a mano. Un accesso nuovo parte dalla prima email; un accesso con un'email diversa dalle tre si apre su «Altro». Nel file pubblico le email sono scritte al contrario e in base64. `area-personale.js?v=27`.

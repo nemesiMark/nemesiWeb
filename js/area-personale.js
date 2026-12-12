@@ -885,7 +885,7 @@
     apertoA = id ? accessi.filter(function (a) { return a.id === id; })[0] : null;
     $('ac-t').textContent = apertoA ? apertoA.titolo || apertoA.email : 'Nuovo accesso';
     $('ac-tit').value = apertoA && apertoA.titolo || ''; $('ac-note').value = apertoA && apertoA.note || '';
-    $('ac-ind').value = apertoA ? apertoA.email : ''; $('ac-progetti').value = apertoA && apertoA.progetti || '';
+    mettiEmail(apertoA ? apertoA.email : ''); $('ac-progetti').value = apertoA && apertoA.progetti || '';
     var sc = apertoA ? apertoA.login || [] : (filtroL ? [filtroL] : []);
     [].forEach.call($('ac-login').querySelectorAll('.tab'), function (b) { b.setAttribute('aria-pressed', String(sc.indexOf(b.dataset.l) >= 0)); });
     $('ac-err').textContent = ''; $('ac-elimina').hidden = !apertoA;
@@ -896,11 +896,22 @@
     });
     dAc.showModal(); $('ac-tit').focus();
   }
+  /* 4.76: email a scelta fra le tre di Mark o «Altro» (si scrive a mano). Scritte al contrario e in base64,
+     così chi legge il file pubblico non le trova come indirizzi. */
+  var EMAIL_AC = ['bW9jLmxpYW1nQGtyYW0uaXNlbWVu', 'bW9jLmxpYW1nQGFpbGljLm9pbm90bmFjcmFt', 'bW9jLmxpYW1nQDEwa3Jvd2VjaXRvbg=='].map(function (x) { return atob(x).split('').reverse().join(''); });
+  $('ac-scelta').innerHTML = EMAIL_AC.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('') + '<option value="">Altro</option>';
+  function sceltaEmail() { var altro = !$('ac-scelta').value; $('ac-ind-c').hidden = !altro; return altro; }
+  $('ac-scelta').onchange = function () { if (sceltaEmail()) $('ac-ind').focus(); };
+  function mettiEmail(m) {
+    var nota = EMAIL_AC.indexOf(m) >= 0;
+    $('ac-scelta').value = nota ? m : (m ? '' : EMAIL_AC[0]); $('ac-ind').value = nota ? '' : m; sceltaEmail();
+  }
+  function leggiEmail() { return $('ac-scelta').value || $('ac-ind').value.trim(); }
   $('ac-nuovo').onclick = function () { apriAccesso(null); };
   $('ac-annulla').onclick = function () { dAc.close(); };
   $('f-accesso').onsubmit = function (e) {
     e.preventDefault();
-    var o = { titolo: $('ac-tit').value.trim() || null, email: $('ac-ind').value.trim(), login: loginScelti(), progetti: $('ac-progetti').value.trim() || null, note: $('ac-note').value.trim() || null };
+    var o = { titolo: $('ac-tit').value.trim() || null, email: leggiEmail(), login: loginScelti(), progetti: $('ac-progetti').value.trim() || null, note: $('ac-note').value.trim() || null };
     if (!o.email) { $('ac-err').textContent = 'Scrivi l’email dell’account'; $('ac-ind').focus(); return; }
     if (apertoA && o.titolo === (apertoA.titolo || null) && o.note === (apertoA.note || null) && o.email === apertoA.email && o.progetti === apertoA.progetti && o.login.join() === (apertoA.login || []).join()) { dAc.close(); return; }
     $('ac-salva').disabled = true;
