@@ -1171,3 +1171,6 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 
 ### 4.73 — 12/12/2026
 - **Tabella API token più ordinata**: colonne a 32% (Titolo), 30% (API token) e il resto per il monitoraggio; il token e «Copia» stanno sulla stessa riga (`.tk-cella`), righe centrate in altezza e più ariose sul computer.
+
+### 4.74 — 12/12/2026
+- **Preferiti, icone di Streaming Community e Fctv33**: Google dava solo il globo grigio. Ora le icone vere sono in `images/preferiti/` (`streamingcommunity.svg`: logo bianco su cerchio nero; `fctv33.svg`: esagono bianco), prese dai siti. Si riconoscono dall'indirizzo (`streaming-community`, `fctv33`), così restano anche quando il dominio cambia. `area-personale.js?v=25`.

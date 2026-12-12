@@ -392,7 +392,8 @@
   // icone vere dei lavori di Mark (le pagine su github.io e sul Mac non hanno un'icona che Google conosca)
   var ICONE = [[/github\.io\/olimp|\/Sites\/olimp\//i, 'olimp.svg'], [/github\.io\/rainink|\/Sites\/rainInk\//i, 'rainink.svg'],
     [/\/Sites\/nemesiWeb(-film)?\/|^https?:\/\/(www\.)?nemesiweb\.it/i, '../logo/icona.svg'], [/\/excel\//i, 'excel.svg'], [/\/metalgear\//i, 'metalgear.svg'],
-    [/\/radente\//i, 'radente.svg'], [/\/turni\//i, 'turni.png'], [/\/word\//i, 'word.svg?v=2'], [/flow\.google\.com|labs\.google\/fx\/tools\/flow/i, 'flow.png']];
+    [/\/radente\//i, 'radente.svg'], [/\/turni\//i, 'turni.png'], [/\/word\//i, 'word.svg?v=2'], [/flow\.google\.com|labs\.google\/fx\/tools\/flow/i, 'flow.png'],
+    [/streaming-?community/i, 'streamingcommunity.svg'], [/fctv33/i, 'fctv33.svg']]; // 4.74: Google non ha le loro icone (il dominio cambia spesso)
   function icona(p) { // icona del sito (dal servizio di Google); se non arriva, l'iniziale
     var h = host(p.url), iniz = esc(p.nome.charAt(0).toUpperCase()).replace(/'/g, '');
     var mia = ICONE.filter(function (x) { return x[0].test(p.url); })[0];
