@@ -41,6 +41,7 @@ Da `file://` le texture non si caricano. Node in `~/.local/lib/node/bin`, puppet
 - Ogni modifica → nuova versione in fondo a `LEGGIMI.md` (`### x.y — gg/mm/aaaa`, numero dopo l'ultimo): leggi solo la fine del file.
 - Prima di ogni commit: `python3 scripts/genera_contenuti.py --check` (deve passare) e niente file di prova `_*.html`. Ramo `origin main`.
 - Pagina HTML nuova (regola di `sites/CLAUDE.md`): scheda in `PAGINE` e `ORDINE_PRIMA` di `js/area-riservata.js`, `data-testo`/`data-slot`, voci nei JSON e su Supabase (pagina = nome del file), video se ne ha.
+- Ogni tabella nuova con dati personali ha nella sua migrazione la regola restrittiva «serve il codice» (`privato.codice_ok()`, modello: `20261215120000_codice_tabelle_nuove.sql`).
 - Rispettare `prefers-reduced-motion` (niente video né salti, solo stacchi).
 - L'area non segue più alla lettera il modello ar 1.0 della skill `area-ris` (servizio su Vercel + Supabase, sezioni personali in più): la regola «prima nel modello, poi nel sito» di `sites/CLAUDE.md` vale per le parti comuni.
 

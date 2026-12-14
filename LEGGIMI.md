@@ -1256,3 +1256,6 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 
 ### 4.91 — 15/12/2026
 - «Indietro» resta fermo in cima al pannello mentre si scorre (prima usciva dalla vista); sfondo del tasto più pieno. Non provato nel browser.
+
+### 4.92 — 15/12/2026
+- Preparata la migrazione che chiede il codice di Google Authenticator anche per `comandi`, `comandi_chiave`, `progetti`, `accessi`, `api_token` e `categorie`. Applicata su Supabase: le 13 tabelle hanno la regola. Non provata con un accesso vero.
