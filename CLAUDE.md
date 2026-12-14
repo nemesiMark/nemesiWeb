@@ -45,6 +45,9 @@ Da `file://` le texture non si caricano. Node in `~/.local/lib/node/bin`, puppet
 - L'area non segue più alla lettera il modello ar 1.0 della skill `area-ris` (servizio su Vercel + Supabase, sezioni personali in più): la regola «prima nel modello, poi nel sito» di `sites/CLAUDE.md` vale per le parti comuni.
 
 ## In sospeso
+- **Lava**: pianeta dell'area riservata molto più realistico.
+- **Pianeti**: rifare la grafica, ora sembrano palle.
+- **Interazione**: al clic su un mondo serve più di un pannello, con un effetto forte al primo sguardo.
 - **Sicurezza**: la CSP è in sola osservazione dal 07/12/2026 (4.05). Da fine dicembre 2026: leggere nei log di Vercel le segnalazioni «csp» e, se pulite, passare da `Content-Security-Policy-Report-Only` a `Content-Security-Policy`. HSTS sui sottodomini sconsigliato (Aruba).
 - **Da far provare a Mark**: elenco in `NOTE-TECNICHE.md`, sezione «Da far provare a Mark».
 - **Resend**: verificare `nemesiweb.it` (chiave con accesso completo + record DNS su Aruba), poi mittente `noreply@nemesiweb.it` in `supabase/config.jsonc` (`supabase config push`) e `MITTENTE` su Vercel.
