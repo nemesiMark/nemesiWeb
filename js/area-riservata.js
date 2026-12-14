@@ -777,10 +777,12 @@
   // r = larghezza / altezza come si vede sul computer; nota = cosa cambia sul telefono
   var FORME = {
     larga: { r: 16 / 9, nome: 'orizzontale 16:9', w: 1600, h: 900, nota: 'Nel sito la foto si vede intera sulla faccia della lastra 3D: tieni tutto quello che conta dentro il riquadro.' },
-    ritratto: { r: 4 / 5, nome: 'verticale 4:5', w: 800, h: 1000, nota: 'Nel sito la foto si vede intera, piccola, accanto al testo della Bio: meglio un ritratto con il viso al centro.' }
+    // Bio e Studio (dalla 4.87): come nel sito, 2:1 sul computer e 16:10 sul telefono (CSS .ritratto e .foto-studio di index.html)
+    ritratto: { r: 2, nome: 'orizzontale 2:1', w: 1800, h: 900, nota: 'Sul computer la foto si vede larga, con la frase della Bio sopra la parte in basso a sinistra: tieni il viso al centro o a destra. Sul telefono si vede in 16:10, un po\' tagliata ai lati.' },
+    studio: { r: 2, nome: 'orizzontale 2:1', w: 1600, h: 800, nota: 'Sul computer la foto si vede larga; sul telefono si vede in 16:10, un po\' tagliata ai lati: tieni quello che conta al centro.' }
   };
-  // le sei foto dei lavori hanno tutte la stessa forma; la foto della Bio (dalla 3.66) è un ritratto verticale
-  function formaDi(id) { return id === 'bio-foto' ? FORME.ritratto : FORME.larga; }
+  // le foto dei lavori hanno tutte la stessa forma; Bio e Studio hanno la loro
+  function formaDi(id) { return id === 'bio-foto' ? FORME.ritratto : id === 'studio-foto' ? FORME.studio : FORME.larga; }
   function sagoma(r) { var w = r >= 1 ? 26 : Math.round(26 * r), h = r >= 1 ? Math.round(26 / r) : 26; return '<span class="sagoma" aria-hidden="true"><i style="width:' + w + 'px;height:' + h + 'px"></i></span>'; }
   function mostraRequisiti(box, anteprima, f) {
     box.innerHTML = sagoma(f.r) + '<span><b>Misura giusta: ' + f.w + ' × ' + f.h + ' pixel</b> (' + f.nome + '), in formato JPG/JPEG o PNG, fino a ' + MAX_MB + ' MB. Se la tua foto ha un\'altra misura puoi farla adattare in automatico.' +

@@ -1236,3 +1236,10 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
   - `/api/csp`: corpo al massimo 16 KB, solo segnalazioni vere (altrimenti 400), al massimo 30 al minuto per indirizzo;
   - intestazioni nuove: `Cross-Origin-Resource-Policy: same-site`, `X-Permitted-Cross-Domain-Policies: none`.
 - Non cambiati: CSP ancora in sola osservazione (si attiva dopo la lettura dei log, vedi CLAUDE.md); cartella `foto` di Storage pubblica, perché contiene solo le foto del sito (mai foto riservate lì).
+
+### 4.87 — 14/12/2026
+- **Area riservata, forma delle foto di Bio e Studio** (richiesta di Mark): ora è quella del sito, 2:1 sul computer e 16:10 sul telefono. Prima l'area chiedeva per la Bio una foto verticale 4:5 (800×1000), rimasta dalla sagoma della 3.66: una foto nuova sarebbe stata ritagliata male. Anche Studio chiedeva 16:9 invece di 2:1.
+- Misure giuste: Bio 1800×900, Studio 1600×800 (`FORME.ritratto` e `FORME.studio` in `js/area-riservata.js`). Le note della finestra dicono che sul telefono la foto si vede un po' tagliata ai lati.
+- Guida, tabella «Foto: formati e misure»: Bio corretta, Studio aggiunta.
+- Le foto di oggi e le pagine del sito non cambiano.
+- `area-riservata.js?v=4`.
