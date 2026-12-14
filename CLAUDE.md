@@ -1,18 +1,21 @@
 # Nemesi — sito personale di Mark (web designer)
 
 ## Cos'è
-Portfolio di Nemesi Web, lo studio di Mark: **una pagina sola che non scorre, i «mondi»** (`index.html` + `mondi/mondi.js`, Three.js r147). Si apre con l'entrata della camera (il video dell'apertura è spento, i file restano: `VIDEO = true` in `js/avvio.js`). Al centro il mondo Nemesi, collegato da linee al neon a Bio, Portfolio (quattro lavori: due siti e due giochi), Studio (Terra con Bologna e Google Maps), Tool (icone 3D di VS Code, GitHub, Vercel, Supabase, Cloudflare, Netlify), Contatti (modulo che arriva per email con Resend) e Area riservata (pianeta di lava → `area-riservata.html`). Nomi dei mondi in 3D (marmo bianco, da Blender). Clic su mondo, nome o barra → la camera vola e si apre il pannello; «Indietro», Esc o il logo riportano al centro; il blocco si gira con la «manina». Lo switch «Game» (solo sul computer: dalla 4.54 sugli schermi a tocco non c'è) accende il **Game Mode** (`mondi/gioco.js`): un personaggio originale (mai Iron Man, è protetto; dalla 4.51 androide femminile bianco uguale alle foto di Mark, da `mondi/blender/androide.py` con `androide_forma.py` e `androide_mesh.py`; fiamme rosse) vola, atterra, cammina, raccoglie 21 frammenti; switch «Manuale / Auto» per il volo automatico. Sul computer, in volo e a terra (dalla 4.53), F o clic spara il laser: il mondo colpito si frantuma e si ricompone (dalla 4.41). Accento `#CDFD67` (variabili ancora `--arancio*`). Niente sezioni nuove senza richiesta.
-
-Il vecchio sito «film» (fino alla 3.54) è solo in locale in `~/Documents/work/archivio/nemesiWeb-film`.
+Portfolio di Nemesi Web, lo studio di Mark: **una pagina sola che non scorre, i «mondi»** (`index.html` + `mondi/mondi.js`, Three.js r147). Niente sezioni nuove senza richiesta.
+- Apertura: entrata della camera. Il video dell'apertura è spento, ma i file restano (`VIDEO = true` in `js/avvio.js`).
+- Mondi: al centro Nemesi, collegato da linee al neon a Bio, Portfolio (due siti e due giochi), Studio (Terra con Bologna e Google Maps), Tool (icone 3D), Contatti (modulo via Resend) e Area riservata (pianeta di lava → `area-riservata.html`). Nomi in 3D di marmo bianco, da Blender.
+- Comandi: clic su mondo, nome o barra → la camera vola e si apre il pannello; «Indietro», Esc o il logo riportano al centro; la «manina» gira il blocco.
+- **Game Mode** (`mondi/gioco.js`, switch «Game», solo sul computer): un androide femminile bianco originale (mai Iron Man; da `mondi/blender/androide*.py`, fiamme rosse) vola, atterra, cammina e raccoglie 21 frammenti. Switch «Manuale / Auto» per il volo automatico. F o clic spara il laser: il mondo colpito si frantuma e si ricompone.
+- Accento `#CDFD67` (le variabili si chiamano ancora `--arancio*`).
 
 **Prima di toccare i mondi, l'apertura, il gioco o il logo leggi `NOTE-TECNICHE.md`.**
 
-Lavori: Rain Ink `~/Documents/work/sites/rainInk`, Olimp `~/Documents/work/sites/olimp`, app e giochi `~/Documents/work/apps`; online su `nemesimark.github.io/<repo>/`.
+Il vecchio sito «film» (fino alla 3.54) è solo in locale in `~/Documents/work/archivio/nemesiWeb-film`. I lavori del Portfolio stanno in `~/Documents/work/sites/` e `~/Documents/work/apps/`.
 
 ## Dove sta online
 - Repo https://github.com/nemesiMark/nemesiWeb (`main`). **nemesiweb.it è su Vercel + Supabase** (DNS su Aruba; `www` rimanda a https://nemesiweb.it). Progetto Vercel `nemesiweb` (team `nemesiweb`, CLI `~/.local/lib/node/bin/vercel`): pubblica a ogni push su `main` e dopo ogni salvataggio dell'area (Deploy Hook).
 - Vercel: `vercel.json` + `scripts/build_vercel.py` (testi e foto da Supabase, `genera_contenuti.py`, Word ed Excel dai repository privati in `/app/word/` e `/app/excel/`); `api/area/[azione].mjs` (area), `api/contatti.mjs` (modulo), `api/csp.mjs`; `middleware.js` apre `/app/*` solo col cookie firmato (`APP_SEGRETO`, dato da `/api/area/biglietto`). Variabili: `AREA_EMAIL`, `SUPABASE_SECRET` (solo per la build, legge `contenuti`), `DEPLOY_HOOK`, `RESEND_API_KEY`, `MITTENTE`, `APP_CHIAVE_WORD`, `APP_CHIAVE_EXCEL`, `APP_SEGRETO`. `.vercelignore` per i deploy dal Mac.
-- Sicurezza: accesso all'area in cookie HttpOnly (`nemesi_t`, `nemesi_r`), dati personali via `/api/area/dati`, intestazione `X-Area: 1`; `anon` senza permessi su nessuna tabella (dalla 4.55 anche `contenuti`); COOP `same-origin`; `/.well-known/security.txt` (scade il 31/12/2027, da rinnovare); firewall di Vercel; CSP in sola osservazione: **niente script né `on…=` scritti nell'HTML**, solo file `.js`.
+- Sicurezza: accesso all'area in cookie HttpOnly (`nemesi_t`, `nemesi_r`), dati personali via `/api/area/dati`, intestazione `X-Area: 1`; `anon` senza permessi su nessuna tabella; COOP `same-origin`; `/.well-known/security.txt` (scade il 31/12/2027, da rinnovare); firewall di Vercel; CSP in sola osservazione: **niente script né `on…=` scritti nell'HTML**, solo file `.js`.
 - Supabase: progetto `nemesiweb` (ref `ihevfmxpfuqcealnuvxz`), CLI collegata; migrazioni in `supabase/migrations/` (`supabase db push --remote --yes`), impostazioni in `supabase/config.jsonc` (SMTP di Resend). Tabelle `contenuti`, `anime`, `categorie`, `cartelle`, `preferiti`, `note`, `progetti`, `accessi`, `api_token`, `comandi`, `comandi_chiave`; foto nella cartella `foto` di Storage. Un solo account, con codice di Google Authenticator (se Mark perde il telefono: Authentication → Users → togliere il fattore MFA).
 - Segreti nel Portachiavi: `supabase-nemesiweb-db`, `supabase-nemesiweb-secret`, `nemesiweb-area-password-provvisoria`, `resend-nemesiweb`.
 - Fuori dal repo (`.git/info/exclude`): `chat-*.txt`, `graphify-out/`, `.DS_Store`, `mondi/tex/png/`, `mondi/sorgenti/`.
@@ -21,7 +24,7 @@ Lavori: Rain Ink `~/Documents/work/sites/rainInk`, Olimp `~/Documents/work/sites
 ```bash
 cd ~/Documents/work/sites/nemesiWeb && python3 -m http.server 8765   # poi http://localhost:8765
 ```
-Da `file://` le texture non si caricano. Server in background e poi chiuso; Node in `~/.local/lib/node/bin`, puppeteer-core in `~/.claude/skills/sito-film/scripts/node_modules`.
+Da `file://` le texture non si caricano. Node in `~/.local/lib/node/bin`, puppeteer-core in `~/.claude/skills/sito-film/scripts/node_modules`.
 - `node ~/.claude/skills/sito-film/scripts/copy-gate.js index.html` → deve uscire 0.
 - Schermate Chrome 1440×900 e 390×844: `?subito` o `?salta`, `#bio|portfolio|studio|tool|contatti`; aspettare `window.__ready`; `window.__mondi` e, dopo clic su `#gioco`, `window.__gioco`. Nessun errore in console, 60 fps.
 - Senza WebGL o dentro un riquadro la pagina è ferma, sezioni una sotto l'altra.
