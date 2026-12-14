@@ -37,7 +37,7 @@ Da `file://` le texture non si caricano. Node in `~/.local/lib/node/bin`, puppet
 - `LEGGIMI.md` (versioni), `NOTE-TECNICHE.md`, `api/`, `supabase/`, `vendor/`, `fonts/`.
 
 ## Regole di lavoro
-- Testi in italiano; il copy non descrive mai il meccanismo della pagina (copy-gate); niente «non X, ma Y», niente lineette nei testi brevi.
+- Il copy non descrive mai il meccanismo della pagina (copy-gate); niente «non X, ma Y», niente lineette nei testi brevi.
 - Ogni modifica → nuova versione in `LEGGIMI.md`.
 - Prima di ogni commit: `python3 scripts/genera_contenuti.py --check` (deve passare) e niente file di prova `_*.html`. Ramo `origin main`.
 - **Ogni pagina HTML nuova va resa modificabile nell'area riservata, subito**: scheda in `PAGINE` e `ORDINE_PRIMA` di `js/area-riservata.js`, `data-testo`/`data-slot`, voci nei JSON (pagina = nome del file), video se ne ha.
