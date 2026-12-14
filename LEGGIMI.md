@@ -1259,3 +1259,11 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 
 ### 4.92 — 15/12/2026
 - Preparata la migrazione che chiede il codice di Google Authenticator anche per `comandi`, `comandi_chiave`, `progetti`, `accessi`, `api_token` e `categorie`. Applicata su Supabase: le 13 tabelle hanno la regola. Non provata con un accesso vero.
+
+### 4.93 — 15/12/2026
+- **Modulo dei contatti, limite agli invii** (dalla verifica di sicurezza, punto [MEDIO]):
+  - `api/contatti.mjs`: `Origin` obbligatoria (senza, 403); al massimo 5 richieste all'ora per IP, poi 429 con `Retry-After`. Il conto è dentro la funzione, quindi è indicativo. `Origin` si può falsificare: ferma solo le chiamate più semplici;
+  - `js/contatti.js`: messaggio chiaro quando arriva il 429;
+  - firewall di Vercel: il piano Hobby permette una sola regola di limite, quindi il modulo si aggiunge a quella dell'area (5 POST al minuto per IP, poi 5 minuti fermi). Modifica preparata in bozza, **da pubblicare** con l'ok di Mark.
+- Non fatti: Turnstile e un tetto giornaliero comune a tutte le copie della funzione (serve un archivio condiviso). Gli attacchi da molti IP possono ancora esaurire la quota di Resend.
+- Provata la funzione con richieste finte (nessuna email). Modulo non provato nel browser.

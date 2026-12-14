@@ -7,17 +7,25 @@
  *   MITTENTE        es. «Nemesi Web <sito@nemesiweb.it>» (finché il dominio non è verificato: onboarding@resend.dev)
  *   CONTATTI_A      dove arrivano i messaggi (se manca: AREA_EMAIL)
  * Contro lo spam: il campo nascosto «sito» deve restare vuoto e il modulo deve restare aperto almeno 3 secondi
- * (t = millisecondi da quando è comparso); si accettano solo richieste dal sito.
+ * (t = millisecondi da quando è comparso): sono controlli contro i programmi più semplici, chi chiama a mano li aggira.
+ * 4.93: l'intestazione Origin è obbligatoria e deve essere del sito (anche questa si può falsificare);
+ * al massimo 5 richieste all'ora per indirizzo IP, poi 429. Il conto è dentro la funzione, quindi è indicativo:
+ * la difesa principale è il limite del firewall di Vercel (5 POST al minuto per IP, insieme all'area).
  */
 const ORIGINI = ["https://nemesiweb.it", "https://www.nemesiweb.it", "http://localhost:8765"];
 const EMAIL = /^[^\s@<>"',;]{1,64}@[^\s@<>"',;]{1,190}\.[A-Za-z]{2,24}$/;
+const MAX_ORA = 5;
+const INVII = new Map();
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   try {
     if (req.method !== "POST") return res.status(405).json({ errore: "Metodo non ammesso" });
     const origine = req.headers.origin || "";
-    if (origine && !ORIGINI.includes(origine) && !/^https:\/\/nemesiweb-[a-z0-9-]+\.vercel\.app$/.test(origine)) return res.status(403).json({ errore: "Origine non ammessa" });
+    if (!ORIGINI.includes(origine) && !/^https:\/\/nemesiweb-[a-z0-9-]+\.vercel\.app$/.test(origine)) return res.status(403).json({ errore: "Origine non ammessa" });
+    // prima dei controlli contro lo spam, così anche le richieste scartate in silenzio consumano il limite
+    const attesa = troppi(req);
+    if (attesa) { res.setHeader("Retry-After", String(attesa)); return res.status(429).json({ errore: "Troppi invii: riprova più tardi o scrivi a nemesi.mark@gmail.com" }); }
     const c = req.body || {};
     const nome = pulisci(c.nome, 100), email = pulisci(c.email, 200), messaggio = String(c.messaggio || "").replace(/\r\n?/g, "\n").trim().slice(0, 5000);
     // spam: si risponde «inviato» senza mandare nulla
@@ -46,6 +54,18 @@ export default async function handler(req, res) {
     console.error(e);
     return res.status(500).json({ errore: "Invio non riuscito" });
   }
+}
+
+// secondi da aspettare, 0 se l'invio si può fare (stesso IP letto in api/area/[azione].mjs)
+function troppi(req) {
+  const ip = String(req.headers["x-real-ip"] || req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "?";
+  const ora = Date.now() / 1000;
+  if (INVII.size > 2000) for (const [k, v] of INVII) if (ora - v[v.length - 1] >= 3600) INVII.delete(k);
+  const volte = (INVII.get(ip) || []).filter((t) => ora - t < 3600);
+  if (volte.length >= MAX_ORA) { INVII.set(ip, volte); return Math.max(1, Math.ceil(volte[0] + 3600 - ora)); }
+  volte.push(ora);
+  INVII.set(ip, volte);
+  return 0;
 }
 
 function pulisci(v, max) { return String(v || "").replace(/[\r\n\t]+/g, " ").trim().slice(0, max); }

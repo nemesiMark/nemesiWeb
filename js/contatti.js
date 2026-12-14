@@ -20,11 +20,11 @@
     if (manca) { segna(manca[0]); scrivi(manca[1], 'no'); return; }
     segna(null); invio = true; bott.disabled = true; scrivi('Invio in corso…');
     fetch('/api/contatti', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, stato: r.status, j: j }; }); })
       .then(function (x) {
         if (x.ok) { f.reset(); scrivi('Messaggio inviato. Ti rispondo presto.', 'ok'); return; }
         if (x.j.campo) segna(x.j.campo);
-        scrivi(x.j.campo ? x.j.errore : 'Invio non riuscito. Riprova o scrivi a nemesi.mark@gmail.com', 'no');
+        scrivi(x.j.campo ? x.j.errore : x.stato === 429 ? 'Troppi invii. Riprova più tardi o scrivi a nemesi.mark@gmail.com' : 'Invio non riuscito. Riprova o scrivi a nemesi.mark@gmail.com', 'no');
       }, function () { scrivi('Nessuna connessione. Riprova o scrivi a nemesi.mark@gmail.com', 'no'); })
       .then(function () { invio = false; bott.disabled = false; });
   });
