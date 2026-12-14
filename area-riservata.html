@@ -1139,7 +1139,7 @@ html,body{overflow-x:clip}/* sul telefono il pianeta in alto a destra faceva sco
     <h1>Area riservata</h1>
     <div class="campo">
       <label for="pw">Password</label>
-      <input type="password" id="pw" autocomplete="current-password" required>
+      <input type="password" id="pw" autocomplete="current-password" maxlength="128" required>
       <button class="mostra" type="button" id="mostra" aria-pressed="false">Mostra</button>
     </div>
     <div class="campo" id="campo-codice" hidden>
@@ -1638,7 +1638,7 @@ html,body{overflow-x:clip}/* sul telefono il pianeta in alto a destra faceva sco
     <h2 id="pw-t">Cambia password</h2>
     <div class="campo">
       <label for="pw-att">Password attuale</label>
-      <input type="password" id="pw-att" autocomplete="current-password" required>
+      <input type="password" id="pw-att" autocomplete="current-password" maxlength="128" required>
     </div>
     <div class="campo">
       <label for="pw-nuova">Password nuova <span class="facoltativo">(almeno 8 caratteri)</span></label>

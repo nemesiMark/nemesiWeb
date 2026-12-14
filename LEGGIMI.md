@@ -1227,3 +1227,11 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 
 ### 4.85 — 12/12/2026
 - **Accesso all'area**: tolto l'elenco «Entra per:» sopra la password; restano logo, titolo e campi.
+
+### 4.86 — 14/12/2026
+- **Sicurezza, dalla verifica dell'11/12** (F3, F4, F7, F9):
+  - accesso all'area: al massimo 5 tentativi al minuto e 20 all'ora per indirizzo; mail «password dimenticata» al massimo 3 all'ora. Oltre il limite la risposta è 429 con `Retry-After`. Il conto è dentro la funzione, quindi è indicativo: firewall di Vercel e limiti di Supabase restano la difesa principale;
+  - JSON illeggibile → 400 (prima 500); password oltre 128 caratteri rifiutata anche dal servizio; `maxlength="128"` sui campi della password attuale;
+  - `/api/csp`: corpo al massimo 16 KB, solo segnalazioni vere (altrimenti 400), al massimo 30 al minuto per indirizzo;
+  - intestazioni nuove: `Cross-Origin-Resource-Policy: same-site`, `X-Permitted-Cross-Domain-Policies: none`.
+- Non cambiati: CSP ancora in sola osservazione (si attiva dopo la lettura dei log, vedi CLAUDE.md); cartella `foto` di Storage pubblica, perché contiene solo le foto del sito (mai foto riservate lì).

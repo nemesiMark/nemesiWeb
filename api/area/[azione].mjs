@@ -51,6 +51,13 @@ export default async function handler(req, res) {
   const origine = req.headers.origin;
   if (req.headers["x-area"] !== "1" || (origine && !RITORNI.includes(origine) && !/^https:\/\/nemesiweb-[a-z0-9-]+\.vercel\.app$/.test(origine)))
     return manda(res, 403, { errore: "Richiesta non valida" });
+  // 4.86: corpo JSON illeggibile → 400 (prima finiva in 500)
+  try { void req.body; } catch (e) { return manda(res, 400, { errore: "Dati non validi" }); }
+  // 4.86: limite dei tentativi qui, prima del firewall di Vercel (login 5 al minuto e 20 all'ora, mail 3 all'ora)
+  if (req.method === "POST" && (azione === "login" || azione === "recupera")) {
+    const attesa = azione === "login" ? troppi(req, "login", [[5, 60], [20, 3600]]) : troppi(req, "recupera", [[3, 3600]]);
+    if (attesa) { res.setHeader("Retry-After", String(attesa)); return manda(res, 429, { errore: "Troppi tentativi: per sicurezza riprova tra qualche minuto" }); }
+  }
   const c = cookie(req);
   try {
     if (req.method === "POST" && azione === "login") return manda(res, 200, conSessione(res, await login(req.body || {})));
@@ -91,6 +98,24 @@ export default async function handler(req, res) {
 }
 
 function manda(res, stato, dati) { res.status(stato).json(dati); }
+
+/* ---------- limite dei tentativi (4.86) ----------
+   Conta per indirizzo IP dentro la funzione. Ogni copia della funzione ha il suo conto, quindi il limite è
+   indicativo: il firewall di Vercel e i limiti di Supabase Auth restano la difesa principale. */
+const TENTATIVI = new Map();
+function troppi(req, tipo, regole) {
+  const ip = String(req.headers["x-real-ip"] || req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "?";
+  const ora = Date.now() / 1000, chiave = tipo + " " + ip;
+  if (TENTATIVI.size > 2000) for (const [k, v] of TENTATIVI) if (!v.length || ora - v[v.length - 1] > 3600) TENTATIVI.delete(k);
+  const volte = (TENTATIVI.get(chiave) || []).filter((t) => ora - t < 3600);
+  for (const [max, finestra] of regole) {
+    const dentro = volte.filter((t) => ora - t < finestra);
+    if (dentro.length >= max) { TENTATIVI.set(chiave, volte); return Math.max(1, Math.ceil(dentro[0] + finestra - ora)); }
+  }
+  volte.push(ora);
+  TENTATIVI.set(chiave, volte);
+  return 0;
+}
 
 /* ---------- accesso (Supabase Auth) ---------- */
 
@@ -134,6 +159,7 @@ async function entra(password) {
 async function login(corpo) {
   if (!process.env.AREA_EMAIL) throw errore("Area riservata non ancora attivata", 503);
   if (typeof corpo.password !== "string" || !corpo.password) throw errore("Scrivi la password", 400);
+  if (corpo.password.length > PW_MAX) throw errore("Password non corretta", 401);
   const d = await entra(corpo.password);
   if (!d) { await new Promise((r) => setTimeout(r, 1200)); throw errore("Password non corretta", 401); }
   const f = fattore(d.user);
@@ -164,6 +190,7 @@ async function utente(token) {
 }
 
 async function cambiaPassword(corpo, token) {
+  if (typeof corpo.attuale !== "string" || !corpo.attuale || corpo.attuale.length > PW_MAX) throw errore("La password attuale non è corretta", 403);
   const prova = await entra(corpo.attuale);
   if (!prova) { await new Promise((r) => setTimeout(r, 1200)); throw errore("La password attuale non è corretta", 403); }
   await chiudi(prova.access_token); // l'accesso servito solo per controllare la password
