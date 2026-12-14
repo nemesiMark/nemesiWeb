@@ -27,7 +27,7 @@ RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # galleria → (pagina, id del capitolo, scritta del link). Le stesse gallerie sono in area-riservata.html (PAGINE).
 # Dalla 3.57 nessuna: portfolio.html (con i lavori aggiunti dall'area) è andata con il vecchio sito
-# (~/Documents/work/Sites/nemesiWeb-film); data/gallerie.json resta vuoto ({}).
+# (~/Documents/work/archivio/nemesiWeb-film); data/gallerie.json resta vuoto ({}).
 GALLERIE = {}
 LINK_LAVORO = re.compile(r"^https?://[^\s<>\"']+$")
 

@@ -1,6 +1,6 @@
 # Nemesi — note tecniche (i mondi)
 
-Da leggere prima di lavorare sulla home (`index.html`, `mondi/mondi.js`), sull'apertura o sui file del logo. Dalla 3.57 la pagina dei mondi (prima `mondi.html`, pagina di prova 3.55–3.56) è la home; il vecchio sito «film» con le sue note è archiviato in `~/Documents/work/Sites/nemesiWeb-film` (solo in locale).
+Da leggere prima di lavorare sulla home (`index.html`, `mondi/mondi.js`), sull'apertura o sui file del logo. Dalla 3.57 la pagina dei mondi (prima `mondi.html`, pagina di prova 3.55–3.56) è la home; il vecchio sito «film» con le sue note è archiviato in `~/Documents/work/archivio/nemesiWeb-film` (solo in locale).
 
 ## Pagina
 - `index.html`: barra (link con `data-vai="bio|portfolio|studio|tool|contatti"`, logo `data-vai="centro"`, lucchetto `data-vai="area"` verso `area-riservata.html`), etichette dei mondi (`.et`, sei, con il solo nome), velo (`#velo`, entrata nell'area), angoli in basso, i cinque pannelli delle sezioni (`#p-bio` dalla 3.66, `#p-portfolio`, `#p-studio`, `#p-tool`, `#p-contatti`; gli strumenti li scrive `mondi.js` da `js/strumenti-icone.js`) e il CSS. Nell'`<head>` (dalla 4.05 da `js/avvio.js`, niente script scritti nell'HTML): classi `js`, `gl` (c'è WebGL), `avvio` (video dell'apertura; non c'è con `?salta`, `?subito`, un indirizzo `#sezione`, «riduci movimento» o tornando indietro, cioè navigazione `back_forward`), `senza-gl`; `nomi3d` la mette `mondi.js` quando i nomi in 3D sono pronti (le etichette diventano zone invisibili).

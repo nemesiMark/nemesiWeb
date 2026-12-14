@@ -3,11 +3,11 @@
 ## Cos'è
 Portfolio di Nemesi Web, lo studio di Mark: **una pagina sola che non scorre, i «mondi»** (`index.html` + `mondi/mondi.js`, Three.js r147). Si apre con l'entrata della camera (il video dell'apertura è spento, i file restano: `VIDEO = true` in `js/avvio.js`). Al centro il mondo Nemesi, collegato da linee al neon a Bio, Portfolio (quattro lavori: due siti e due giochi), Studio (Terra con Bologna e Google Maps), Tool (icone 3D di VS Code, GitHub, Vercel, Supabase, Cloudflare, Netlify), Contatti (modulo che arriva per email con Resend) e Area riservata (pianeta di lava → `area-riservata.html`). Nomi dei mondi in 3D (marmo bianco, da Blender). Clic su mondo, nome o barra → la camera vola e si apre il pannello; «Indietro», Esc o il logo riportano al centro; il blocco si gira con la «manina». Lo switch «Game» (solo sul computer: dalla 4.54 sugli schermi a tocco non c'è) accende il **Game Mode** (`mondi/gioco.js`): un personaggio originale (mai Iron Man, è protetto; dalla 4.51 androide femminile bianco uguale alle foto di Mark, da `mondi/blender/androide.py` con `androide_forma.py` e `androide_mesh.py`; fiamme rosse) vola, atterra, cammina, raccoglie 21 frammenti; switch «Manuale / Auto» per il volo automatico. Sul computer, in volo e a terra (dalla 4.53), F o clic spara il laser: il mondo colpito si frantuma e si ricompone (dalla 4.41). Accento `#CDFD67` (variabili ancora `--arancio*`). Niente sezioni nuove senza richiesta.
 
-Il vecchio sito «film» (fino alla 3.54) è solo in locale in `~/Documents/work/Sites/nemesiWeb-film`.
+Il vecchio sito «film» (fino alla 3.54) è solo in locale in `~/Documents/work/archivio/nemesiWeb-film`.
 
 **Prima di toccare i mondi, l'apertura, il gioco o il logo leggi `NOTE-TECNICHE.md`.**
 
-Lavori: Rain Ink `~/Documents/work/Sites/rainInk`, Olimp `~/Documents/work/Sites/olimp`, app e giochi `~/Documents/work/Apps`; online su `nemesimark.github.io/<repo>/`.
+Lavori: Rain Ink `~/Documents/work/sites/rainInk`, Olimp `~/Documents/work/sites/olimp`, app e giochi `~/Documents/work/apps`; online su `nemesimark.github.io/<repo>/`.
 
 ## Dove sta online
 - Repo https://github.com/nemesiMark/nemesiWeb (`main`). **nemesiweb.it è su Vercel + Supabase** (DNS su Aruba; `www` rimanda a https://nemesiweb.it). Progetto Vercel `nemesiweb` (team `nemesiweb`, CLI `~/.local/lib/node/bin/vercel`): pubblica a ogni push su `main` e dopo ogni salvataggio dell'area (Deploy Hook).
@@ -19,7 +19,7 @@ Lavori: Rain Ink `~/Documents/work/Sites/rainInk`, Olimp `~/Documents/work/Sites
 
 ## Come si prova in locale
 ```bash
-cd ~/Documents/work/Sites/nemesiWeb && python3 -m http.server 8765   # poi http://localhost:8765
+cd ~/Documents/work/sites/nemesiWeb && python3 -m http.server 8765   # poi http://localhost:8765
 ```
 Da `file://` le texture non si caricano. Server in background e poi chiuso; Node in `~/.local/lib/node/bin`, puppeteer-core in `~/.claude/skills/sito-film/scripts/node_modules`.
 - `node ~/.claude/skills/sito-film/scripts/copy-gate.js index.html` → deve uscire 0.
