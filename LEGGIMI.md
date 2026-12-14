@@ -1243,3 +1243,7 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 - Guida, tabella «Foto: formati e misure»: Bio corretta, Studio aggiunta.
 - Le foto di oggi e le pagine del sito non cambiano.
 - `area-riservata.js?v=4`.
+
+### 4.88 — 14/12/2026
+- Il gioco in Unreal (nemesiGame) è stato eliminato (richiesta di Mark): tolti i riferimenti da `NOTE-TECNICHE.md` e da `mondi/blender/pilota.py`. `pilota.py` resta perché `androide.py` ne usa le funzioni.
+- Il sito non cambia.

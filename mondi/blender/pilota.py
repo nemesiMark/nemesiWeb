@@ -17,7 +17,7 @@
 #   Con posa= e le viste 'fotocamera' e 'codici' fa il render con la camera ricostruita dalla foto (e i colori in codice per
 #   zona, per misurare lo scostamento con foto/confronta.py); 'gioco' è la vista da dietro come nel Game Mode (prova della sagoma).
 # Con anteprima= salva anche i render di prova (Cycles): come nella foto, davanti di tre quarti, di lato, dietro, in volo e il primo piano.
-# livello=sito (normale, per la pagina) o livello=alto (per il gioco in Unreal, nemesiGame/strumenti/pilota_fbx.py: circa 7 volte i
+# livello=sito (normale, per la pagina) o livello=alto (circa 7 volte i
 # triangoli, sezioni lisce più fitte e i dettagli del tessuto: trapunte, cuciture, soffietti, tubi corrugati).
 #
 # Formato di pilota.bin (little endian, sezioni allineate a 4 byte dall'inizio del file, come nomi.bin):
@@ -49,7 +49,7 @@ MANO = 1.2           # scala delle mani
 LISCIO = 40          # gradi: sotto quest'angolo le facce si raccordano (normali lisce), sopra lo spigolo resta vivo
 ALTEZZA = 1.86       # suole → cima del casco (metri); in pagina si scala all'altezza del pilota nel gioco
 # 'sito' (telefono: pilota.bin, fermo alla 4.39), 'pc' (computer: pilota-pc.bin, dalla 4.40, fedele alla foto),
-# 'alto' (per Unreal: più segmenti e i dettagli fini)
+# 'alto' (più segmenti e i dettagli fini)
 LIVELLO = A.get('livello', 'sito')
 ALTO = LIVELLO == 'alto'
 PC = LIVELLO == 'pc'
@@ -1489,6 +1489,6 @@ def main():
         anteprima(ogg)
 
 
-# eseguito da Blender ('__main__') o da nemesiGame ('pilota_sito'); importato da androide.py usa solo le funzioni
-if __name__ in ('__main__', 'pilota_sito'):
+# eseguito da Blender ('__main__'); importato da androide.py usa solo le funzioni
+if __name__ == '__main__':
     main()
