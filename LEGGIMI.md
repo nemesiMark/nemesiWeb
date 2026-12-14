@@ -1247,3 +1247,6 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 ### 4.88 — 14/12/2026
 - Il gioco in Unreal (nemesiGame) è stato eliminato (richiesta di Mark): tolti i riferimenti da `NOTE-TECNICHE.md` e da `mondi/blender/pilota.py`. `pilota.py` resta perché `androide.py` ne usa le funzioni.
 - Il sito non cambia.
+
+### 4.89 — 14/12/2026
+- Aggiunto il commento «prova» in `index.html` (richiesta di Mark). Il sito non cambia.
