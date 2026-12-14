@@ -1253,3 +1253,6 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 
 ### 4.90 — 14/12/2026
 - Tolto il commento «prova» da `index.html` (richiesta di Mark). Il sito non cambia.
+
+### 4.91 — 15/12/2026
+- «Indietro» resta fermo in cima al pannello mentre si scorre (prima usciva dalla vista); sfondo del tasto più pieno. Non provato nel browser.
