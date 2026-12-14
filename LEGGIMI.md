@@ -1250,3 +1250,6 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 
 ### 4.89 — 14/12/2026
 - Aggiunto il commento «prova» in `index.html` (richiesta di Mark). Il sito non cambia.
+
+### 4.90 — 14/12/2026
+- Tolto il commento «prova» da `index.html` (richiesta di Mark). Il sito non cambia.
