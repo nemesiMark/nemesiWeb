@@ -1,5 +1,24 @@
 # Nemesi — sito
 
+## Area riservata fino alla 3.80 (Worker di Cloudflare e GitHub Pages)
+
+Dalla 3.81 l'area usa Vercel e Supabase: vedi CLAUDE.md e le versioni.
+
+Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e funzioni); cambiano nome, logo, caratteri del sito (Inter Tight, Geist), barra in alto nera come quella del sito e colore d'accento: il verde scuro del logo `#8ECE05` (più scuro `#79B003`), con il testo scuro `#0B1200` sopra (il bianco non avrebbe contrasto). Prefisso di localStorage `nemesiweb-`.
+
+- **Accesso**: `area-riservata.html` (lucchetto in fondo alla barra, `noindex`), password controllata dal Worker, sessione di 30 giorni, «Esci», «Cambia password» (impronta PBKDF2 nel KV `DATI`), dopo 5 errori tutto bloccato per 15 minuti. Guida che si apre da sola al primo accesso, con le schede Foto | Testi (fino alla 3.34 anche Menu) e 6 schermate in `images/guida/` (i `data-punti` vengono da `riquadri.py` della skill). Riquadro «Spazio per le foto» su 1 GB.
+- **Schede** (dalla 3.57): solo `Home`, la pagina dei mondi. Foto = le 6 foto dei lavori del Portfolio (`lavoro-*`, 1600 × 900); Testi = `index-t001`…`t040` divisi in Mondi (angoli), Portfolio, Studio, Tool, Contatti: 40 alla 3.57, 32 dalla 3.58 (i nomi dei mondi `t003`…`t010` sono diventati scritte in 3D fatte in Blender); anteprima «come sul sito» sulla pagina ferma (dentro un riquadro la pagina mostra le sezioni una sotto l'altra). `portfolio.html`, le sue gallerie e i lavori aggiunti con il + sono andati con il vecchio sito; `data/gallerie.json` è vuoto.
+- **Schede fino alla 3.56**: `Home` (la pagina del sito), `Portfolio` (dalla 3.31: le stesse foto e testi dei lavori più i 7 testi `portfolio-t001`…`t007` in cima alla pagina) (la scheda `Menu` per il sottomenu Portfolio è stata tolta nella 3.35). In Home: **Foto** = le 6 foto dei lavori (`data/immagini.json`, `data-slot` sulle `<img>`: `lavoro-rainink`, `lavoro-olimp`, `lavoro-word`, `lavoro-excel`, `lavoro-metalgear`, `lavoro-radente`), tutte 16:9 a 1600 × 900, con nome e descrizione del lavoro nella stessa finestra; anteprima identica al sito (computer e telefono) con la foto da trascinare e ingrandire. **Testi** = 40 testi (`data/testi.json`, `data-testo` `index-t001`…`index-t040`): angoli dell'apertura, occhielli e titoli dei capitoli (ogni titolo è due testi: la parte scura e la parte verde), nome e descrizione dei lavori, testi del riquadro della mappa, frase finale e pulsante Scrivimi (il clic non si cambia).
+- **Non si cambiano da qui**: le lastre dei Tool (`js/strumenti-icone.js`), le voci principali della barra, i nomi dei mondi in 3D (dalla 3.58), l'email, i numeri dei lavori, «Visita il sito ↗» e simili, il piè di pagina, il logo, i testi per Google.
+- **Attenzione**: i testi e le foto con `data-testo` / `data-slot` si cambiano in `data/testi.json` e `data/immagini.json` (o dall'area), non a mano nell'HTML: `python3 scripts/genera_contenuti.py` li riscrive nella pagina (`--check` per controllare). Per un testo nuovo: `data-testo` nell'elemento e una voce nel JSON.
+- **File**: `area-riservata.html` (in testa `<meta name="ar-api">`, con l'indirizzo del Worker; nello script `PAGINE`, `FORME`), `worker/area-riservata-worker.js` e `worker/wrangler.toml` (Worker `nemesiweb-area-riservata`, REPO `nemesiMark/nemesiWeb`, KV `DATI` id `0e74b3797bac4e6bbf0f678b438d95d0`), `scripts/genera_contenuti.py`, `data/*.json` (`gallerie.json`: dalla 3.36 i lavori aggiunti al Portfolio), `.github/workflows/pubblica.yml` (pubblica a ogni push su main), `js/vendor/sortable/`, `images/caricate/` (foto caricate dal titolare).
+- **Attivazione** (fatta il 22/11/2026, versione 3.21; Worker https://nemesiweb-area-riservata.nemesi-mark.workers.dev):
+  1. GitHub: token fine-grained solo per `nemesiWeb`, «Contents: Read and write».
+  2. Cloudflare: dalla cartella `worker/` `npx wrangler kv namespace create DATI` (id in `wrangler.toml`), `npx wrangler deploy`.
+  3. `npx wrangler secret put ADMIN_PASSWORD`, `SESSION_SECRET`, `GITHUB_TOKEN` (valori scritti nel terminale, mai nei file).
+  4. GitHub → Settings → Pages → Source «GitHub Actions» e in `pubblica.yml` rimettere `push: branches: [main]`.
+  5. Indirizzo del Worker in `<meta name="ar-api">`, poi push.
+
 ## Versioni
 
 ### 1.0 — 20/11/2026
@@ -416,23 +435,6 @@
 - Area riservata, scheda **Portfolio**: anche i sei lavori della Home si spostano, si modificano e si tolgono, come quelli aggiunti («Sposta o modifica»). «Modifica o elimina» apre la finestra della foto della Home (foto, nome, descrizione: cambiano anche nella Home) con in più **Togli dal Portfolio**: il lavoro sparisce solo da `portfolio.html` e resta nella Home. Un lavoro della Home tolto si rimette con il riquadro **Rimetti «…» (dalla Home)** in fondo al suo capitolo.
 - Dati: in `data/gallerie.json` i lavori della Home sono `{"rif": "lavoro-rainink"}` nell'ordine scelto; `scripts/genera_contenuti.py` copia il loro `<li>` da `index.html`, quindi in `portfolio.html` tutti i lavori stanno fra i segni `<!-- portfolio-…:inizio/fine -->`. Il Worker accetta i `rif` (ripubblicato).
 
-## Area riservata
-
-Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e funzioni); cambiano nome, logo, caratteri del sito (Inter Tight, Geist), barra in alto nera come quella del sito e colore d'accento: il verde scuro del logo `#8ECE05` (più scuro `#79B003`), con il testo scuro `#0B1200` sopra (il bianco non avrebbe contrasto). Prefisso di localStorage `nemesiweb-`.
-
-- **Accesso**: `area-riservata.html` (lucchetto in fondo alla barra, `noindex`), password controllata dal Worker, sessione di 30 giorni, «Esci», «Cambia password» (impronta PBKDF2 nel KV `DATI`), dopo 5 errori tutto bloccato per 15 minuti. Guida che si apre da sola al primo accesso, con le schede Foto | Testi (fino alla 3.34 anche Menu) e 6 schermate in `images/guida/` (i `data-punti` vengono da `riquadri.py` della skill). Riquadro «Spazio per le foto» su 1 GB.
-- **Schede** (dalla 3.57): solo `Home`, la pagina dei mondi. Foto = le 6 foto dei lavori del Portfolio (`lavoro-*`, 1600 × 900); Testi = `index-t001`…`t040` divisi in Mondi (angoli), Portfolio, Studio, Tool, Contatti: 40 alla 3.57, 32 dalla 3.58 (i nomi dei mondi `t003`…`t010` sono diventati scritte in 3D fatte in Blender); anteprima «come sul sito» sulla pagina ferma (dentro un riquadro la pagina mostra le sezioni una sotto l'altra). `portfolio.html`, le sue gallerie e i lavori aggiunti con il + sono andati con il vecchio sito; `data/gallerie.json` è vuoto.
-- **Schede fino alla 3.56**: `Home` (la pagina del sito), `Portfolio` (dalla 3.31: le stesse foto e testi dei lavori più i 7 testi `portfolio-t001`…`t007` in cima alla pagina) (la scheda `Menu` per il sottomenu Portfolio è stata tolta nella 3.35). In Home: **Foto** = le 6 foto dei lavori (`data/immagini.json`, `data-slot` sulle `<img>`: `lavoro-rainink`, `lavoro-olimp`, `lavoro-word`, `lavoro-excel`, `lavoro-metalgear`, `lavoro-radente`), tutte 16:9 a 1600 × 900, con nome e descrizione del lavoro nella stessa finestra; anteprima identica al sito (computer e telefono) con la foto da trascinare e ingrandire. **Testi** = 40 testi (`data/testi.json`, `data-testo` `index-t001`…`index-t040`): angoli dell'apertura, occhielli e titoli dei capitoli (ogni titolo è due testi: la parte scura e la parte verde), nome e descrizione dei lavori, testi del riquadro della mappa, frase finale e pulsante Scrivimi (il clic non si cambia).
-- **Non si cambiano da qui**: le lastre dei Tool (`js/strumenti-icone.js`), le voci principali della barra, i nomi dei mondi in 3D (dalla 3.58), l'email, i numeri dei lavori, «Visita il sito ↗» e simili, il piè di pagina, il logo, i testi per Google.
-- **Attenzione**: i testi e le foto con `data-testo` / `data-slot` si cambiano in `data/testi.json` e `data/immagini.json` (o dall'area), non a mano nell'HTML: `python3 scripts/genera_contenuti.py` li riscrive nella pagina (`--check` per controllare). Per un testo nuovo: `data-testo` nell'elemento e una voce nel JSON.
-- **File**: `area-riservata.html` (in testa `<meta name="ar-api">`, con l'indirizzo del Worker; nello script `PAGINE`, `FORME`), `worker/area-riservata-worker.js` e `worker/wrangler.toml` (Worker `nemesiweb-area-riservata`, REPO `nemesiMark/nemesiWeb`, KV `DATI` id `0e74b3797bac4e6bbf0f678b438d95d0`), `scripts/genera_contenuti.py`, `data/*.json` (`gallerie.json`: dalla 3.36 i lavori aggiunti al Portfolio), `.github/workflows/pubblica.yml` (pubblica a ogni push su main), `js/vendor/sortable/`, `images/caricate/` (foto caricate dal titolare).
-- **Attivazione** (fatta il 22/11/2026, versione 3.21; Worker https://nemesiweb-area-riservata.nemesi-mark.workers.dev):
-  1. GitHub: token fine-grained solo per `nemesiWeb`, «Contents: Read and write».
-  2. Cloudflare: dalla cartella `worker/` `npx wrangler kv namespace create DATI` (id in `wrangler.toml`), `npx wrangler deploy`.
-  3. `npx wrangler secret put ADMIN_PASSWORD`, `SESSION_SECRET`, `GITHUB_TOKEN` (valori scritti nel terminale, mai nei file).
-  4. GitHub → Settings → Pages → Source «GitHub Actions» e in `pubblica.yml` rimettere `push: branches: [main]`.
-  5. Indirizzo del Worker in `<meta name="ar-api">`, poi push.
-
 ### 3.38 — 23/11/2026
 - Area riservata, schermata di accesso: sfondo nero con la pioggia di codice alla Matrix attorno al riquadro (katakana a mezza larghezza specchiati, cifre e simboli; testa quasi bianca e scia verde che si spegne, alcuni segni cambiano mentre scendono). Disegnata su canvas, circa 30 passi al secondo, ferma quando la scheda è nascosta o dopo l'accesso; con «movimento ridotto» resta un fotogramma fermo.
 
@@ -485,10 +487,6 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - `video/apertura.mp4` 1280×720, 2,4 MB; `video/apertura-m.mp4` 720×1280, 1,4 MB, inquadrato apposta in verticale (niente più fasce sfocate). `?v=3` su tutti e due in `index.html` e `js/apertura.js`.
 - Scena e script di montaggio in `archivio/apertura-blender/` (fuori dal repo), spiegati in `NOTE-TECNICHE.md`.
 
-
-### 3.54 — 25/11/2026
-- Cartella di lavoro dell'apertura spostata dalla Scrivania in `video/nemesi-apertura/` (scena Blender e fumo già calcolato, fuori dal repo); percorso scritto nel `CLAUDE.md`.
-
 ### 3.53 — 25/11/2026
 - Apertura: nuovo video fatto in Blender (9 s, senza audio), un'unica ripresa continua senza stacchi. La camera è bassa davanti a un muro di cemento a vista altissimo e guarda un po' in su; scende dall'alto del muro sul punto d'impatto, che sta al centro dello schermo. Il logo, nascosto dietro, colpisce quattro volte (1,0 · 2,3 · 3,6 · 4,9 s): crepe che si allargano con il lampo verde, schegge, calcinacci dall'alto. Il quarto colpo sfonda il muro a velocità vera, poi rallentatore (5,2–6,6 s), con i blocchi che volano verso la camera.
 - Polvere vera: simulazione di fumo (Mantaflow). Sbuffi a ogni colpo, il 3° più contenuto per lasciar vedere lo sfondamento; nuvola piena illuminata da dietro, scie di polvere dietro i pezzi più grossi, il logo esce dalla polvere e la smuove.
@@ -496,6 +494,9 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Passaggio alla hero («taglio di luce», `js/apertura.js`): il verde si stringe in una linea luminosa orizzontale che si accorcia verso il centro e si spegne in 0,8 s; sotto le aste cadono già. Se si salta prima, il video sfuma come prima.
 - `video/apertura.mp4` 1920×1080, 6,4 MB; `video/apertura-m.mp4` 1080×1920, 4,8 MB: stessa ripresa vista in verticale (più muro sopra, pavimento sotto). Render Eevee a 64 campioni, nebbia a 2 px, grana fine. `?v=4` su tutti e due in `index.html` e `js/apertura.js`.
 - Scena e script in `archivio/apertura-blender/` (fuori dal repo): `scena2.py`, `rendi2.py`, `monta5.sh`, spiegati in `NOTE-TECNICHE.md`.
+
+### 3.54 — 25/11/2026
+- Cartella di lavoro dell'apertura spostata dalla Scrivania in `video/nemesi-apertura/` (scena Blender e fumo già calcolato, fuori dal repo); percorso scritto nel `CLAUDE.md`.
 
 ### 3.55 — 25/11/2026
 - Nuova pagina di prova **solo in locale** `mondi.html`, con la cartella `mondi/` (tutte e due in `.git/info/exclude`: non vanno online con «g»). È un'unica pagina che non scorre: barra uguale al sito, video dell'apertura e stesso taglio di luce; quando la linea si chiude al centro, la luce entra nel mondo Nemesi (cemento crepato come il muro del video, crepe che si accendono di verde, anello al neon), sorge il sole, la camera si allontana e quattro linee al neon partono verso i mondi delle sezioni, che si accendono e lampeggiano: 01 Portfolio (gigante gassoso con anelli), 02 Studio (la Terra con Bologna accesa), 03 Tool (luna con le officine e sette satelliti nei colori degli strumenti), 04 Contatti (gigante di ghiaccio che manda segnali).
@@ -668,487 +669,6 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - Area riservata: il Worker accetta solo le richieste da `https://nemesiweb.it` e `https://www.nemesiweb.it`; tolto `https://nemesimark.github.io`, il vecchio indirizzo del sito che non serviva più (lì ci sono anche gli altri siti e le app di Mark).
 - Worker pubblicato su Cloudflare prima del sito; controllato online: dal sito risponde, da nemesimark.github.io rifiuta con «Origine non ammessa».
 
-### 3.100 — 07/12/2026
-- **Word ed Excel privati** (richiesta di Mark, «livello 2»): i repository `nemesiMark/word` e `nemesiMark/excel` diventano privati e GitHub Pages si spegne; le app stanno in `nemesiweb.it/app/word/` e `/app/excel/` e si aprono **solo dall'area riservata**, dopo password e codice.
-  - `scripts/build_vercel.py` scarica le app dai repository privati con due chiavi di sola lettura (deploy key su GitHub, `APP_CHIAVE_WORD` e `APP_CHIAVE_EXCEL` su Vercel) e le mette in `_site/app/` (senza `mac/`, `test/`, `.md`).
-  - `middleware.js` (Vercel) lascia passare `/app/*` solo con il cookie `nemesi_app` (scadenza + firma HMAC con `APP_SEGRETO`, 12 ore, `HttpOnly`); senza, rimanda all'area riservata.
-  - Servizio: `POST /api/area/biglietto` (dà il cookie, solo a chi è dentro con il codice) e `/biglietto-via` (lo toglie, a ogni «Esci»). I riquadri di Tool chiedono il biglietto e aprono l'app in una scheda nuova.
-  - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
-  - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
-
-### 4.71 — 12/12/2026
-- **Area più chiara e più leggibile** (richiesta di Mark, «troppo scuro»): resta il tema spazio, ma lo sfondo passa da quasi nero (`#04060c`) a grigio-blu (`#1b2232`). Riquadri, tabelle, quadrati dei Preferiti, note, comandi, finestre e menu a tendina sono più chiari.
-- Testi grigi più chiari (per esempio `#8c95a9` → `#bcc5d6`, `#c9d0de` → `#e6eaf2`) e testi più grandi: tabelle di Note e Accessi 16 px, settimana degli Anime 17 px, testo delle note 16 px, etichette dei login 13,5 px.
-- Regole nuove in fondo allo stile di `area-riservata.html` (blocco «4.71»).
-
-### 4.70 — 12/12/2026
-- **Preferiti: «+ Link» e «Modifica» aprivano la scheda «Nuovo progetto»** (segnalato da Mark). Causa: in `js/area-personale.js` le variabili della scheda dei link (`dP`, `apertoP`) avevano lo stesso nome di quelle dei Progetti, che le sovrascrivevano. Ora i Progetti usano `dPg` e `apertoPg`.
-- Stesso errore negli Anime: «+ Anime» e il clic su un anime aprivano la scheda degli Accessi (`dA` doppia). Ora gli Accessi usano `dAc`. Controllato con uno script: nel file non ci sono altri nomi doppi.
-- Preferiti senza link né categorie: la barra dei filtri ora si nasconde.
-- `area-personale.js?v=24`.
-
-### 4.69 — 11/12/2026
-- **Accessi ordinati per titolo** (richiesta di Mark): la tabella va in ordine alfabetico di titolo, non più di email. Un accesso senza titolo si ordina con la sua email.
-- `area-personale.js?v=23`.
-
-### 4.68 — 11/12/2026
-- **Filtro dei Preferiti a scelta multipla e arancio** (richiesta di Mark): stessi pulsanti delle Note, ma ogni categoria si accende o si spegne e se ne vedono più insieme; «Tutte» toglie le scelte e mostra tutto (nessuna scelta = Tutte). Pulsante scelto color rame, il colore della sezione. Scelta salvata nel browser (`nemesiweb-filtro-pref2`).
-- `area-personale.js?v=22`.
-
-### 4.67 — 11/12/2026
-- **Filtro dei Preferiti uguale a quello delle Note** (richiesta di Mark): stessi pulsanti (`pg-filtri` e `tab`), stesso colore del pulsante scelto e stessa posizione, sotto la riga del titolo. Come nelle Note si sceglie una cosa sola: «Tutte» o una categoria. La scelta resta salvata nel browser (`nemesiweb-filtro-pref`); se la categoria non c'è più, torna «Tutte». Tolti i filtri a più scelte della 4.66 e il loro stile.
-- `area-personale.js?v=21`.
-
-### 4.66 — 11/12/2026
-- **Preferiti: filtri per categoria in alto** (richiesta di Mark): un pulsante per ogni categoria («Altro» solo se ha link) più «Tutte». Ogni pulsante accende o spegne la sua categoria, quindi se ne vedono anche più insieme; «Tutte» le riaccende tutte. Le categorie spente restano salvate nel browser (`nemesiweb-pref-nascoste`). Se sono tutte spente compare un avviso.
-- **Molto meno spazio tra le categorie**: 10 px tra un gruppo e l'altro (prima fino a 30) e titolo senza i 22 px sopra che gli dava la regola `.pers h2`.
-- `area-personale.js?v=20`.
-
-### 4.65 — 11/12/2026
-- **Quadrati dei Preferiti molto più piccoli** (richiesta di Mark): larghezza minima 92 px sul computer (prima 150) e 72 px sul telefono (prima 96), quindi più quadrati per riga. Icona al massimo 40 px, nome a 12 px, spazio interno ridotto; angoli come prima.
-- `area-personale.js?v=19`.
-
-### 4.64 — 11/12/2026
-- **Preferiti divisi in categorie** (richiesta di Mark): gruppi con un titolo, uno sotto l'altro, tutti con quadrati della stessa misura. Siti (Nemesi, Olimp, Rain Ink), Sviluppo (GitHub, Claude, ChatGPT, Gemini, Google Flow), News (ANSA, Il Post, HDblog, Gazzetta), Strumenti (Vercel, Supabase, Cloudflare, Netlify), Intrattenimento (YouTube, AnimeWorld, Streaming Community). Il resto (cartella Lavori, Anthropic news, DeepSeek, Openuncensored, Programmi tv) sta in «Altro», in fondo.
-- Nuova tabella `categorie` e colonna `categoria_id` in `preferiti` e `cartelle` (migrazioni `20261211170000_preferiti_categorie.sql` e `20261211171000_preferiti_streaming.sql`); il servizio dell'area la lascia passare. Aggiunto Gazzetta; i link già presenti hanno solo cambiato posto e nome.
-- Pulsante «+ Categoria»; in «Modifica» i quadrati si trascinano anche da una categoria all'altra, le categorie si spostano dal titolo, ✎ cambia nome o elimina (i link vanno in «Altro»). Le schede di link e cartelle hanno il menu «Categoria».
-- `area-personale.js?v=18`.
-
-### 4.63 — 11/12/2026
-- **Tabella degli accessi con Titolo e Note** (richiesta di Mark): colonne Titolo (prima di Email, in bianco e in grassetto) e Note (dopo Progetti); un campo vuoto mostra «—». Sul telefono, se manca il titolo, la scheda comincia dall'email.
-- `area-personale.js?v=17`.
-
-### 4.62 — 11/12/2026
-- **Nuovo accesso: campi «Titolo» e «Note»** (richiesta di Mark): Titolo prima di Email, Note dopo Progetti, tutti e due facoltativi. Entrano nella ricerca; il titolo, se c'è, è anche il titolo della finestra. Colonne `titolo` e `note` (migrazione `20261211160000_accessi_titolo_note.sql`).
-- **Login: Facebook e Google Authenticator** fra i modi di accesso, anche nei filtri sopra la tabella, con il loro colore.
-- `area-personale.js?v=16`.
-
-### 4.61 — 11/12/2026
-- Corretto: il Portachiavi di iCloud si agganciava anche alle textarea della 4.60. Ora i nove campi di una riga della sezione Note sono riquadri modificabili (`contenteditable="plaintext-only"`, `role="textbox"`): nell'HTML restano `textarea.campo1`, e `js/area-personale.js` le sostituisce all'avvio con un `div` che ha la stessa `id` e una proprietà `value`, così il resto del codice non cambia.
-  - Testo segnaposto con `data-ph`, limite di caratteri, Invio salva, a capo diventano spazi, Esc svuota la ricerca, clic sull'etichetta porta nel campo. Il token resta a pallini (`-webkit-text-security`).
-
-### 4.60 — 11/12/2026
-- Corretto: Safari proponeva le password di iCloud in tutti i campi della sezione Note (anche in «Cerca»), nonostante i trucchi della 4.59. Ora i campi di una riga della sezione (Cerca, Titolo della nota, Progetto, Repo GitHub, Email, Titolo, Log in with, API token, Monitoraggio attività) sono `textarea` di una riga (classe `campo1`): Safari non propone mai il Portachiavi nelle textarea.
-  - Aspetto uguale a prima. Invio salva il modulo, gli a capo incollati diventano spazi, Esc svuota la ricerca.
-
-### 4.59 — 11/12/2026
-- Corretto: Safari proponeva ancora le password di iCloud nel campo «Log in with». Safari ignora `autocomplete="off"` e riconosce i campi di accesso dal nome: ora gli id non contengono più «login» o «email» (`tk-via`, `ac-ind`), ogni campo dei moduli Accesso e API token ha un `name` con «search» e le etichette «Log in with» ed «Email» hanno uno spazio invisibile.
-
-### 4.58 — 11/12/2026
-- **API token: campo «Log in with»** (richiesta di Mark): testo libero fra Titolo e API token, anche come colonna nella tabella e nella ricerca. Colonna `login_con` (migrazione `20261211150000_token_login_con.sql`).
-- **Niente Portachiavi nei moduli Accesso e API token**: tutti i campi sono testo semplice. Il token non è più un campo password: i pallini li fa il CSS (`-webkit-text-security`), così Safari non propone le password di iCloud. Anche Email e Monitoraggio attività sono campi di testo.
-- Corretto: il servizio `/api/area/dati` non accettava le tabelle `accessi` e `api_token`, quindi non si salvava niente: aggiunte all'elenco.
-
-### 4.57 — 11/12/2026
-- Corretto: le tabelle dei progetti restavano vuote. Il servizio `/api/area/dati` (`api/area/[azione].mjs`) accetta solo le tabelle del suo elenco e `progetti` mancava: aggiunta.
-
-### 4.57 — 11/12/2026
-- **Accessi e API token nelle Note** (richiesta di Mark): accanto a «+ Nota» e «+ Progetto» ci sono «+ Accesso» e «+ API token».
-  - Accesso: Email, Login (Password, Passkey, Google, GitHub, Apple, Microsoft, Codice via email, SMS; anche più di uno, ognuno con il suo colore) e Progetti. Tabella con filtro per modo di accesso.
-  - API token: Titolo, API token (nella tabella si vedono solo le ultime 4 cifre, tasto «Copia»; nel modulo «Mostra» / «Nascondi») e Monitoraggio attività (link alla pagina dei consumi, solo `http`/`https`, senza schema si aggiunge `https://`).
-  - Un clic su una riga apre il modulo per cambiarla o eliminarla; sul telefono ogni riga diventa una scheda.
-- **Filtro unico** in cima alla sezione: Tutto, Note, Progetti, Siti, App, Giochi, Accessi, API token, Monitoraggio attività (ricordato nel browser). «Monitoraggio attività» mostra solo i titoli dei token con accanto il link ai consumi. La ricerca cerca in tutto.
-- Dati su Supabase, tabelle `accessi` e `api_token` (migrazione `20261211140000_accessi_token.sql`, solo l'account di Mark, `anon` senza permessi).
-
-### 4.56 — 11/12/2026
-- **Note di progetto** (richiesta di Mark): nella sezione Note il pulsante «+ Progetto» apre un modulo con Progetto, Gruppo (Sito, App, Gioco), Repo GitHub (vuoto = nessun repo), Online / deploy, Database e Altri servizi.
-  - Sotto le note, una tabella per gruppo (Siti, App, Giochi) con le cinque colonne; un clic su una riga apre il modulo per cambiarla o eliminarla. Filtro Tutti / Siti / App / Giochi (ricordato nel browser); la ricerca delle note cerca anche nei progetti. Sul telefono ogni riga diventa una scheda.
-  - Dati su Supabase, tabella `progetti` (migrazione `20261211130000_progetti.sql`, solo l'account di Mark, `anon` senza permessi). Inseriti i 13 lavori di `Sites/` e `Apps/` (4 siti, 6 app, 3 giochi).
-- **Note tutte della stessa misura**: altezza fissa di 220 px; titolo al massimo su 2 righe, testo su 5.
-
-### 4.55 — 11/12/2026
-- **Sicurezza** (report dell'11/12/2026, punti F1 e F8, richiesta di Mark):
-  - La tabella `contenuti` non si legge più senza accesso: migrazione `20261211120000_contenuti_privati.sql` (tolta la regola «tutti leggono», `anon` senza permessi, legge solo l'amministratore). La build di Vercel la legge con la chiave segreta `SUPABASE_SECRET` (nuova variabile su Vercel, Production e Preview, dal Portachiavi).
-  - Intestazione `Cross-Origin-Opener-Policy: same-origin` su tutte le pagine.
-  - Nuovo `/.well-known/security.txt` (contatto: pagina Contatti, scade il 31/12/2027); la build ora pubblica la cartella `.well-known`.
-- Gli altri punti del report: F3 e F4 restano in sospeso come deciso; F7 era già coperto (il server chiede sempre il codice); F5 e F6 lasciati com'erano.
-
-### 4.54 — 11/12/2026
-- **Niente Game Mode sul telefono** (richiesta di Mark): sugli schermi a tocco (telefoni e tablet, `pointer: coarse`) lo switch «Game» non c'è più e il menu torna all'angolo destro della barra. Il CSS lo nasconde subito; `mondi/mondi.js` lo toglie dalla pagina, così il gioco non si carica.
-- Il codice dei comandi a tocco in `mondi/gioco.js` (leva e tasti) resta, ma non si usa più.
-- `mondi/mondi.js?v=34`.
-- Non ancora provato su un telefono vero.
-
-### 4.53 — 11/12/2026
-- **Laser anche a terra** (richiesta di Mark): ora si spara anche dopo l'atterraggio su un mondo, camminando o fermi. Non si spara mentre si carica il decollo e nella posa su un ginocchio.
-- Il mondo su cui si sta non si rompe (si cadrebbe dentro): se il mirino punta il suolo, il raggio si ferma lì. Gli altri mondi si colpiscono come in volo; l'aiuto alla mira ignora il mondo sotto i piedi.
-- Nella guida dei tasti: «Laser, tieni premuto» (prima «Laser in volo»).
-- `mondi/gioco.js?v=19`, `mondi/mondi.js?v=33`.
-- Non ancora provato dal vero: da provare da Mark.
-
-### 4.52 — 10/12/2026
-- **Suoni nuovi del laser** (richiesta di Mark). Braccio che si arma: fischio che sale e si taglia netto quando parte il raggio. Partenza del raggio: «zap» che scende, con un colpo basso. Raggio acceso: ronzio basso che pulsa, con un canto acuto che vibra e un crepitio; mentre il mondo si crepa il ronzio si apre e diventa più brillante. Raggio che tocca il mondo: sfrigolio e tonfo, più piano da lontano.
-- Quando si smette di sparare, le sorgenti del raggio si fermano subito (prima restavano accese, senza volume, fino a 30 s).
-- Frantumazione e ricomposizione del mondo restano come prima.
-- `mondi/gioco.js?v=18`, `mondi/mondi.js?v=32`.
-- Non ancora sentito dal vero: da provare da Mark.
-
-### 4.51 — 10/12/2026
-- **Androide rifatto da capo, uguale alle 5 foto di Mark** (manichino femminile del video; la 4.50 era fatta di tubi e scatole). Corpo continuo e morbido: seno, vita stretta, fianchi, glutei. Testa a uovo inclinata in avanti, con le mezzelune grigie ai lati del viso. Collo scuro coi tendini dentro un colletto bianco.
-- Disegno come nelle foto: medaglione ovale sul petto con le linee sotto il seno; sulla schiena il ferro di cavallo, i fianchi scuri a clessidra e i lacci sui reni; righe dell'inguine e dei glutei; fasce scure sopra i gomiti, ai polsi e alle ginocchia; mani scure con le piastre bianche sul dorso.
-- Costruzione nuova in Blender: `androide_forma.py` (il corpo come funzione di distanza, diviso nelle 15 parti con giunti a sfera nei perni: ruotando le parti scorrono senza compenetrarsi), `androide_mesh.py` (mesh, bordi netti dei materiali, solchi incisi, occlusione, file del gioco), `androide.py` (parti in Blender, render di prova, file). Computer `pilota-pc.bin`: 373.700 triangoli, 4,6 MB. Telefono `pilota.bin`: 113.800 triangoli, 1,4 MB. Non usa più `pilota.py`, che resta per nemesiGame.
-- **Camminata umana** (Mark: «sembra un robot»). Prima il piede appoggiava 48 cm davanti all'anca e le ginocchia restavano sempre piegate; ora appoggia dove la gamba ci arriva. Velocità 1,4 m/s (prima 1,9, passo da marcia), piedi quasi sulla linea del corpo, bacino più alto, anche che ondeggiano, braccia in leggero ritardo e verso il centro, piede che sale subito dopo lo stacco. Corsa a 4 m/s.
-- **Decollo**: carica sulle gambe più lunga (0,22 s invece di 0,13) e spinta più forte.
-- **Atterraggio morbido**: vicino al suolo gli stivali frenano da soli, il contatto arriva a 0,15 invece di oltre 0,6. Premendo giù (C) si arriva forte come prima, anche in ginocchio.
-- **Volo automatico più calmo** (dal brain dump: troppo veloce fra mondi vicini, atterraggio brusco): la velocità dipende dalla distanza, accelera e frena con dolcezza, scende in piedi con gli stivali accesi e tocca terra piano (0,14 invece di 0,3). Da Nemesi a Bio: 4,7 s.
-- **Laser, gesto nuovo**: il raggio parte dopo 0,3 s invece di 0,65. Il braccio sale piegato verso il mirino e la spalla va avanti, poi il braccio si distende di scatto. Al colpo il braccio e il busto rinculano; col raggio acceso il braccio trema appena.
-- `pilota.bin?v=6`, `pilota-pc.bin?v=3`, `mondi/gioco.js?v=17`, `mondi/mondi.js?v=31`.
-- Provato in Chrome a 1440×900 e 390×844: 60 fps, nessun errore in console; camminata e corsa viste di lato, decollo, atterraggio manuale e automatico, laser.
-
-### 4.50 — 10/12/2026
-- **Nuovo personaggio del Game Mode** (richiesta di Mark, dal video del blockout in Unreal): al posto del pilota con la tuta c'è un **androide** originale. Corpo bianco lucido, testa ovale senza viso con due fasce grigie, righe scure sul corpo, giunti grigi a sfera, mani grigio scuro.
-- I propulsori sono nascosti: un piccolo foro nel palmo e nella suola. Le fiamme, il volo, la camminata e il laser restano come prima.
-- Nuovo script `mondi/blender/androide.py`: usa le funzioni di `pilota.py` e scrive `pilota.bin` (telefono, 45 mila triangoli) e `pilota-pc.bin` (computer, 114 mila). Braccia 2 cm più vicine al corpo. `pilota.py` resta per nemesiGame.
-- `pilota.bin?v=5`, `pilota-pc.bin?v=2`, `mondi/gioco.js?v=16`, `mondi/mondi.js?v=30`.
-- Provato in Chrome a 1440×900 e 390×844: in piedi, camminata, volo con le fiamme, nessun errore in console.
-
-### 4.49 — 10/12/2026
-- **Laser, il raggio segue la visuale** (richiesta di Mark): quando il raggio colpisce un mondo e giri la visuale col mouse, il raggio segue il mirino. Prima restava fermo sul primo punto colpito.
-- La macchia rovente e le scintille si spostano con il raggio. Le crepe continuano a crescere dal primo punto colpito.
-- Se il mirino lascia il mondo, il mondo si raffredda e le crepe si richiudono. Il raggio va nel vuoto o sul mondo nuovo, che comincia a creparsi.
-- `mondi/gioco.js?v=15`, `mondi/mondi.js?v=29`. Scritto e controllato con `node --check`, non ancora provato nel browser.
-
-### 4.48 — 10/12/2026
-- **Switch «Game» più affidabile** (segnalazione di Mark: a volte va premuto più volte). Prima un clic durante l'uscita dal gioco (circa 2 s) andava perso. Ora quel clic riaccende il gioco appena la camera è tornata al centro.
-- Un secondo clic entro 350 ms (doppio clic involontario) non spegne più il gioco appena acceso.
-- Se l'avvio non parte, lo switch non resta bloccato in carica e il clic dopo funziona.
-- `mondi/gioco.js?v=14`, `mondi/mondi.js?v=28`. Scritto e controllato con `node --check`, non ancora provato nel browser.
-
-### 4.47 — 10/12/2026
-- **Laser, carica più ampia** (richiesta di Mark): la carica dura 0,55 s invece di 0,3 (`LASER_ARMA`). La mano va più indietro, quasi sulla spalla; il gomito va più indietro; il busto gira di più. Poi lo slancio (0,1 s) e il raggio.
-- **Laser, si può smettere** (richiesta di Mark): il raggio resta acceso finché tieni premuto F o il tasto del mouse. Quando lasci, si spegne (con un colpo secco dura almeno 0,3 s, `LASER_MIN`).
-- Le crepe del mondo crescono solo mentre il raggio lo colpisce: servono 3 s di raggio continuo per frantumarlo. Se smetti prima, le crepe si richiudono in 1,6 s (`FR_RAFFREDDA_CREPE`) e il mondo torna intero. Se lo colpisci di nuovo prima, le crepe riprendono da dove erano.
-- Il suono del raggio sul mondo si spegne quando smetti. La guida dei tasti dice «tieni premuto».
-- Controllato nella sintassi, non ancora provato nel browser.
-
-### 4.46 — 10/12/2026
-- **Laser, carica e slancio del braccio** (richiesta di Mark): con F o clic il pilota prima piega il braccio destro e porta il gomito indietro per caricare il colpo (0,3 s, `LASER_ARMA`); il busto gira e porta indietro la spalla; il palmo si accende piano. Poi distende il braccio di scatto verso il mirino (0,09 s, `LASER_SLANCIO`) e il busto torna avanti: il raggio parte a braccio teso.
-- Suoni: un soffio che sale durante la carica (`arma`); il suono del laser parte con il raggio, non più con il tasto.
-- La durata del raggio resta come prima (`LASER_DUR` cresce della carica in più).
-- Controllato nella sintassi, non ancora provato nel browser.
-
-### 4.45 — 10/12/2026
-- **Laser, tolta la linea rossa orizzontale** (correzione di Mark: il raggio andava bene). La linea era la striscia orizzontale «anamorfica» dei lampi della 4.43, che attraversava lo schermo sul punto colpito. Ora i lampi (palmo, punta, punto colpito, mondo che si frantuma) restano tondi, senza striscia.
-- Rimesso il raggio come nella 4.43: resta sul mondo finché si crepa, con il suo suono (la 4.44 lo spegneva subito dopo il colpo, per errore).
-- Controllato nella sintassi, non ancora provato nel browser.
-
-### 4.44 — 10/12/2026
-- **Nebulosa viva** (brain dump, punto 4), in `mondi/mondi.js` (`FS_CIELO`, `NEB`, `aggiornaNebulosa()`):
-  - **Plasma**: filamenti viola e azzurri che scorrono piano dentro la nebulosa, solo dove la texture del cielo è accesa. Sul telefono il rumore ha un'ottava in meno.
-  - **Fulmini**: ogni 3–9 secondi un fulmine ramificato in un punto acceso della nebulosa, dentro la vista, con due o tre scariche ravvicinate e il lampo che illumina la nube intorno. Larghezza misurata in pixel, quindi netta a qualunque distanza.
-  - Con «riduci movimento» niente fulmini e plasma quasi fermo; niente fulmini a scheda nascosta.
-- **Laser**: il raggio si spegneva appena colpito il mondo (richiesta capita male, tolto nella 4.45).
-- Scritto e controllato nella sintassi, non ancora provato nel browser.
-
-### 4.43 — 10/12/2026
-- **Game Mode, laser a qualunque distanza** (richiesta di Mark: da lontano il raggio non arrivava ai mondi; «miglioralo come farebbe un professionista»):
-  - Portata da 6 a 400 (`LASER_PORTATA`): si colpisce qualunque mondo nel mirino, anche dall'altra parte del sistema. Senza bersaglio il raggio corre per 60 (`LASER_VUOTO`) e sfuma nello spazio.
-  - **Aiuto alla mira** (`LASER_AIUTO` = 18 pixel): da lontano i mondi sono piccoli. Se il centro dello schermo non tocca nessun mondo, vale il mondo con il bordo dentro il cerchio del mirino, preso nel punto visibile più vicino al mirino (non se un altro mondo lo copre). Il mirino si accende col colore del mondo, come prima.
-  - **Punta che corre**: dopo la carica la punta del raggio parte dal palmo con la testa accesa e il colpo arriva con lei (90 al secondo, mai più di 0,3 s).
-  - **Raggio misurato anche in pixel**: vicino al pilota è largo come prima; lontano non scende mai sotto 5 pixel e l'anima bianca mai sotto un pixel. Onde, spirale e impulsi nuovi che corrono verso il bersaglio si spengono dove diventerebbero troppo fitti, così da lontano il raggio non sfarfalla.
-  - **Niente più disco rosa sul bersaglio**: nella 4.42 il bagliore del palmo (un disco largo circa 260 pixel) e l'alone del raggio visto di punta coprivano il mondo colpito. Ora il bagliore del palmo è piccolo (lampo breve quando parte il raggio) e il raggio visto di punta scende fino al 45 % della larghezza.
-  - **Lampi in pixel** con la striscia orizzontale delle lenti anamorfiche dei film, sopra la scena e spenti se un mondo li copre: palmo, punta del raggio e punto colpito (più forte al primo contatto e mentre il mondo si crepa), mondo che si frantuma (col colore del suo nucleo, grande almeno quanto il mondo).
-  - Scintille e schegge più grandi da lontano (restano di un pixel o due); getto di scintille al primo contatto; suono del colpo con un tonfo, più piano da lontano.
-- Prove nuove: `__gioco.guarda(id, dx, dy)` gira la visuale verso un mondo (dx, dy = pixel di scarto dal mirino); `__gioco.laser()` dà lo stato del colpo, il mondo nel mirino, l'aiuto e la distanza.
-- `mondi.js?v=27`, `gioco.js?v=13`.
-- Provato in Chrome 1440×900, due giri con il sì di Mark: Portfolio colpito da 23 (prima il raggio arrivava a 6), Contatti da 22, Tool da vicino; aiuto alla mira su Studio (bordo a 9 pixel dal mirino: preso; a 32 pixel: no); raggio nel vuoto; nessun errore in console, 60 fps mentre si spara.
-
-### 4.42 — 10/12/2026
-- **Game Mode, laser più forte** (richiesta di Mark dopo la prova della 4.41):
-  - Raggio **rosso** (`LASER_COL` = `#FF1E14`), più largo, con anima bianca e rosa, alone rosso che pulsa e onde che scorrono. Palmo e punto colpito con bagliori rossi più grandi; scintille rosse e bianche, sempre di più finché il mondo cede; la camera vibra col raggio. La macchia rovente sul mondo è rossa e si allarga (`mondi.js`).
-  - **Il raggio deve restare sul mondo 3 secondi** (`FR_T.crepe` da 0,8 a 3,0) prima che si frantumi: mentre le crepe corrono il raggio non si spegne, il braccio resta sul punto colpito e il raggio si fa più grosso; suono nuovo «raggio» per tutta la durata.
-  - **Pezzi più distanti**: `FR_ESP` da 0,55 a 1,35 raggi, deriva da 0,035 a 0,08 al secondo; schegge più veloci e più numerose (900), onda d'urto più larga. Pezzi sospesi 5 s (prima 4), ritorno 3 s (prima 2,4). In tutto circa 12,5 secondi.
-- `mondi.js?v=26`, `gioco.js?v=12`. Sintassi controllata; non ancora provato in Chrome.
-
-### 4.41 — 10/12/2026
-- **Game Mode, laser del pilota** (richiesta di Mark, punto 5 del brain dump; solo sul computer, solo in volo): F o clic sinistro (col mouse agganciato) spara dal palmo destro un raggio verso il mirino al centro dello schermo; il pilota si gira e tende il braccio col palmo verso il bersaglio. Portata 6 (i mondi stanno a 4–5 dal centro).
-- Un mondo colpito: macchia rovente nel punto preso, crepe accese che corrono su tutto il mondo e lo fanno tremare (0,8 s), poi si frantuma in 54 pezzi con lampo, onda d'urto, scossa della camera e schegge accese; i pezzi restano sospesi e si allontanano piano intorno al nucleo acceso (4 s), tornano al loro posto (2,4 s) e le crepe si spengono (1,4 s). In tutto circa 8,5 secondi. Vale per tutti e sette i mondi, ognuno col colore del suo nucleo.
-- Tecnica: pezzi fatti al caricamento del gioco dalla sfera di ogni mondo (`pezziGeo()`, celle di Voronoi con i bordi mossi, pareti che scendono a una punta); si muovono nello shader dei pianeti (`FRANTUMA` in `VS_PIANETA` e `FS_PIANETA`), con le stesse texture e luci del mondo intero. Mentre è in pezzi il mondo non ha suolo né atmosfera; ricomposto, se il pilota è rimasto dentro esce sulla superficie. Suoni nuovi: laser, colpo, frantuma, ricompone. Mirino `.gm-laser`, tasto F nell'elenco dei tasti.
-- `mondi.js?v=25`, `gioco.js?v=11`. Prova: `__gioco.spara()`, `__gioco.rompi(id)`, `__gioco.rotture()`, `__gioco.mirino()`.
-- Provato in Chrome 1440×900 (con il sì di Mark) su Portfolio, Studio, lava e Nemesi: nessun errore in console, 61 fps, gioco pronto in 3,8 s; ogni mondo passa da crepe a pezzi sospesi, ritorno e di nuovo intero.
-- Dopo la prova: pareti interne dei pezzi molto più scure (prima erano tutte accese e piatte), luce solo vicino al nucleo e sul bordo; bordi dei pezzi meno a scalini (i vertici fra due pezzi si smussano senza capovolgere triangoli, provato in Node). Queste due correzioni non sono ancora state viste in Chrome.
-
-### 4.40 — 10/12/2026
-- **Game Mode, due piloti** (richiesta di Mark): sul telefono resta il pilota leggero della 4.39 (`pilota.bin?v=4`); sul computer un pilota nuovo più fedele alla foto (`mondi/pilota-pc.bin?v=1`, circa 217.000 triangoli, 1,74 MB compressi, fatto con `livello=pc` in `pilota.py`). Se il file del computer non arriva, il gioco usa quello leggero. `gioco.js?v=10`, `mondi.js?v=24`.
-- Pilota del computer: dettagli del tessuto, colori misurati sulla foto e approvati da Mark, casco, busto e cosce più grandi, collo più corto, visiera grande dalla fronte al mento con la cornice d'oro spessa, righe azzurre e stella a otto punte più larghe, luci meno bruciate.
-- Confronto oggettivo con la foto in `mondi/blender/foto/` (`adatta.py` ricostruisce camera e posa, `confronta.py` misura sagoma e colori). Terzo giro: sagoma in comune 0,799 (prima 0,781), contorni 20,7 px (prima 22,7), ΔE bianco/blu/oro 9,9/9,0/8,3, azzurro/stella 19,1/15,2.
-- Non ancora provato nel gioco in Chrome (scelta di Mark): da provare.
-
-### 4.39 — 10/12/2026
-- **Game Mode, tuta nuova dalla foto di Mark** (richiesta di Mark): rifatta in Blender (`mondi/blender/pilota.py`) la tuta del pilota come nella foto (`mondi/sorgenti/tuta-foto.jpg`, fuori dal repo): piastre bianco perla lucide con il filo d'oro intorno, sottotuta blu notte, pantaloni chiari, corazza grande sul petto con la stella a quattro punte accesa su una stella d'oro, righe e strisce azzurre (petto, fianchi, cosce, stinchi, avambracci), collare alto, spallacci grandi a due strati col distintivo azzurro, cintura blu con la fibbia d'oro e le tasche sui fianchi, ginocchiere a scudo, stivali bianchi col cinturino; casco bianco con la cornice d'oro, fascia blu, luci azzurre sulla fronte e dischi sulle orecchie. Visiera scura (scelta di Mark), niente mantello.
-- **Propulsori veri**: ugelli a campana come i motori a razzo (camera di combustione, gola, campana brunita dal calore con le costole, attuatori), nei palmi, sotto gli stivali (bocca a filo della suola) e sullo zaino.
-- **Fiamma rossa come un razzo al decollo**: fiamme, aloni, scarico, luce dei propulsori sull'armatura e sul suolo tutti rossi (`FUOCO`, `GOLA_FIAMMA`, `CODA_FIAMMA` in `gioco.js`); la fiamma parte larga quanto la bocca dell'ugello.
-- Provato: render di prova in Blender (come nella foto, tre quarti, lato, dietro, primo piano, ugelli, volo) e Chrome 1440×900 nel Game Mode (decollo e volo), nessun errore in console. `pilota.bin?v=4`, `gioco.js?v=9`.
-
-### 4.38 — 10/12/2026
-- **Pulizia** (richiesta di Mark): spento GitHub Pages del repository (il dominio era già su Vercel) e cancellato da Cloudflare il Worker `nemesiweb-area-riservata`; tolti dal repo `worker/`, `.github/workflows/pubblica.yml` e `images/studio/studio-original.jpeg` (non usata). Nel Cestino del Mac: `.playwright-mcp/`, `artifacts/`, `.claude/settings.local.json.bak-artifact`, `worker/imposta-segreti.sh`, `__pycache__`, `.DS_Store`, `supabase/.temp/`.
-- Restano apposta: video dell'apertura e `js/apertura.js` (spenti), PNG e SVG del logo, `mondi/tex/png/` e `mondi/sorgenti/`. Cancellato da Cloudflare anche lo spazio KV `DATI` del vecchio Worker (conteneva solo la vecchia password).
-- Controllato: https://nemesiweb.it risponde 200, l'indirizzo del Worker 404.
-
-### 4.37 — 10/12/2026
-- **Game Mode, mouse agganciato col clic** (richiesta di Mark): un clic sulla scena aggancia il mouse (la freccia sparisce) e muovendolo si gira la visuale, a terra, in volo manuale e in volo automatico; la visuale resta dove la si lascia. Esc sgancia il mouse senza uscire dal gioco (un secondo Esc esce come prima), così la freccia torna libera per switch e pulsanti; aprendo un pannello o spegnendo il gioco si sgancia da solo. Col mouse libero muoverlo non gira più la visuale. Telefono come prima (si trascina col dito). Nei comandi: «Clic · Visuale col mouse».
-- Provato in Chrome 1440×900: col mouse libero la visuale resta ferma; clic → mouse agganciato e la visuale gira; Esc → sganciato, si resta nel gioco; secondo Esc → esce. Nessun errore in console.
-- `gioco.js?v=8`.
-
-### 4.36 — 10/12/2026
-- **Game Mode, visuale col mouse anche nel volo manuale** (richiesta di Mark): sempre, a terra e in volo, basta muovere il mouse senza tasto premuto per girare la visuale; resta dove la si lascia. Nello spazio aperto il pilota va dove guarda la camera, quindi col mouse si sceglie anche la direzione di volo. Telefono come prima (si trascina col dito).
-- `gioco.js?v=7`.
-
-### 4.35 — 10/12/2026
-- **Game Mode, visuale col mouse nel volo automatico** (richiesta di Mark): mentre il pilota vola da solo basta muovere il mouse, senza tenere premuto il tasto, per girare la visuale (destra e sinistra intorno al pilota, su e giù), con la stessa sensibilità del trascinamento. Quando il mouse si ferma la visuale resta dove la si lascia fino alla fine di quel volo (la camera non torna più da sola dietro al pilota); il volo seguente riparte con la camera che si mette dietro. Il pilota segue sempre la sua rotta. Volo manuale e telefono come prima.
-- Per le prove: `window.__gioco.cam()` (direzione e inclinazione della camera) e `libera` in `__gioco.volo()`.
-- Provato in Chrome 1440×900: senza volo il mouse non gira nulla; in volo verso Bio il mouse gira la visuale e, fermo, la visuale resta lì; atterraggio regolare, 61 fps, nessun errore in console.
-- `gioco.js?v=6`.
-
-### 4.34 — 10/12/2026
-- **Studio: foto nuova** (richiesta di Mark): `images/studio/studio.jpg` rifatta da `new-studio.jpg` (2720×1530 → 1600×900, 365 KB); stesso percorso, quindi la voce `studio-foto` su Supabase resta valida. L'originale è in `mondi/sorgenti/studio-nuovo-originale.jpg`, fuori dal repo. Misure dell'`<img>` in `index.html` aggiornate a 1600×900.
-- Aggiunta anche `images/studio/studio-original.jpeg` (già messa da Mark nel commit).
-
-### 4.33 — 09/12/2026
-- **Game Mode, pilota più premium** (richiesta di Mark, approvato): da tuta «ceramica e titanio» a **tuta da pilota spaziale**. Tessuto tecnico chiaro con l'addome trapuntato, cuciture e soffietti; tela scura su fianchi, interno di braccia e cosce e guanti; imbragatura di cinghie con fibbie di titanio; pettorale di ceramica più piccolo col simbolo acceso; anello del collo con la scanalatura accesa; tubi corrugati dall'addome allo zaino; zaino con prese d'aria, maniglia e luci; casco con visiera più grande, presa d'aria, lampada e disco acceso; spalle trapuntate più piccole; display al polso; dita a tre falangi; tasca sulla coscia; stivali da volo col cinturino. Nuovi materiali `tela` e `cinghia`.
-- `mondi/blender/pilota.py` ha due livelli: `livello=sito` (questo `pilota.bin`, circa 49.000 vertici) e `livello=alto` per il gioco in Unreal (`~/Documents/work/Apps/nemesiGame`), con sezioni lisce (Hermite) più fitte e i dettagli del tessuto nella geometria. Stessi perni e stesse parti: `gioco.js` non cambia.
-- `pilota.bin?v=3`, `gioco.js?v=5`, `mondi.js?v=23`.
-
-### 4.32 — 08/12/2026
-- **Game Mode, visuale del volo automatico che guarda avanti** (richiesta di Mark): la camera resta dietro e sopra il pilota, ma invece di puntare su di lui guarda un punto davanti lungo la rotta, si inclina un poco meno verso il basso e si allontana un poco. Il pilota scende nel terzo basso dello schermo e davanti si vede il mondo verso cui va, anche quando sale o scende. In discesa torna piano la visuale normale, per vedere dove atterra; il volo manuale non cambia. Costanti `AUTO_AVANTI`, `AUTO_PITCH`, `AUTO_DIST` in testa a `mondi/gioco.js`.
-- Provato a 1440×900 e 390×844 con un volo da Nemesi a Portfolio: in crociera pilota a circa il 72% dell'altezza sul computer e il 70% sul telefono, Portfolio davanti; nessun errore in console.
-
-### 4.31 — 08/12/2026
-- **Game Mode, volo automatico: si punta ogni mondo che si vede** (segnalazione di Mark): prima il mirino prendeva solo il mondo dritto davanti al pilota (circa 10°) e quelli alti nel cielo non li prendeva mai; ora basta che il mondo sia sullo schermo e non coperto da un altro mondo (o da quello sotto i piedi). Se se ne vedono più di uno vince il più vicino al centro; quello già nel mirino ha un vantaggio, così girando non salta subito su un altro.
-- Provato a 1440×900 girando la visuale di 45° alla volta sul mondo Nemesi: Bio di lato e in alto finisce nel mirino e il volo parte; senza mondi in vista il mirino resta vuoto. Nessun errore in console.
-
-### 4.30 — 08/12/2026
-- **Studio: riquadro dell'indirizzo largo quanto la foto** (richiesta di Mark), con «Apri in Google Maps» dentro, in basso a destra, all'altezza delle coordinate; tolta la riga `.riga-sede` della 4.29. Sul telefono il pulsante va sotto l'indirizzo, sempre dentro il riquadro.
-- Provato a 1440×900 e 390×844: pannello intero sul computer, nessun errore in console; copy-gate pulito.
-
-### 4.29 — 08/12/2026
-- **Studio: foto grande come quella di Bio** (richiesta di Mark): pannello largo 680 px come Bio, foto 2:1 (678×339 sul computer) e 16:10 sul telefono. Per stare nello schermo senza scorrere, sul computer indirizzo e pulsante «Apri in Google Maps» vanno sulla stessa riga (`.riga-sede`); sul telefono restano uno sotto l'altro.
-- Supabase: voce `studio-foto` aggiunta alla riga `immagini` della tabella `contenuti` (con l'ok di Mark), così la foto si cambia anche dall'area riservata.
-- Provato a 1440×900 e 390×844: pannello intero sul computer, nessun errore in console; copy-gate pulito.
-
-### 4.28 — 08/12/2026
-- **Studio: la foto dello studio di Mark** (richiesta di Mark) nel pannello del mondo Studio, fra il titolo e l'indirizzo: riquadro con angoli arrotondati e alone verde come la foto di Bio, 2:1 sul computer e 16:9 sul telefono, leggero ingrandimento al passaggio del mouse (spento con il movimento ridotto).
-- Foto in `images/studio/studio.jpg` (1600×893, 310 KB); l'originale da 2752×1536 è in `mondi/sorgenti/studio-originale.jpg`, fuori dal repo.
-- Modificabile dall'area riservata: voce `studio-foto` in `data/immagini.json` e nella scheda Studio di `js/area-riservata.js`. Voce aggiunta anche su Supabase nella 4.29.
-- Provato a 1440×900 e 390×844: pannello intero sul computer, nessun errore in console; copy-gate pulito.
-
-### 4.27 — 08/12/2026
-- **CLAUDE.md accorciato** (richiesta di Mark, per pesare meno all'avvio di ogni sessione): tolta la storia delle versioni («dalla 3.xx»), restano solo lo stato attuale, gli indirizzi, le regole e le cose in sospeso. Il sito non cambia.
-
-### 4.26 — 08/12/2026
-- **Comandi: registrazione dei tasti** (segnalazione di Mark): premendo «Registra», ⌘ ⇧ ⌥ ⌃ tenuti premuti compaiono subito nell'anteprima (con «… premi il tasto da usare insieme»); prima non si vedeva niente finché non si premeva anche l'altro tasto. Lasciati da soli spariscono: il comando si registra solo con la combinazione intera (es. ⌘⇧4).
-- Nell'aiuto sotto «Tasti»: le combinazioni che il Mac si tiene (⌘⌥Esc, ⌘Tab) non arrivano alla pagina e vanno scritte, es. `cmd+alt+esc`.
-
-### 4.25 — 08/12/2026
-- **Area riservata: menu a sinistra e barra in alto ancora più trasparenti** (richiesta di Mark): vetro grigio dal 18% al 7%, sfocatura 6 px invece di 10.
-
-### 4.24 — 08/12/2026
-- **Area riservata: menu a sinistra e barra in alto molto più trasparenti** (richiesta di Mark): vetro grigio dal 50% al 18%, sfocatura 10 px invece di 16.
-
-### 4.23 — 08/12/2026
-- **Area riservata: menu a sinistra e barra in alto in vetro grigio chiaro al 50%** (richiesta di Mark): stesso fondo per tutti e due (`rgba(150,156,170,.5)`, sfocatura 16 px, bordo chiaro), anche sul telefono.
-
-### 4.22 — 08/12/2026
-- **Area riservata: menu a sinistra molto più trasparente** (richiesta di Mark): velo grigio quasi invisibile (7% → 4%), sfocatura più leggera (8 px invece di 22) e bordo più tenue; sul telefono fondo scuro al 60% invece dell'88%.
-
-### 4.21 — 08/12/2026
-- **Area riservata: menu a sinistra in vetro grigio chiaro** (richiesta di Mark): tutta la colonna ha un velo grigio chiaro sfocato con le stelle dietro, bordo destro più luminoso e titoli («Sito», «Personale») un po' più chiari. Sul telefono lo stesso velo su fondo scuro, per leggere bene sopra la pagina.
-
-### 4.20 — 08/12/2026
-- **Area riservata: nuova sezione Comandi** (richiesta di Mark), sotto Tool, con il pianeta di lava (`images/area/lava.webp`, reso con `mondi/blender/area.py quali=lava`) e il colore `--lava` #FF7A3D. Ogni comando ha nome, app (facoltativa) e tasti; i comandi stanno in gruppi per app, con i tasti disegnati come tasti veri (⌃ ⌥ ⇧ ⌘). Un clic sul nome preme i tasti sul Mac; la matita apre la scheda per cambiarlo o eliminarlo; «+ Comando» ne aggiunge uno; si cerca per nome, app o tasti.
-- Tasti: si registrano dalla tastiera («Registra») o si scrivono (`cmd+shift+4`, più passi separati da spazi, tasti speciali in italiano: `invio`, `spazio`, `esc`, `su`, `f5`…). ⌘W, ⌘T, ⌘N e ⌘Q il browser non li lascia registrare.
-- Come funziona: la pagina apre `shortcuts://run-shortcut?name=Nemesi Comandi` con tre righe (chiave, app, passi); il comando rapido «Nemesi Comandi» (azione «Esegui AppleScript», script dato da «Collega il Mac») porta davanti l'app e preme i tasti con System Events, solo se la chiave è giusta. La chiave è casuale, sta su Supabase (tabella `comandi_chiave`) e dentro lo script.
-- Supabase: migrazione `20261208120000_comandi.sql` (tabelle `comandi` e `comandi_chiave`, solo per il proprio account, niente permessi ad anon); `api/area/[azione].mjs` lascia passare le due tabelle. `area-personale.js?v=14`, `area-effetti.js?v=3`.
-
-### 4.19 — 08/12/2026
-- **Area riservata, Tool: anteprima di Word rifatta** (richiesta di Mark) con la nuova icona: `images/lavori/parola.jpg` (1600×900, stessa inquadratura di prima, dall'app sul server locale); `parola.jpg?v=2` in `area-riservata.html`.
-
-### 4.18 — 08/12/2026
-- **Area riservata, Preferiti: nuova icona di Word** (richiesta di Mark: come quella di Excel). `images/preferiti/word.svg` ora è un riquadro tutto blu sfumato con la W bianca a quattro pezzi staccati, come la E di Excel. Stessa icona in Word (`~/Documents/work/Apps/word`: favicon, icone dell'app installabile, app per Mac reinstallata); `word.svg?v=2` e `area-personale.js?v=13`.
-- **Dati, cartella Lavori** (su Supabase): Word ed Excel ora si aprono dal server locale (`http://localhost:8800/Apps/word/` e `/Apps/excel/`) come gli altri lavori, invece che da nemesiweb.it/app/.
-
-### 4.17 — 08/12/2026
-- **Area riservata, Preferiti: icona vera di Google Flow** (richiesta di Mark: il servizio di Google dava un mappamondo sfocato). `images/preferiti/flow.png` dall'icona ufficiale di Flow (gstatic, 192×192), con il fondo nero reso trasparente; voce in `ICONE` di `js/area-personale.js`; `area-personale.js?v=12`.
-
-### 4.16 — 08/12/2026
-- **Area riservata, Anime: giorno della settimana solo per quelli in corso** (richiesta di Mark: «Death Note · 2006 · Lunedì» non aveva senso). Nella lista giorno e ora si vedono solo per gli anime in corso; per quelli da iniziare con una data «dal 10/01/2027»; per finiti e in pausa niente. In `rigaAnime()` di `js/area-personale.js`; `area-personale.js?v=11`.
-- **Dati, ricerca delle nuove stagioni** (richiesta di Mark, su Supabase): aggiunti da iniziare *The Eminence in Shadow: Lost Echoes* (film, Giappone maggio 2027) e *The Vermilion Mask Part 2* (aprile 2027; ora The Vermilion Mask ha la sua serie); anno 2027 a Dandadan Season 3, Kaiju No. 8: The Final Mission, Mushoku Tensei Season 3 Part 2 e Dark Gathering Season 2; One Piece in pausa con la nota «riprende nel 2027». Niente di annunciato per Hell's Paradise 3, Ragna Crimson 2, Tower of God 3, Overgeared 2, Psyren 2, The Exiled Heavy Knight 2 e Bleach (Hell Arc); date ancora non ufficiali per Demon Slayer Infinity Castle Part 2, Chainsaw Man Assassins Arc, Jujutsu Kaisen Season 4, Solo Leveling Season 3 (2027-2028), Gachiakuta Season 2 e Wistoria Season 3.
-
-### 4.15 — 08/12/2026
-- **Area riservata, sezioni più rapide** (richiesta di Mark: passando fra Anime, Preferiti, Note e Tool sembrava ricaricare tutto ogni volta). I dati già letti si mostrano subito; si rileggono da Supabase in silenzio solo se sono di più di un minuto fa e la lista si ridisegna solo se qualcosa è cambiato (prima ogni clic rileggeva e ridisegnava tutto, con le icone dei Preferiti che si ricaricavano). L'entrata animata degli elementi c'è solo la prima volta che si apre una sezione. In `js/area-personale.js` (`vai()`, `vecchio()`, `cambiati()`) e `js/area-effetti.js` (`entra()`); `area-personale.js?v=10`, `area-effetti.js?v=2`.
-- **Anime: ordine di base per voto**, dal più alto (per le serie la media); «Azzera» torna al voto. Le scelte si ricordano con una chiave nuova (`anime-filtro2`), così su ogni dispositivo si riparte dal voto.
-- Provato in Chrome a 1440×900 con gli anime veri (servizio simulato): ogni sezione letta una volta sola nei passaggi, lista «Tutti» dal 95 in giù; nessun errore in console.
-
-### 4.14 — 08/12/2026
-- **Area riservata, Anime: filtro e ordine nell'Elenco** (richiesta di Mark). Accanto a «Cerca un titolo» il pulsante con l'imbuto apre un pannello: **Ordina per** Nome, Voto, Anno o Ultimo modificato (per le serie contano la media dei voti, la prima uscita e l'ultima modifica; quelli senza valore in fondo), con il pulsante del verso (A → Z, dal più alto, più recenti…; secondo clic sulla stessa scheda lo inverte); **Voto** per fascia (90+, 80-89, 70-79, sotto 70, senza voto); **Anno** (prima del 2000, 2000-2009, 2010-2019, dal 2020, senza anno); «Azzera». Si somma alle schede dello stato e alla ricerca; le scelte restano sul dispositivo; se c'è un filtro o un ordine diverso dal nome l'imbuto resta acceso con un puntino. In `js/area-personale.js` (`aggiornaFiltro()`, `passaFiltro()`, `ordina()`) e nel CSS (`.cerca-f`, `.btn-filtro`, `.pannello-f`); `area-personale.js?v=9`.
-- Provato in Chrome a 1440×900 e 390×844 con gli anime veri (servizio simulato): ordine per voto e per anno, filtro 80-89; nessun errore in console.
-
-### 4.13 — 08/12/2026
-- **Area riservata, Anime: voto a 10 tacche** (richiesta di Mark): al posto delle 5 stelle 10 trattini verticali da 10 punti ciascuno (75 = sette pieni e l'ottavo a metà), accesi col colore della fascia (90 e oltre oro, 80-89 verde, 70-79 giallo, sotto grigio), nella lista e nella finestra. Tolto il numero delle stagioni accanto al nome della serie: resta la freccia. In `js/area-personale.js` (`stelle()`, `rigaSerie()`) e nel CSS (`.tacche`, tolti `.stelle` e `.quante`); `area-personale.js?v=8`.
-
-### 4.12 — 08/12/2026
-- **Area riservata, Anime: stelle colorate secondo il voto** (richiesta di Mark, le stelle sole distinguevano poco 75, 80 e 85): 90 e oltre oro, da 80 a 89 verde, da 70 a 79 giallo, sotto 70 grigio, nella lista e nella finestra. In `js/area-personale.js` (`stelle()`, classe della fascia) e nel CSS (`.stelle.oro|verde|giallo|basso`); `area-personale.js?v=7`.
-
-### 4.11 — 08/12/2026
-- **Area riservata, Anime: primi voti** (richiesta di Mark), solo su Supabase e solo alle voci già viste (quelle «Da iniziare» restano senza voto): Attack on Titan 95 (7 stagioni), Bleach 80 (5), Blue Lock 80 (3), Chainsaw Man 80 (2), Dandadan 70 (2), Dark Gathering 85 (1). 21 voci.
-- Altri voti (stessa regola): Demon Slayer 95 (6), Dr. Stone 70 (8), Gachiakuta 75 (1), Hell's Paradise 75 (2), Jujutsu Kaisen 90 (3), Kaiju No. 8 75 (2), Made in Abyss 85 (3), Mashle: Magic and Muscles 85 (2), Mob Psycho 100 75 (3). 30 voci.
-- Altri voti: Mushoku Tensei 85 (5), My Hero Academia 75 (8), Naruto 90 (Naruto e Shippuden), One-Punch Man 90 (3), Ragna Crimson 75 (1), Undead Unluck 80 (2). 21 voci.
-
-### 4.10 — 08/12/2026
-- **Area riservata, Anime: numero delle stagioni in verde** (richiesta di Mark). Il tondino accanto al nome della serie (es. «Attack on Titan 7») ora è verde acceso con bordo verde, intonato all'etichetta «Finito», invece che grigio poco leggibile (`.elenco-a .quante` nello strato «NEMESI SPAZIO» di `area-riservata.html`).
-
-### 4.09 — 08/12/2026
-- **Area riservata, Anime: stagioni raggruppate per serie** (richiesta di Mark). Nell'Elenco (e in ogni filtro) le stagioni della stessa serie stanno in una riga sola: etichetta di stato, freccia, nome della serie e quante sono, sotto gli anni (es. «2013-2023»), quante finite e da iniziare se sono miste, episodi visti in tutto e la media dei voti a stelle. Clic sulla riga → sotto si aprono le stagioni in ordine d'anno, rientrate, ognuna col suo «Modifica»; altro clic → si chiudono. Cercando un titolo le serie trovate sono già aperte (si cerca anche nel nome della serie). Una serie con una sola stagione nell'elenco resta una riga normale.
-- Colonna nuova `serie` nella tabella `anime` su Supabase (migrazione `20261208000000_anime_serie.sql`, già online), compilata per le 29 serie con più stagioni (112 voci). Nella finestra dell'anime il campo «Serie» sotto il titolo, con i nomi già usati da scegliere. In `js/area-personale.js` (`rigaSerie()`, `disegnaElenco()`) e nel CSS (`.gruppo`, `.apri-s`, `.stag`); `area-personale.js?v=6`.
-- Provato in Chrome a 1440×900 e 390×844 con gli anime veri (servizio simulato): 41 righe invece di 124, apertura e chiusura, ricerca; nessun errore in console.
-
-### 4.08 — 07/12/2026
-- **Area riservata, Anime: voto a stelle** (richiesta di Mark). Nella lista il voto (0-100) si vede come 5 stelle nel colore dell'accento, ognuna riempita per la sua parte (20 punti a stella: 92 = quattro piene e la quinta quasi piena); passando sopra compare «92/100». Nella finestra dell'anime le stesse stelle, più grandi, sotto «Il mio voto», cambiano mentre si scrive. In `js/area-personale.js` (`stelle()`, `stelleVoto()`) e nel CSS (`.stelle`, `.voto-stelle`); `area-personale.js?v=5`.
-- Dati (richiesta di Mark, come per Attack on Titan: stagioni uscite «Finito» con tutti gli episodi visti, quelle annunciate «Da iniziare», titoli ufficiali internazionali, anno): Demon Slayer (5 stagioni e il film Infinity Castle; parte 2 da iniziare), One-Punch Man (3; Season 3 Part 2 dal 09/01/2027), Solo Leveling (2; Season 3), Bleach (serie originale e le 4 parti di Thousand-Year Blood War), Dr. Stone (8 con lo speciale Ryusui), My Hero Academia (8, finita), The Eminence in Shadow (2), Chainsaw Man (stagione 1 e film Reze Arc; Assassins Arc), Mushoku Tensei (5; Season 3 Part 2), Shangri-La Frontier (2; Season 3 dal 10/01/2027), Gachiakuta (1; Season 2). In tutto 51 voci.
-- Dati, sempre con lo stesso metodo: Dark Gathering (1; Season 2 nel 2027), Mashle: Magic and Muscles (2; Season 3 dal 09/01/2027), Wistoria: Wand and Sword (2; Season 3 annunciata), Tower of God (stagione 1 e le due parti della 2, Return of the Prince e Workshop Battle; la terza non è ancora annunciata). 11 voci, 83 anime in tutto.
-- Dati, visti da Mark (stesso metodo): Naruto e Naruto Shippuden, Kaiju No. 8 (2; film The Final Mission nel 2027), Dandadan (2; Season 3 nel 2027), Made in Abyss (2 e il film Dawn of the Deep Soul; film Awakening Mystery uscito in Giappone il 23/10/2026), Hell's Paradise (2), Undead Unluck (1 e lo speciale Winter Arc; Season 2 nel 2028), Ragna Crimson (1), Mob Psycho 100 (3), Blue Lock (2 e il film Episode Nagi; Season 3 senza data). «Da iniziare» per scelta di Mark: Steins;Gate (serie, film, Steins;Gate 0), Tokyo Ghoul (4), Berserk (serie del 1997, film dell'Età dell'oro, serie 2016 e 2017), Monster, Code Geass (R1, R2, Re;surrection, Roze of the Recapture). 41 voci, 124 anime in tutto.
-- Provato in Chrome a 1440×900 e 390×844 con dati simulati (voti 92, 47, 100, 0 e vuoto): stelle giuste nella lista e nella finestra; nessun errore in console.
-
-### 4.07 — 07/12/2026
-- **Area riservata, Anime: anno e voto** (richiesta di Mark). Due colonne nuove nella tabella `anime` su Supabase (migrazioni `20261207230000_anime_anno.sql` e `20261207231000_anime_voto.sql`, già online): `anno` (anno d'uscita; per le serie a cavallo di due anni quello d'inizio) e `voto` (il voto di Mark, da 0 a 100). Nella finestra dell'anime una riga nuova «Anno» e «Il mio voto» sopra «Dove lo guardi» (controllo: anno fra 1900 e 2100, voto fino a 100); nella lista il dettaglio comincia con anno e voto (es. «2013 · voto 92 · visti 25 di 25»). `area-personale.js?v=4`.
-- Dati: aggiunte su richiesta di Mark le stagioni di Attack on Titan (7, finite) e Jujutsu Kaisen (3 finite, la quarta «Da iniziare»), con i titoli ufficiali internazionali; anno compilato per tutti gli anime tranne Jujutsu Kaisen Season 4 (data non annunciata). I voti li mette Mark.
-- Provato in Chrome a 1440×900 e 390×844 con dati simulati: anno e voto si leggono e si salvano, il voto 150 è rifiutato; nessun errore in console.
-
-### 4.06 — 07/12/2026
-- **Area riservata, campi più comodi** (richiesta di Mark): in tutti i campi (anche «Cerca un titolo» e «Cerca nelle note») più spazio fra il testo e il bordo, così il cursore non lo tocca; menu a tendina con una freccia propria, grande e centrata (sul telefono più stretta; «Ogni settimana» diventa «Settimanale», che ci sta intera); negli Anime «Episodi visti» ed «Episodi totali» hanno ai lati due pulsanti grandi «−» e «+» (40 px) al posto delle freccette del browser, numero al centro.
-- Provato in Chrome a 1440×900 e 390×844 con dati simulati: i pulsanti cambiano il numero, nessun errore in console.
-
-### 4.05 — 07/12/2026
-- **Sicurezza** (richiesta di Mark, dopo il rapporto del controllo esterno: punti 1, 2, 3 e 4 della proposta).
-  1. **Supabase, niente permessi ai visitatori senza accesso** (migrazione `20261207220000_niente_anon.sql`, già online): il ruolo `anon` non arriva più ad anime, cartelle, preferiti, note, impostazioni e amministratori (prima lo fermavano solo le regole RLS) e su `contenuti` può solo leggere; nessun permesso automatico alle tabelle future. Provato da fuori: 401 su tutte, `contenuti` si legge, la scrittura è rifiutata.
-  2. **Meno tentativi d'accesso**: su Supabase (`supabase/config.jsonc`, già online) accessi con la password e codici controllati da 30 a 15 ogni 5 minuti per indirizzo; sul firewall di Vercel la regola «Area: tentativi d'accesso» (POST a login, password, recupera, reimposta, mfa-conferma, mfa-togli: 5 al minuto per IP, poi 5 minuti fermo) pubblicata da Mark il 07/12/2026 (`vercel firewall publish`).
-  3. **Regole su cosa la pagina può caricare**, per ora solo in osservazione (`Content-Security-Policy-Report-Only` in `vercel.json`, tranne `/app/`): script solo dal sito, foto dal sito, da Supabase e (icone dei Preferiti) da Google; le segnalazioni vanno a `api/csp.mjs` e si leggono nei log di Vercel («csp»). Per poterle poi applicare davvero, niente più script scritti nell'HTML: `js/avvio.js` e `js/file-locale.js` (dalla home), `js/area-riservata.js` (tutto il programma dell'area, prima dentro `area-riservata.html`); l'icona che non arriva nei Preferiti passa all'iniziale senza `onerror`.
-  4. **Accesso nei cookie HttpOnly**: token e rinnovo di Supabase non stanno più nel browser (`localStorage`) ma in due cookie (`nemesi_t`, `nemesi_r`; HttpOnly, Secure, SameSite=Strict, solo `/api/area`) che il JavaScript della pagina non può leggere; il token scaduto lo rinnova il servizio. Anime, Preferiti e Note passano da `/api/area/dati` (solo quelle quattro tabelle, cambi e cancellazioni di una riga alla volta); le foto nuove si caricano con un indirizzo firmato (`/api/area/carica`); «Esci» è `/api/area/esci` (chiude la sessione su Supabase e toglie anche il biglietto di Word ed Excel). Ogni chiamata vuole l'intestazione `X-Area: 1` e un'origine del sito. Chi era dentro con la versione di prima deve entrare una volta di nuovo (lo dice la pagina). Il mondo dell'area nella home capisce se si è dentro dal segno `nemesiweb-ar-dentro`.
-- Provato: servizio con Supabase simulato (accesso, cookie, rinnovo automatico, dati, indirizzi non ammessi, Esci, biglietto); in Chrome home e Game Mode senza segnalazioni delle regole, area con servizio simulato (vecchio accesso tolto, entrata, Anime, Note, Preferiti, ricarica restando dentro, Esci). `genera_contenuti.py --check` e copy-gate puliti. Da provare dal vero dopo la pubblicazione: entrata con password e codice, foto caricata, Word ed Excel.
-
-### 4.04 — 07/12/2026
-- **Game Mode: volo automatico** (richiesta di Mark). In gioco, sotto il nome del mondo, c'è lo switch «Manuale / Auto» (anche col tasto V; la scelta resta salvata). In Manuale tutto resta com'era. In Auto il pilota cammina e vola come sempre, ma il mondo che guarda dritto davanti a sé (a terra conta il verso del pilota, nello spazio lo sguardo della camera) diventa il bersaglio: si accende (lampo del pianeta che si ripete finché resta nel mirino; per Nemesi l'onda nelle crepe), il suo segno sullo schermo si ingrandisce e pulsa e in basso compare «Spazio · Vola su …». Con Spazio (o il tasto dei propulsori sul telefono, o toccando l'invito) il pilota si piega, decolla, sale, punta il mondo girando intorno a quelli in mezzo, rallenta, si raddrizza e atterra in piedi; la camera gli resta dietro. S, C, giù o la leva indietro annullano il volo (l'invito diventa «Annulla»). Senza bersaglio Spazio fa i propulsori di sempre. In `mondi/gioco.js`: `AUTO`, `V_AUTO`, `cercaMira()`, `aggiornaMira()`, `partiAuto()`, `pilotaAuto()`, `evita()`, `annullaAuto()`, `fineAuto()`, `modoAuto()`; HUD `.gm-modo` e `.gm-mira`; `gioco.js?v=4`, `mondi.js?v=21`.
-- Provato in Chrome a 1440×900 e 390×844: il mondo si accende quando il pilota lo guarda, Spazio parte e atterra; voli automatici verso tutti e sette i mondi, ciascuno atterrato sul mondo giusto in 1,5–5,6 secondi; nessun errore.
-
-### 4.03 — 07/12/2026
-- **Preferiti: si trascinano col mouse** (richiesta di Mark, al posto delle frecce della 4.02, tolte). Con «✎ Modifica» si prende un quadrato con la manina e si lascia dove si vuole; l'ordine si salva subito. Il trascinamento non era mai partito: il selettore `'>a,>.cart'` non valeva per Sortable e i link erano esclusi (`ignore` predefinito `a, img`). Ora `draggable: 'a[data-id],.cart'` (filtro sulla tendina delle cartelle), `ignore` vuoto, link e icone con `draggable="false"`, trascinamento col puntatore; in modifica il riquadro perde la sfocatura dietro (`backdrop-filter`), che faceva comparire il quadrato trascinato fuori posto; il clic che chiude un trascinamento non apre la scheda.
-- Provato in Chrome con il mouse e dati simulati: link e cartelle si spostano e l'ordine si salva; il clic semplice apre ancora la scheda; nessun errore.
-
-### 4.02 — 07/12/2026
-- **Area riservata, Preferiti: ordine scelto da Mark**. Con «✎ Modifica» ogni quadrato (link o cartella) ha in basso due frecce, ‹ per spostarlo prima e › per spostarlo dopo (sul primo manca ‹, sull'ultimo ›); l'ordine si salva subito su Supabase. Il trascinamento resta e ora usa il puntatore (`forceFallback`), così funziona uguale su computer e telefono. Testo d'aiuto aggiornato. In `js/area-personale.js` (`FRECCE`, `sposta`) e nel CSS di `area-riservata.html` (`#pr-barra .sposta`).
-- Provato in Chrome a 1100×800 e 390×844 con dati simulati: le frecce spostano link e cartelle, salvano l'ordine e non aprono la scheda; nessun errore.
-
-### 4.01 — 07/12/2026
-- **Area riservata, Anime**: tolto il pulsante «+1 ep.» dall'elenco (richiesta di Mark); accanto a ogni anime resta solo «Modifica», dove si cambiano anche gli episodi visti. Tolto da `js/area-personale.js` insieme al suo codice.
-
-### 4.00 — 07/12/2026
-- **Bio senza le quattro tappe** (richiesta di Mark): tolto il percorso (Gli inizi, I siti, App e giochi, Oggi); sotto la foto resta solo il pulsante «Parliamo del tuo progetto». Tolti da `index.html` (elenco e CSS `.tappe`) e da `data/testi.json` (index-t049…t056); su Supabase con la migrazione `20261207200000_bio_senza_tappe.sql`, applicata.
-
-### 3.99 — 07/12/2026
-- **Portfolio con quattro lavori** (richiesta di Mark): tolti Word ed Excel, restano i due siti (Rain Ink, Olimp) e i due giochi (Metal Gear, Radente), numerati 01-04, in due colonne sul computer (quattro in fila sugli schermi bassi). Titolo «Siti e giochi, tutti qui.». Tolti da `data/testi.json` (index-t019…t022), `data/immagini.json` (lavoro-word, lavoro-excel), dalla scheda Portfolio dell'area e dalla guida («quattro lavori»); su Supabase con la migrazione `20261207180000_portfolio_quattro.sql`. Le foto `images/lavori/parola.jpg` e `foglio.jpg` restano per Tool.
-- **Area riservata, sezione Tool** (sotto Personale, dopo Note): due riquadri con l'anteprima, Word ed Excel, che aprono le app online (nemesimark.github.io/word/ e /excel/). Pianeta di ossidiana con i giunti accesi di verde (`images/area/ossidiana.webp`, nuovo in `mondi/blender/area.py`). Nell'elenco della pagina d'accesso «aprire Word ed Excel».
-- Provato in Chrome a 1440×900 e 390×844 (area con risposte simulate e Portfolio del sito); copy-gate pulito, nessun errore.
-
-### 3.98 — 07/12/2026
-- **Codice di Google Authenticator per entrare nell'area riservata** (richiesta di Mark; MFA TOTP di Supabase). Si attiva da «Password» → «Codice di Google Authenticator: Attiva»: compare il QR da inquadrare (e la chiave da scrivere a mano, da conservare nel Portachiavi), si conferma con il primo codice. Da lì al login, dopo la password, compare il campo «Codice» (alla sesta cifra si entra da soli); dallo stesso punto si toglie, con un codice di adesso.
-- Servizio (`api/area/[azione].mjs`): `login` con `codice` (l'accesso con la sola password non esce mai dal servizio e si chiude), `GET /mfa`, `POST /mfa-nuova`, `/mfa-conferma`, `/mfa-togli`; con il codice attivo ogni altra richiesta vuole un accesso «aal2». Cambio password: si resta dentro con l'accesso di adesso; password dimenticata: dopo la password nuova si entra con password e codice.
-- Database (`supabase/migrations/20261207150000_codice.sql`): regole «serve il codice» su tutte le tabelle e sulle foto; con il codice attivo, con la sola password non si legge e non si scrive niente nemmeno chiamando Supabase direttamente. Finché il codice non è attivo non cambia nulla.
-- Provato in Chrome (1440×900 e 390×844) con risposte simulate: campo del codice, codice sbagliato, entrata, finestra con il QR, attivazione.
-
-### 3.97 — 07/12/2026
-- **Sicurezza** (dal report di sicurezza del 07/12/2026, in sola lettura su nemesiweb.it e Supabase):
-  - «Esci» nell'area riservata chiude anche la sessione su Supabase (`/auth/v1/logout`): il rinnovo rimasto in memoria non vale più.
-  - Preferiti: come link si aprono solo indirizzi `http`/`https` (il database già accettava solo quelli); un indirizzo diverso diventa `#`.
-  - `vercel.json`: intestazioni di sicurezza su tutte le pagine (`frame-ancestors 'self'` + `X-Frame-Options: SAMEORIGIN`, così il sito si vede solo nell'anteprima dell'area; `nosniff`, `Referrer-Policy`, `Permissions-Policy` senza fotocamera, microfono, posizione, pagamenti e USB; la leva del Game Mode resta libera).
-  - Lasciati com'erano, per scelta: la tabella `contenuti` leggibile da tutti (contiene solo ciò che è già online e su GitHub, e la legge `build_vercel.py` con la chiave pubblica; scrivono solo gli utenti in `amministratori`), la chiave pubblica di Supabase nella pagina (è fatta per stare lì), `Access-Control-Allow-Origin: *` di Vercel sulle pagine statiche (nessun cookie da proteggere).
-  - `artifacts/` (copie del report) fuori dal repo (`.git/info/exclude`).
-
-### 3.96 — 07/12/2026
-- **Bio, la foto vera di Mark** (richiesta di Mark): al posto della sagoma la sua foto davanti ai graffiti (`images/bio/ritratto.jpg`, 1800×1004, stesso percorso così l'area riservata e Supabase restano allineati). Sul computer la foto è grande e panoramica (2:1, tutta la larghezza del pannello, ora 680 px), con bordo di vetro, alone verde, filo acceso sul lato basso, sfumature scure a sinistra e in basso e la frase sopra la parte bassa a sinistra, dove Mark guarda; al passaggio del puntatore la foto si avvicina piano (niente con «movimento ridotto»). Sul telefono foto 16:10 a tutta larghezza e frase sotto.
-- I testi della Bio restano quelli di prima: si riscrivono dopo, insieme a Mark.
-- Provato in Chrome a 1440×900 (il pannello entra senza scorrere) e 390×844; copy-gate pulito, `genera_contenuti.py --check` passa, nessun errore in console.
-
-### 3.95 — 07/12/2026
-- **Area riservata, sezione Note** (richiesta di Mark): nel menu, sotto Preferiti, «Note» con il pianeta di ghiaccio di Contatti (reso in Blender, `images/area/ghiaccio.webp`, `quali=ghiaccio` in `mondi/blender/area.py`) e il colore turchese. Note come fogli di vetro (titolo facoltativo, testo con gli a capo, data «oggi alle…», «ieri alle…»), le più recenti prima; «Tienila in cima» le fissa in alto con il filo turchese. «+ Nota» apre la finestra (⌘ Invio salva), un tocco su una nota la riapre per cambiarla o eliminarla (due tocchi). Ricerca in titoli e testi con la parola evidenziata. Entrata e luce del puntatore come nelle altre sezioni.
-- Dati solo su Supabase: tabella `note` (migrazione `20261207120000_note.sql`, già applicata), le vede e le cambia solo l'account di Mark (RLS come Anime e Preferiti). Nella pagina d'accesso, «scrivere le tue note».
-- Provato in Chrome a 1440×900 e 390×844 con dati finti: aggiunta, modifica, fissata, ricerca, eliminazione; nessun errore in console.
-
-### 3.94 — 07/12/2026
-- **Password dimenticata, link valido 15 minuti** (richiesta di Mark; prima un'ora): `otp_expiry` 900 in `supabase/config.jsonc`, mandato su Supabase con `supabase config push`; la mail ora dice «Il link vale 15 minuti e si usa una volta sola». Dopo i 15 minuti il link porta all'area con l'avviso del link scaduto.
-
-### 3.93 — 07/12/2026
-- **Resend per le mail del sito** (richiesta di Mark): account Resend di Mark, chiave di solo invio nel Portachiavi (`resend-nemesiweb`) e su Vercel (`RESEND_API_KEY`, `MITTENTE`). Mittente provvisorio `onboarding@resend.dev` (Resend lo lascia usare solo verso l'email dell'account, che è quella di Mark: basta per tutte e due le cose); quando `nemesiweb.it` sarà verificato su Resend (record DNS su Aruba) diventerà `noreply@nemesiweb.it` / `sito@nemesiweb.it`.
-- **Area riservata, password dimenticata**: sotto «Entra» il link «Password dimenticata?»; il servizio (`POST /api/area/recupera`) chiede a Supabase di mandare la mail all'account (Supabase ora spedisce con l'SMTP di Resend, mail in italiano nello stile di Nemesi: `supabase/templates/recupero.html`, impostazioni in `supabase/config.jsonc`). Il link della mail riapre l'area con il riquadro «Scegli la password nuova» (`POST /api/area/reimposta`, accettato solo con l'accesso che arriva dal link); dopo il cambio si entra subito, gli altri dispositivi devono entrare di nuovo. Link scaduto o già usato: avviso sotto «Entra». Un'altra mail solo dopo un minuto.
-- **Modulo dei contatti collegato**: `js/contatti.js` → `api/contatti.mjs` → Resend → la Gmail di Mark, con «Rispondi» che scrive a chi ha compilato il modulo. Controllo dei campi (nome, email, messaggio) con il campo sbagliato segnato in rosso, «Invio in corso…», «Messaggio inviato. Ti rispondo presto.» in verde o l'errore con l'indirizzo email. Contro lo spam un campo nascosto e un tempo minimo di compilazione; si accettano solo richieste dal sito.
-- Provato in locale con `vercel dev`: messaggio di prova arrivato via Resend, mail di recupero spedita da Supabase via Resend, riquadro della password nuova (anche a 390×844), link scaduto; nessun errore in console; copy-gate OK.
-
-### 3.92 — 07/12/2026
-- **Game Mode, pilota rifatto** (richiesta di Mark: tuta premium e chiara, fiamme e movimenti nuovi, soprattutto quando cammina, atterra e decolla):
-  - **Tuta «ceramica e titanio»** (scelta da Mark fra tre direzioni chiare): piastre di ceramica bianca lucida, con la vernice trasparente, appoggiate su una sottotuta di tessuto tecnico grafite (fra una piastra e l'altra si vede la fessura scura); finiture di titanio satinato (cintura, collare, ginocchiere, talloni, cresta del casco, bordo degli stinchi, gomiti, nocche); visiera fumé con riflessi verde oro su una cornice di grafite; luci verdi sottili (simbolo di Nemesi sul petto, scanalature accese su braccia e spallacci, fili sulle cosce e sugli stinchi, anelli ai polsi, zaino). Pettorali in rilievo, addominali a fasce, spallacci a due strati, zaino con le alette e due bocchette, stivali con il gambaletto e la caviglia che si piega (parte nuova `piede`). L'occlusione ambientale è calcolata in Blender per ogni vertice (fessure e incastri più scuri); in pagina lo shader del pilota la usa, con il secondo riflesso nitido della ceramica e i riflessi più larghi sulle piastre piccole (niente scintillio). `pilota.bin` versione 2: 54.000 triangoli, 700 KB (`?v=2`).
-  - **Fiamme dei propulsori**: anima bianca incandescente vicino all'ugello, verde di Nemesi che sfuma in un verde più freddo verso la coda, diamanti d'urto fermi lungo l'asse, turbolenza che scorre e strappa la coda, coda che resta indietro quando il pilota si muove; all'accensione si gonfiano e si accendono di colpo. Fiamme un poco più larghe.
-  - **A terra**: le gambe si calcolano con la cinematica inversa e i piedi restano piantati al suolo (provato: la suola di un piede a terra non si sposta). Camminata vera (un terzo più lenta di prima: `V_CAMMINA` 0,075, prima 0,13) e con Maiuscole la corsa (`CORSA` = 2,6 volte, con la fase in volo e le braccia che pompano; a terra consuma meno energia del turbo in volo). Il tallone si alza prima dello stacco, la punta si alza prima di appoggiare; il bacino sale, scende e ondeggia, il busto gira al contrario, la testa resta ferma; girandosi sul posto fa dei passetti; fermandosi, un ultimo passo riporta i piedi sotto il corpo; da fermo respira, sposta il peso e si guarda intorno. Passi con un suono leggero.
-  - **Atterraggio**: scendendo vicino al suolo le gambe si allungano verso terra; al contatto il bacino scende e risale (più forte l'urto, più giù), con la polvere e un'onda di luce sul suolo; arrivando di corsa fa un paio di passi prima di fermarsi. Oltre una certa velocità (`EROE`) atterra su un ginocchio con il pugno destro a terra, un colpo degli stivali che attutisce e la scossa, poi si rialza (subito, se ci si muove).
-  - **Decollo**: con Spazio si piega sulle gambe mentre i propulsori si accendono (`CARICA` = 0,13 s), poi si stacca con l'onda di luce e la polvere; le gambe si distendono spingendo prima di lasciare il suolo.
-  - **In volo** gambe e braccia restano indietro quando si accelera e vanno avanti quando si frena; da fermi a mezz'aria le gambe ondeggiano piano.
-  - `gioco.js?v=3`, `mondi.js?v=20` (l'onda di luce sul suolo la disegna lo shader dei mondi: `uOnda`, `uOndaF`).
-- Provato in locale a 1440×900 e 390×844 (camminata, corsa, giro sul posto, atterraggio leggero, in corsa e su un ginocchio, decollo, volo, pannelli sopra il gioco, frammenti, uscita): nessun errore in console, 60 fotogrammi al secondo a terra e in volo; copy-gate OK.
-
-### 3.91 — 07/12/2026
-- **Game Mode, guida più facile** (Mark non riusciva a direzionare bene): A e D (e le frecce a sinistra e a destra, e la leva del telefono) ora **girano** il pilota e la visuale insieme, come un volante, invece di spostarlo di lato; W e S vanno avanti e indietro. Prima la camera inseguiva piano la direzione del volo e si metteva contro le curve, che finivano a spirale: tolto l'inseguimento. In volo le curve «tengono»: lo scivolamento di lato si spegne in fretta (`PRESA`) e la velocità gira insieme al pilota. Velocità di rotazione `GIRO` (2,1 in volo) e `GIRO_TERRA` (2,6) in testa a `mondi/gioco.js`. Il gamepad resta com'era (levetta sinistra per muoversi anche di lato, destra per la visuale); il trascinamento col mouse continua a girare la visuale. Aggiornati i comandi nell'aiuto (H). `gioco.js?v=2`.
-
-### 3.90 — 07/12/2026
-- **Game Mode** (richiesta di Mark): nella barra in alto c'è lo switch «Game». Acceso, la camera scende sopra Nemesi, il pilota compare (una linea di luce lo disegna dai piedi alla testa) e si gioca: si vola fra i mondi, ci si atterra, ci si cammina sopra e li si esplora. Spento (switch, Esc o logo), il pilota si spegne e la camera torna a vedere tutto il sistema, con le linee che si riaccendono.
-- **Il pilota**: personaggio originale di Nemesi al posto di Iron Man (personaggio Marvel protetto, non si può rifare), nella versione «grafite e verde» scelta da Mark: armatura grafite satinata, piastre bianco perla (spalle, colletto, strisce su braccia e gambe, cresta del casco), visiera scura a fascia con la riga verde, simbolo di Nemesi acceso sul petto, luci verdi su cintura, zaino, dischi del casco e polsi; **propulsori nei palmi e sotto gli stivali**. Fatto tutto da script in Blender (`mondi/blender/pilota.py` → `mondi/pilota.bin`: 13 parti con i loro giunti, 26.000 triangoli, 333 KB).
-- **Comandi**: Spazio propulsori (sale), W A S D o frecce direzioni, Maiuscole turbo (consuma l'energia, che torna da sola), C scende, E interagisce, M audio, H mostra i comandi, Esc esce; trascinando con il mouse si gira la visuale, con la rotella la si avvicina. Sul telefono leva a sinistra e tasti a destra (propulsori, turbo, scendi); funziona anche un gamepad.
-- **Volo**: ogni mondo ha la sua gravità (forte vicino alla superficie, sparisce lontano); vicino a un mondo si vola seguendo la curva della superficie, nello spazio aperto si va dove si guarda. Atterraggio con le ginocchia che si piegano e la polvere, camminata (col turbo corsa), il mondo che gira si porta dietro il pilota. In volo il corpo si stende verso dove va e si piega nelle curve; fiamme, aloni e scarico dei propulsori, luce verde sul suolo e ombra morbida sotto il pilota; col turbo il pulviscolo del viaggio sfila intorno.
-- **Esplorare e interagire**: 21 frammenti da raccogliere (tre per mondo e tre intorno a Nemesi, uno proprio sopra Bologna), ognuno con una colonna di luce per trovarlo da lontano: presi i tre di un mondo, la sua linea si accende e il mondo si illumina; presi tutti, si riaccende tutto il sistema («Ricomincia» li rimette al loro posto). Vicino a un mondo **E apre il suo pannello sopra il gioco** (Indietro o Esc per tornare a volare); su Nemesi E manda l'onda di luce nelle crepe; sul pianeta di lava E porta all'area riservata. Anelli al neon di Nemesi: spinta. Anelli del Portfolio: scintille di rame. Icone di Tool: si urtano, girano e mostrano il nome. Geyser di Contatti: lanciano in alto. Vulcani: le eruzioni spingono via e il suolo scotta. Bologna: messaggio dello studio.
-- **HUD**: mondo in cui si è, energia del turbo, frammenti presi, audio, segni dei mondi (nome, tre punti per i frammenti, freccia quando sono fuori schermo), messaggi, pulsante dell'azione. Suoni fatti al momento con Web Audio (propulsori, vento, frammenti, anelli, urti, geyser, eruzioni), spegnibili; frammenti presi e audio restano salvati nel browser.
-- `mondi/gioco.js` si carica solo col primo clic sullo switch: la pagina all'apertura non pesa di più. `mondi.js?v=19` con i ganci del gioco (stato, camera, ombra e luce dei propulsori sulle superfici, icone di Tool che si possono urtare). Con «riduci movimento» entrata e uscita sono stacchi e non ci sono scosse.
-- Provato in locale a 1440×900 e 390×844 (con e senza `?subito`, con «riduci movimento», pannelli e modulo dei contatti sopra il gioco, uscita verso l'area riservata, tutti i frammenti e «Ricomincia»): nessun errore in console, 60 fotogrammi al secondo anche col turbo; la barra sta in una riga a ogni larghezza; copy-gate OK.
-
-### 3.89 — 06/12/2026
-- **Tool**: tolti Claude e Figma, aggiunto **Vercel** («Pubblica i siti e fa girare le aree riservate.», lastra nera con il triangolo bianco). Ordine nel pannello e intorno al pianeta: VS Code, GitHub, Vercel, Supabase, Cloudflare, Netlify (sei, due colonne piene). Le icone 3D che girano intorno al pianeta seguono gli stessi dati (`js/strumenti-icone.js`); scia di Vercel bianca.
-- Provato `?subito#tool` a 1440×900 e 390×844: nessun errore in console; copy-gate OK.
-
-### 3.88 — 06/12/2026
-- **Area riservata «spazio», più premium** (richiesta di Mark, direzione scelta: scuro come il sito): sfondo nero-blu con nebulose verdi, viola e rame e un cielo di stelle che brillano, scorrono piano verso il puntatore e ogni tanto una stella cadente verde (canvas `#cielo`); pannelli di vetro scuro; verde neon `#CDFD67` con bagliori; ogni sezione ha il suo colore (Sito verde, Anime viola, Preferiti rame).
-- **Pianeti fatti in Blender** (`mondi/blender/area.py`, con le texture dei mondi): Nemesi, Bio e il gigante rame con gli anelli come icone del menu (`images/area/*.webp`, 256 px) e, grandi e sfumati, dietro il titolo di ogni sezione; per l'accesso Nemesi grande con i due anelli al neon (`images/area/eroe.webp`) che galleggia e respira dietro il riquadro.
-- **Accesso**: riquadro di vetro con un bordo di luce che gira (verde, turchese, viola), simbolo di Nemesi, titolo che sfuma nel verde; la pioggia di codice alla Matrix è tolta.
-- **Animazioni**: filo di luce che scorre sotto la barra in alto; quando si apre una sezione titoli, righe e quadrati salgono uno dopo l'altro; luce che segue il puntatore su righe e quadrati; i quadrati dei Preferiti si inclinano verso il puntatore e l'icona si stacca; in Modifica i quadrati tremano piano; tendine e finestre si aprono con un piccolo scatto; «Uscito» e «tra poco» degli anime illuminati; pulsante verde con un riflesso che passa. Con «riduci movimento» tutto fermo.
-- Tutto in uno strato CSS in fondo a `area-riservata.html` («NEMESI SPAZIO») + `js/area-effetti.js`; funzioni e testi dell'area invariati.
-- Provato in locale a 1440×900 e 390×844 (accesso, Testi e foto, Anime Oggi e Settimana, Preferiti, finestra nuovo anime), nessun errore in console, 60 fotogrammi al secondo. `verifica.sh` della skill area-ris dà gli stessi 8 «NO» di prima (controlla il salvataggio su GitHub di ar 1.0, che Nemesi non usa più dalla 3.81).
-
-### 3.87 — 06/12/2026
-- **nemesiweb.it passa a Vercel**: su Aruba (Gestione DNS) i record A di `@` ora sono `216.198.79.1` e `64.29.17.1` (tolti i 4 di GitHub) e il CNAME `www` punta a `8cfb9d6071d744cf.vercel-dns-017.com`; MX, TXT di Google, `ftp`, `admin`, `_domainconnect` e `localhost` invariati. Su Vercel `www.nemesiweb.it` rimanda a `nemesiweb.it` (308).
-- Controllato alle 22:54: `http://nemesiweb.it`, `http://www.` e `https://www.` finiscono su **https://nemesiweb.it/** (308), certificati validi per entrambi, sito (video spento) e area riservata nuovi, `/api/area/login` risponde, i file interni danno 404.
-- Da fare con l'ok di Mark: spegnere GitHub Pages e il Worker di Cloudflare, togliere `worker/` e `pubblica.yml`.
-
-### 3.86 — 06/12/2026
-- **Preferiti solo a quadrati** (richiesta di Mark): tolti gli elenchi «Tutti i link» e «Cartelle»; i quadrati riempiono tutto il riquadro (il numero di colonne si sceglie per non lasciare buchi nell'ultima riga: 5 sul computer con 15 quadrati, 3 sul telefono), icone e nomi crescono con il quadrato; le cartelle hanno l'icona di una cartella.
-- **«✎ Modifica»**: in modifica i quadrati hanno il bordo tratteggiato e la matita; un tocco apre la scheda del link o della cartella (cambiare o eliminare), trascinando si spostano (i link di una cartella la seguono); «Fatto» torna normale. Dentro una tendina, in modifica, un tocco sul link apre la sua scheda.
-- **Icone vere** di Olimp, Rain Ink e dei lavori sul Mac (Nemesi, Nemesi film, Excel, Metal Gear, Radente, Turni, Word): copie piccole in `images/preferiti/` (Nemesi usa `images/logo/icona.svg`). Le icone da Google ora a 128 px.
-- Provato in locale a 1440×900 e 390×844 con i dati veri (accesso finto): niente errori, in modifica il tocco apre la scheda senza aprire il sito.
-
-### 3.85 — 06/12/2026
-- **Barra dei Preferiti a tasti quadrati più grandi** (richiesta di Mark): griglia di riquadri (112 px sul computer, 96 px sul telefono) con l'icona grande (40 px) sopra e il nome sotto (fino a due righe); al passaggio del mouse il tasto si alza un poco (fermo con «riduci movimento»); la cartella aperta ha il bordo scuro. Le tendine delle cartelle restano un elenco compatto.
-- I link ai lavori sul Mac (`localhost`) mostrano l'iniziale invece del mappamondo di Google.
-- Provato in locale a 1440×900 e 390×844 con i dati veri (accesso finto nella prova), tendina «Lavori» compresa.
-
-### 3.84 — 06/12/2026
-- **Preferiti dell'area = barra dei preferiti di Chrome di Mark**: inserite su Supabase le 5 cartelle (🛒e-commerce, 🎬Streaming, ⚽Sport, 🤖AI, Altro) e i 38 link, con gli stessi nomi, indirizzi e ordine (dal file esportato da Chrome il 06/12/2026, poi spostato nel Cestino).
-- Nella barra dell'area cartelle e link stanno ora mescolati nell'ordine salvato, come in Chrome (prima i link sciolti venivano sempre prima delle cartelle). Link e cartelle condividono la stessa numerazione: trascinando in «Tutti i link» una cartella resta subito prima dei suoi link; link e cartelle nuovi vanno in fondo.
-- Provato in locale a 1440×900 e 390×844 con i dati veri (accesso finto nella prova), tendina della cartella AI compresa.
-- **Cartella «Lavori»** nei Preferiti: i 9 lavori con `index.html` (Nemesi, Nemesi film, Olimp, Rain Ink, Excel, Metal Gear, Radente, Turni, Word) con link `http://localhost:8800/…/index.html`. Chrome non apre i link `file://` da una pagina web, quindi i file locali li serve il server fisso «Lavori locali» (`~/Applications/Lavori locali.app`, parte all'accensione del Mac, solo da questo Mac, cartella `~/Documents/work`).
-
-### 3.83 — 06/12/2026
-- **Area riservata, Anime → Settimana**: nuova colonna **Episodi** («visti / totali», «?» se il totale non è segnato; più chiara se non è segnato niente) tra il titolo e l'ora, e riga d'intestazione Giorno · Anime · Episodi · Ora (sul telefono senza «Giorno»).
-- Provato in locale a 1440×900 e 390×844 con gli anime veri (accesso finto nella prova: Mark ha già cambiato la password provvisoria): nessun errore in console.
-
-### 3.82 — 06/12/2026
-- **Area riservata, Anime → Settimana a griglia** (come la lista di Mark): un giorno per riga, nome del giorno a sinistra, titoli al centro (interi, vanno a capo) e ora a destra, linea tra i giorni, «–» nei giorni senza uscite; oggi con la barra verde a sinistra e «· oggi». Sul telefono il giorno va sopra i titoli (prima le colonne scorrevano di lato). Clic su un titolo → scheda dell'anime.
-- Inseriti su Supabase i 9 anime della lista di Mark (in corso, ogni settimana: lunedì Psyren 17:00 … domenica Dragon Ball Super 18:30).
-- Provato in locale a 1440×900 e 390×844 con i dati veri: nessun errore in console.
-
 ### 3.81 — 06/12/2026 (in corso: passaggio a Vercel + Supabase)
 - **Supabase** (progetto `nemesiweb`, ref `ihevfmxpfuqcealnuvxz`, Francoforte, organizzazione «casa»): tabelle `contenuti` (testi, immagini, gallerie del sito: lettura pubblica, scrittura solo dell'amministratore), `anime`, `cartelle`, `preferiti` (solo dell'account che li crea), `amministratori`, `impostazioni`; cartella `foto` di Storage (lettura pubblica). Iscrizioni chiuse: un solo account, quello di Mark. Migrazioni in `supabase/migrations/`, impostazioni dell'accesso in `supabase/config.jsonc`. Testi e foto di adesso copiati da `data/*.json`.
 - Password del database, chiave segreta e password provvisoria dell'area nel Portachiavi del Mac (`supabase-nemesiweb-db`, `supabase-nemesiweb-secret`, `nemesiweb-area-password-provvisoria`).
@@ -1164,6 +684,487 @@ Copiata da quella di Olimp con la skill `area-ris` (stesso impianto, aspetto e f
 - **Pulizia**: eliminato (nel Cestino del Mac) l'archivio `~/Documents/work/_archivio/nemesiWeb/` (5,7 GB: scena Blender e fumo dell'apertura, video di spunto, versioni e texture vecchie). Nel progetto non c'era altro di inutile: restano le sorgenti delle texture (fuori da git), il vecchio sito film e i file originali del logo, come deciso con Mark.
 - **Vercel**: progetto `nemesiweb` collegato e pubblicato su https://nemesiweb.vercel.app con `AREA_EMAIL`; provati online accesso, password sbagliata, testo salvato e rimesso, conflitto, foto caricata e tolta, rinnovo; file interni (data, scripts, supabase, `.md`) non raggiungibili. Vercel collegato al repo GitHub (pubblica a ogni push su `main`) con il Deploy Hook «area-riservata» come `DEPLOY_HOOK`.
 - **GitHub Pages fermo alla 3.80**: disattivata l'azione «Pubblica il sito» (`.github/workflows/pubblica.yml`), così https://nemesiweb.it/ resta com'era, con la vecchia area riservata funzionante, finché il dominio non passa a Vercel.
+
+### 3.82 — 06/12/2026
+- **Area riservata, Anime → Settimana a griglia** (come la lista di Mark): un giorno per riga, nome del giorno a sinistra, titoli al centro (interi, vanno a capo) e ora a destra, linea tra i giorni, «–» nei giorni senza uscite; oggi con la barra verde a sinistra e «· oggi». Sul telefono il giorno va sopra i titoli (prima le colonne scorrevano di lato). Clic su un titolo → scheda dell'anime.
+- Inseriti su Supabase i 9 anime della lista di Mark (in corso, ogni settimana: lunedì Psyren 17:00 … domenica Dragon Ball Super 18:30).
+- Provato in locale a 1440×900 e 390×844 con i dati veri: nessun errore in console.
+
+### 3.83 — 06/12/2026
+- **Area riservata, Anime → Settimana**: nuova colonna **Episodi** («visti / totali», «?» se il totale non è segnato; più chiara se non è segnato niente) tra il titolo e l'ora, e riga d'intestazione Giorno · Anime · Episodi · Ora (sul telefono senza «Giorno»).
+- Provato in locale a 1440×900 e 390×844 con gli anime veri (accesso finto nella prova: Mark ha già cambiato la password provvisoria): nessun errore in console.
+
+### 3.84 — 06/12/2026
+- **Preferiti dell'area = barra dei preferiti di Chrome di Mark**: inserite su Supabase le 5 cartelle (🛒e-commerce, 🎬Streaming, ⚽Sport, 🤖AI, Altro) e i 38 link, con gli stessi nomi, indirizzi e ordine (dal file esportato da Chrome il 06/12/2026, poi spostato nel Cestino).
+- Nella barra dell'area cartelle e link stanno ora mescolati nell'ordine salvato, come in Chrome (prima i link sciolti venivano sempre prima delle cartelle). Link e cartelle condividono la stessa numerazione: trascinando in «Tutti i link» una cartella resta subito prima dei suoi link; link e cartelle nuovi vanno in fondo.
+- Provato in locale a 1440×900 e 390×844 con i dati veri (accesso finto nella prova), tendina della cartella AI compresa.
+- **Cartella «Lavori»** nei Preferiti: i 9 lavori con `index.html` (Nemesi, Nemesi film, Olimp, Rain Ink, Excel, Metal Gear, Radente, Turni, Word) con link `http://localhost:8800/…/index.html`. Chrome non apre i link `file://` da una pagina web, quindi i file locali li serve il server fisso «Lavori locali» (`~/Applications/Lavori locali.app`, parte all'accensione del Mac, solo da questo Mac, cartella `~/Documents/work`).
+
+### 3.85 — 06/12/2026
+- **Barra dei Preferiti a tasti quadrati più grandi** (richiesta di Mark): griglia di riquadri (112 px sul computer, 96 px sul telefono) con l'icona grande (40 px) sopra e il nome sotto (fino a due righe); al passaggio del mouse il tasto si alza un poco (fermo con «riduci movimento»); la cartella aperta ha il bordo scuro. Le tendine delle cartelle restano un elenco compatto.
+- I link ai lavori sul Mac (`localhost`) mostrano l'iniziale invece del mappamondo di Google.
+- Provato in locale a 1440×900 e 390×844 con i dati veri (accesso finto nella prova), tendina «Lavori» compresa.
+
+### 3.86 — 06/12/2026
+- **Preferiti solo a quadrati** (richiesta di Mark): tolti gli elenchi «Tutti i link» e «Cartelle»; i quadrati riempiono tutto il riquadro (il numero di colonne si sceglie per non lasciare buchi nell'ultima riga: 5 sul computer con 15 quadrati, 3 sul telefono), icone e nomi crescono con il quadrato; le cartelle hanno l'icona di una cartella.
+- **«✎ Modifica»**: in modifica i quadrati hanno il bordo tratteggiato e la matita; un tocco apre la scheda del link o della cartella (cambiare o eliminare), trascinando si spostano (i link di una cartella la seguono); «Fatto» torna normale. Dentro una tendina, in modifica, un tocco sul link apre la sua scheda.
+- **Icone vere** di Olimp, Rain Ink e dei lavori sul Mac (Nemesi, Nemesi film, Excel, Metal Gear, Radente, Turni, Word): copie piccole in `images/preferiti/` (Nemesi usa `images/logo/icona.svg`). Le icone da Google ora a 128 px.
+- Provato in locale a 1440×900 e 390×844 con i dati veri (accesso finto): niente errori, in modifica il tocco apre la scheda senza aprire il sito.
+
+### 3.87 — 06/12/2026
+- **nemesiweb.it passa a Vercel**: su Aruba (Gestione DNS) i record A di `@` ora sono `216.198.79.1` e `64.29.17.1` (tolti i 4 di GitHub) e il CNAME `www` punta a `8cfb9d6071d744cf.vercel-dns-017.com`; MX, TXT di Google, `ftp`, `admin`, `_domainconnect` e `localhost` invariati. Su Vercel `www.nemesiweb.it` rimanda a `nemesiweb.it` (308).
+- Controllato alle 22:54: `http://nemesiweb.it`, `http://www.` e `https://www.` finiscono su **https://nemesiweb.it/** (308), certificati validi per entrambi, sito (video spento) e area riservata nuovi, `/api/area/login` risponde, i file interni danno 404.
+- Da fare con l'ok di Mark: spegnere GitHub Pages e il Worker di Cloudflare, togliere `worker/` e `pubblica.yml`.
+
+### 3.88 — 06/12/2026
+- **Area riservata «spazio», più premium** (richiesta di Mark, direzione scelta: scuro come il sito): sfondo nero-blu con nebulose verdi, viola e rame e un cielo di stelle che brillano, scorrono piano verso il puntatore e ogni tanto una stella cadente verde (canvas `#cielo`); pannelli di vetro scuro; verde neon `#CDFD67` con bagliori; ogni sezione ha il suo colore (Sito verde, Anime viola, Preferiti rame).
+- **Pianeti fatti in Blender** (`mondi/blender/area.py`, con le texture dei mondi): Nemesi, Bio e il gigante rame con gli anelli come icone del menu (`images/area/*.webp`, 256 px) e, grandi e sfumati, dietro il titolo di ogni sezione; per l'accesso Nemesi grande con i due anelli al neon (`images/area/eroe.webp`) che galleggia e respira dietro il riquadro.
+- **Accesso**: riquadro di vetro con un bordo di luce che gira (verde, turchese, viola), simbolo di Nemesi, titolo che sfuma nel verde; la pioggia di codice alla Matrix è tolta.
+- **Animazioni**: filo di luce che scorre sotto la barra in alto; quando si apre una sezione titoli, righe e quadrati salgono uno dopo l'altro; luce che segue il puntatore su righe e quadrati; i quadrati dei Preferiti si inclinano verso il puntatore e l'icona si stacca; in Modifica i quadrati tremano piano; tendine e finestre si aprono con un piccolo scatto; «Uscito» e «tra poco» degli anime illuminati; pulsante verde con un riflesso che passa. Con «riduci movimento» tutto fermo.
+- Tutto in uno strato CSS in fondo a `area-riservata.html` («NEMESI SPAZIO») + `js/area-effetti.js`; funzioni e testi dell'area invariati.
+- Provato in locale a 1440×900 e 390×844 (accesso, Testi e foto, Anime Oggi e Settimana, Preferiti, finestra nuovo anime), nessun errore in console, 60 fotogrammi al secondo. `verifica.sh` della skill area-ris dà gli stessi 8 «NO» di prima (controlla il salvataggio su GitHub di ar 1.0, che Nemesi non usa più dalla 3.81).
+
+### 3.89 — 06/12/2026
+- **Tool**: tolti Claude e Figma, aggiunto **Vercel** («Pubblica i siti e fa girare le aree riservate.», lastra nera con il triangolo bianco). Ordine nel pannello e intorno al pianeta: VS Code, GitHub, Vercel, Supabase, Cloudflare, Netlify (sei, due colonne piene). Le icone 3D che girano intorno al pianeta seguono gli stessi dati (`js/strumenti-icone.js`); scia di Vercel bianca.
+- Provato `?subito#tool` a 1440×900 e 390×844: nessun errore in console; copy-gate OK.
+
+### 3.90 — 07/12/2026
+- **Game Mode** (richiesta di Mark): nella barra in alto c'è lo switch «Game». Acceso, la camera scende sopra Nemesi, il pilota compare (una linea di luce lo disegna dai piedi alla testa) e si gioca: si vola fra i mondi, ci si atterra, ci si cammina sopra e li si esplora. Spento (switch, Esc o logo), il pilota si spegne e la camera torna a vedere tutto il sistema, con le linee che si riaccendono.
+- **Il pilota**: personaggio originale di Nemesi al posto di Iron Man (personaggio Marvel protetto, non si può rifare), nella versione «grafite e verde» scelta da Mark: armatura grafite satinata, piastre bianco perla (spalle, colletto, strisce su braccia e gambe, cresta del casco), visiera scura a fascia con la riga verde, simbolo di Nemesi acceso sul petto, luci verdi su cintura, zaino, dischi del casco e polsi; **propulsori nei palmi e sotto gli stivali**. Fatto tutto da script in Blender (`mondi/blender/pilota.py` → `mondi/pilota.bin`: 13 parti con i loro giunti, 26.000 triangoli, 333 KB).
+- **Comandi**: Spazio propulsori (sale), W A S D o frecce direzioni, Maiuscole turbo (consuma l'energia, che torna da sola), C scende, E interagisce, M audio, H mostra i comandi, Esc esce; trascinando con il mouse si gira la visuale, con la rotella la si avvicina. Sul telefono leva a sinistra e tasti a destra (propulsori, turbo, scendi); funziona anche un gamepad.
+- **Volo**: ogni mondo ha la sua gravità (forte vicino alla superficie, sparisce lontano); vicino a un mondo si vola seguendo la curva della superficie, nello spazio aperto si va dove si guarda. Atterraggio con le ginocchia che si piegano e la polvere, camminata (col turbo corsa), il mondo che gira si porta dietro il pilota. In volo il corpo si stende verso dove va e si piega nelle curve; fiamme, aloni e scarico dei propulsori, luce verde sul suolo e ombra morbida sotto il pilota; col turbo il pulviscolo del viaggio sfila intorno.
+- **Esplorare e interagire**: 21 frammenti da raccogliere (tre per mondo e tre intorno a Nemesi, uno proprio sopra Bologna), ognuno con una colonna di luce per trovarlo da lontano: presi i tre di un mondo, la sua linea si accende e il mondo si illumina; presi tutti, si riaccende tutto il sistema («Ricomincia» li rimette al loro posto). Vicino a un mondo **E apre il suo pannello sopra il gioco** (Indietro o Esc per tornare a volare); su Nemesi E manda l'onda di luce nelle crepe; sul pianeta di lava E porta all'area riservata. Anelli al neon di Nemesi: spinta. Anelli del Portfolio: scintille di rame. Icone di Tool: si urtano, girano e mostrano il nome. Geyser di Contatti: lanciano in alto. Vulcani: le eruzioni spingono via e il suolo scotta. Bologna: messaggio dello studio.
+- **HUD**: mondo in cui si è, energia del turbo, frammenti presi, audio, segni dei mondi (nome, tre punti per i frammenti, freccia quando sono fuori schermo), messaggi, pulsante dell'azione. Suoni fatti al momento con Web Audio (propulsori, vento, frammenti, anelli, urti, geyser, eruzioni), spegnibili; frammenti presi e audio restano salvati nel browser.
+- `mondi/gioco.js` si carica solo col primo clic sullo switch: la pagina all'apertura non pesa di più. `mondi.js?v=19` con i ganci del gioco (stato, camera, ombra e luce dei propulsori sulle superfici, icone di Tool che si possono urtare). Con «riduci movimento» entrata e uscita sono stacchi e non ci sono scosse.
+- Provato in locale a 1440×900 e 390×844 (con e senza `?subito`, con «riduci movimento», pannelli e modulo dei contatti sopra il gioco, uscita verso l'area riservata, tutti i frammenti e «Ricomincia»): nessun errore in console, 60 fotogrammi al secondo anche col turbo; la barra sta in una riga a ogni larghezza; copy-gate OK.
+
+### 3.91 — 07/12/2026
+- **Game Mode, guida più facile** (Mark non riusciva a direzionare bene): A e D (e le frecce a sinistra e a destra, e la leva del telefono) ora **girano** il pilota e la visuale insieme, come un volante, invece di spostarlo di lato; W e S vanno avanti e indietro. Prima la camera inseguiva piano la direzione del volo e si metteva contro le curve, che finivano a spirale: tolto l'inseguimento. In volo le curve «tengono»: lo scivolamento di lato si spegne in fretta (`PRESA`) e la velocità gira insieme al pilota. Velocità di rotazione `GIRO` (2,1 in volo) e `GIRO_TERRA` (2,6) in testa a `mondi/gioco.js`. Il gamepad resta com'era (levetta sinistra per muoversi anche di lato, destra per la visuale); il trascinamento col mouse continua a girare la visuale. Aggiornati i comandi nell'aiuto (H). `gioco.js?v=2`.
+
+### 3.92 — 07/12/2026
+- **Game Mode, pilota rifatto** (richiesta di Mark: tuta premium e chiara, fiamme e movimenti nuovi, soprattutto quando cammina, atterra e decolla):
+  - **Tuta «ceramica e titanio»** (scelta da Mark fra tre direzioni chiare): piastre di ceramica bianca lucida, con la vernice trasparente, appoggiate su una sottotuta di tessuto tecnico grafite (fra una piastra e l'altra si vede la fessura scura); finiture di titanio satinato (cintura, collare, ginocchiere, talloni, cresta del casco, bordo degli stinchi, gomiti, nocche); visiera fumé con riflessi verde oro su una cornice di grafite; luci verdi sottili (simbolo di Nemesi sul petto, scanalature accese su braccia e spallacci, fili sulle cosce e sugli stinchi, anelli ai polsi, zaino). Pettorali in rilievo, addominali a fasce, spallacci a due strati, zaino con le alette e due bocchette, stivali con il gambaletto e la caviglia che si piega (parte nuova `piede`). L'occlusione ambientale è calcolata in Blender per ogni vertice (fessure e incastri più scuri); in pagina lo shader del pilota la usa, con il secondo riflesso nitido della ceramica e i riflessi più larghi sulle piastre piccole (niente scintillio). `pilota.bin` versione 2: 54.000 triangoli, 700 KB (`?v=2`).
+  - **Fiamme dei propulsori**: anima bianca incandescente vicino all'ugello, verde di Nemesi che sfuma in un verde più freddo verso la coda, diamanti d'urto fermi lungo l'asse, turbolenza che scorre e strappa la coda, coda che resta indietro quando il pilota si muove; all'accensione si gonfiano e si accendono di colpo. Fiamme un poco più larghe.
+  - **A terra**: le gambe si calcolano con la cinematica inversa e i piedi restano piantati al suolo (provato: la suola di un piede a terra non si sposta). Camminata vera (un terzo più lenta di prima: `V_CAMMINA` 0,075, prima 0,13) e con Maiuscole la corsa (`CORSA` = 2,6 volte, con la fase in volo e le braccia che pompano; a terra consuma meno energia del turbo in volo). Il tallone si alza prima dello stacco, la punta si alza prima di appoggiare; il bacino sale, scende e ondeggia, il busto gira al contrario, la testa resta ferma; girandosi sul posto fa dei passetti; fermandosi, un ultimo passo riporta i piedi sotto il corpo; da fermo respira, sposta il peso e si guarda intorno. Passi con un suono leggero.
+  - **Atterraggio**: scendendo vicino al suolo le gambe si allungano verso terra; al contatto il bacino scende e risale (più forte l'urto, più giù), con la polvere e un'onda di luce sul suolo; arrivando di corsa fa un paio di passi prima di fermarsi. Oltre una certa velocità (`EROE`) atterra su un ginocchio con il pugno destro a terra, un colpo degli stivali che attutisce e la scossa, poi si rialza (subito, se ci si muove).
+  - **Decollo**: con Spazio si piega sulle gambe mentre i propulsori si accendono (`CARICA` = 0,13 s), poi si stacca con l'onda di luce e la polvere; le gambe si distendono spingendo prima di lasciare il suolo.
+  - **In volo** gambe e braccia restano indietro quando si accelera e vanno avanti quando si frena; da fermi a mezz'aria le gambe ondeggiano piano.
+  - `gioco.js?v=3`, `mondi.js?v=20` (l'onda di luce sul suolo la disegna lo shader dei mondi: `uOnda`, `uOndaF`).
+- Provato in locale a 1440×900 e 390×844 (camminata, corsa, giro sul posto, atterraggio leggero, in corsa e su un ginocchio, decollo, volo, pannelli sopra il gioco, frammenti, uscita): nessun errore in console, 60 fotogrammi al secondo a terra e in volo; copy-gate OK.
+
+### 3.93 — 07/12/2026
+- **Resend per le mail del sito** (richiesta di Mark): account Resend di Mark, chiave di solo invio nel Portachiavi (`resend-nemesiweb`) e su Vercel (`RESEND_API_KEY`, `MITTENTE`). Mittente provvisorio `onboarding@resend.dev` (Resend lo lascia usare solo verso l'email dell'account, che è quella di Mark: basta per tutte e due le cose); quando `nemesiweb.it` sarà verificato su Resend (record DNS su Aruba) diventerà `noreply@nemesiweb.it` / `sito@nemesiweb.it`.
+- **Area riservata, password dimenticata**: sotto «Entra» il link «Password dimenticata?»; il servizio (`POST /api/area/recupera`) chiede a Supabase di mandare la mail all'account (Supabase ora spedisce con l'SMTP di Resend, mail in italiano nello stile di Nemesi: `supabase/templates/recupero.html`, impostazioni in `supabase/config.jsonc`). Il link della mail riapre l'area con il riquadro «Scegli la password nuova» (`POST /api/area/reimposta`, accettato solo con l'accesso che arriva dal link); dopo il cambio si entra subito, gli altri dispositivi devono entrare di nuovo. Link scaduto o già usato: avviso sotto «Entra». Un'altra mail solo dopo un minuto.
+- **Modulo dei contatti collegato**: `js/contatti.js` → `api/contatti.mjs` → Resend → la Gmail di Mark, con «Rispondi» che scrive a chi ha compilato il modulo. Controllo dei campi (nome, email, messaggio) con il campo sbagliato segnato in rosso, «Invio in corso…», «Messaggio inviato. Ti rispondo presto.» in verde o l'errore con l'indirizzo email. Contro lo spam un campo nascosto e un tempo minimo di compilazione; si accettano solo richieste dal sito.
+- Provato in locale con `vercel dev`: messaggio di prova arrivato via Resend, mail di recupero spedita da Supabase via Resend, riquadro della password nuova (anche a 390×844), link scaduto; nessun errore in console; copy-gate OK.
+
+### 3.94 — 07/12/2026
+- **Password dimenticata, link valido 15 minuti** (richiesta di Mark; prima un'ora): `otp_expiry` 900 in `supabase/config.jsonc`, mandato su Supabase con `supabase config push`; la mail ora dice «Il link vale 15 minuti e si usa una volta sola». Dopo i 15 minuti il link porta all'area con l'avviso del link scaduto.
+
+### 3.95 — 07/12/2026
+- **Area riservata, sezione Note** (richiesta di Mark): nel menu, sotto Preferiti, «Note» con il pianeta di ghiaccio di Contatti (reso in Blender, `images/area/ghiaccio.webp`, `quali=ghiaccio` in `mondi/blender/area.py`) e il colore turchese. Note come fogli di vetro (titolo facoltativo, testo con gli a capo, data «oggi alle…», «ieri alle…»), le più recenti prima; «Tienila in cima» le fissa in alto con il filo turchese. «+ Nota» apre la finestra (⌘ Invio salva), un tocco su una nota la riapre per cambiarla o eliminarla (due tocchi). Ricerca in titoli e testi con la parola evidenziata. Entrata e luce del puntatore come nelle altre sezioni.
+- Dati solo su Supabase: tabella `note` (migrazione `20261207120000_note.sql`, già applicata), le vede e le cambia solo l'account di Mark (RLS come Anime e Preferiti). Nella pagina d'accesso, «scrivere le tue note».
+- Provato in Chrome a 1440×900 e 390×844 con dati finti: aggiunta, modifica, fissata, ricerca, eliminazione; nessun errore in console.
+
+### 3.96 — 07/12/2026
+- **Bio, la foto vera di Mark** (richiesta di Mark): al posto della sagoma la sua foto davanti ai graffiti (`images/bio/ritratto.jpg`, 1800×1004, stesso percorso così l'area riservata e Supabase restano allineati). Sul computer la foto è grande e panoramica (2:1, tutta la larghezza del pannello, ora 680 px), con bordo di vetro, alone verde, filo acceso sul lato basso, sfumature scure a sinistra e in basso e la frase sopra la parte bassa a sinistra, dove Mark guarda; al passaggio del puntatore la foto si avvicina piano (niente con «movimento ridotto»). Sul telefono foto 16:10 a tutta larghezza e frase sotto.
+- I testi della Bio restano quelli di prima: si riscrivono dopo, insieme a Mark.
+- Provato in Chrome a 1440×900 (il pannello entra senza scorrere) e 390×844; copy-gate pulito, `genera_contenuti.py --check` passa, nessun errore in console.
+
+### 3.97 — 07/12/2026
+- **Sicurezza** (dal report di sicurezza del 07/12/2026, in sola lettura su nemesiweb.it e Supabase):
+  - «Esci» nell'area riservata chiude anche la sessione su Supabase (`/auth/v1/logout`): il rinnovo rimasto in memoria non vale più.
+  - Preferiti: come link si aprono solo indirizzi `http`/`https` (il database già accettava solo quelli); un indirizzo diverso diventa `#`.
+  - `vercel.json`: intestazioni di sicurezza su tutte le pagine (`frame-ancestors 'self'` + `X-Frame-Options: SAMEORIGIN`, così il sito si vede solo nell'anteprima dell'area; `nosniff`, `Referrer-Policy`, `Permissions-Policy` senza fotocamera, microfono, posizione, pagamenti e USB; la leva del Game Mode resta libera).
+  - Lasciati com'erano, per scelta: la tabella `contenuti` leggibile da tutti (contiene solo ciò che è già online e su GitHub, e la legge `build_vercel.py` con la chiave pubblica; scrivono solo gli utenti in `amministratori`), la chiave pubblica di Supabase nella pagina (è fatta per stare lì), `Access-Control-Allow-Origin: *` di Vercel sulle pagine statiche (nessun cookie da proteggere).
+  - `artifacts/` (copie del report) fuori dal repo (`.git/info/exclude`).
+
+### 3.98 — 07/12/2026
+- **Codice di Google Authenticator per entrare nell'area riservata** (richiesta di Mark; MFA TOTP di Supabase). Si attiva da «Password» → «Codice di Google Authenticator: Attiva»: compare il QR da inquadrare (e la chiave da scrivere a mano, da conservare nel Portachiavi), si conferma con il primo codice. Da lì al login, dopo la password, compare il campo «Codice» (alla sesta cifra si entra da soli); dallo stesso punto si toglie, con un codice di adesso.
+- Servizio (`api/area/[azione].mjs`): `login` con `codice` (l'accesso con la sola password non esce mai dal servizio e si chiude), `GET /mfa`, `POST /mfa-nuova`, `/mfa-conferma`, `/mfa-togli`; con il codice attivo ogni altra richiesta vuole un accesso «aal2». Cambio password: si resta dentro con l'accesso di adesso; password dimenticata: dopo la password nuova si entra con password e codice.
+- Database (`supabase/migrations/20261207150000_codice.sql`): regole «serve il codice» su tutte le tabelle e sulle foto; con il codice attivo, con la sola password non si legge e non si scrive niente nemmeno chiamando Supabase direttamente. Finché il codice non è attivo non cambia nulla.
+- Provato in Chrome (1440×900 e 390×844) con risposte simulate: campo del codice, codice sbagliato, entrata, finestra con il QR, attivazione.
+
+### 3.99 — 07/12/2026
+- **Portfolio con quattro lavori** (richiesta di Mark): tolti Word ed Excel, restano i due siti (Rain Ink, Olimp) e i due giochi (Metal Gear, Radente), numerati 01-04, in due colonne sul computer (quattro in fila sugli schermi bassi). Titolo «Siti e giochi, tutti qui.». Tolti da `data/testi.json` (index-t019…t022), `data/immagini.json` (lavoro-word, lavoro-excel), dalla scheda Portfolio dell'area e dalla guida («quattro lavori»); su Supabase con la migrazione `20261207180000_portfolio_quattro.sql`. Le foto `images/lavori/parola.jpg` e `foglio.jpg` restano per Tool.
+- **Area riservata, sezione Tool** (sotto Personale, dopo Note): due riquadri con l'anteprima, Word ed Excel, che aprono le app online (nemesimark.github.io/word/ e /excel/). Pianeta di ossidiana con i giunti accesi di verde (`images/area/ossidiana.webp`, nuovo in `mondi/blender/area.py`). Nell'elenco della pagina d'accesso «aprire Word ed Excel».
+- Provato in Chrome a 1440×900 e 390×844 (area con risposte simulate e Portfolio del sito); copy-gate pulito, nessun errore.
+
+### 3.100 — 07/12/2026
+- **Word ed Excel privati** (richiesta di Mark, «livello 2»): i repository `nemesiMark/word` e `nemesiMark/excel` diventano privati e GitHub Pages si spegne; le app stanno in `nemesiweb.it/app/word/` e `/app/excel/` e si aprono **solo dall'area riservata**, dopo password e codice.
+  - `scripts/build_vercel.py` scarica le app dai repository privati con due chiavi di sola lettura (deploy key su GitHub, `APP_CHIAVE_WORD` e `APP_CHIAVE_EXCEL` su Vercel) e le mette in `_site/app/` (senza `mac/`, `test/`, `.md`).
+  - `middleware.js` (Vercel) lascia passare `/app/*` solo con il cookie `nemesi_app` (scadenza + firma HMAC con `APP_SEGRETO`, 12 ore, `HttpOnly`); senza, rimanda all'area riservata.
+  - Servizio: `POST /api/area/biglietto` (dà il cookie, solo a chi è dentro con il codice) e `/biglietto-via` (lo toglie, a ogni «Esci»). I riquadri di Tool chiedono il biglietto e aprono l'app in una scheda nuova.
+  - `vercel.json`: `/app/*` con `Cache-Control: private, no-cache` e `noindex`; `robots.txt`: `Disallow: /app/`.
+  - Nei repository delle app un'azione di GitHub chiama il Deploy Hook di Vercel a ogni push, così l'app online si aggiorna come prima.
+
+### 4.00 — 07/12/2026
+- **Bio senza le quattro tappe** (richiesta di Mark): tolto il percorso (Gli inizi, I siti, App e giochi, Oggi); sotto la foto resta solo il pulsante «Parliamo del tuo progetto». Tolti da `index.html` (elenco e CSS `.tappe`) e da `data/testi.json` (index-t049…t056); su Supabase con la migrazione `20261207200000_bio_senza_tappe.sql`, applicata.
+
+### 4.01 — 07/12/2026
+- **Area riservata, Anime**: tolto il pulsante «+1 ep.» dall'elenco (richiesta di Mark); accanto a ogni anime resta solo «Modifica», dove si cambiano anche gli episodi visti. Tolto da `js/area-personale.js` insieme al suo codice.
+
+### 4.02 — 07/12/2026
+- **Area riservata, Preferiti: ordine scelto da Mark**. Con «✎ Modifica» ogni quadrato (link o cartella) ha in basso due frecce, ‹ per spostarlo prima e › per spostarlo dopo (sul primo manca ‹, sull'ultimo ›); l'ordine si salva subito su Supabase. Il trascinamento resta e ora usa il puntatore (`forceFallback`), così funziona uguale su computer e telefono. Testo d'aiuto aggiornato. In `js/area-personale.js` (`FRECCE`, `sposta`) e nel CSS di `area-riservata.html` (`#pr-barra .sposta`).
+- Provato in Chrome a 1100×800 e 390×844 con dati simulati: le frecce spostano link e cartelle, salvano l'ordine e non aprono la scheda; nessun errore.
+
+### 4.03 — 07/12/2026
+- **Preferiti: si trascinano col mouse** (richiesta di Mark, al posto delle frecce della 4.02, tolte). Con «✎ Modifica» si prende un quadrato con la manina e si lascia dove si vuole; l'ordine si salva subito. Il trascinamento non era mai partito: il selettore `'>a,>.cart'` non valeva per Sortable e i link erano esclusi (`ignore` predefinito `a, img`). Ora `draggable: 'a[data-id],.cart'` (filtro sulla tendina delle cartelle), `ignore` vuoto, link e icone con `draggable="false"`, trascinamento col puntatore; in modifica il riquadro perde la sfocatura dietro (`backdrop-filter`), che faceva comparire il quadrato trascinato fuori posto; il clic che chiude un trascinamento non apre la scheda.
+- Provato in Chrome con il mouse e dati simulati: link e cartelle si spostano e l'ordine si salva; il clic semplice apre ancora la scheda; nessun errore.
+
+### 4.04 — 07/12/2026
+- **Game Mode: volo automatico** (richiesta di Mark). In gioco, sotto il nome del mondo, c'è lo switch «Manuale / Auto» (anche col tasto V; la scelta resta salvata). In Manuale tutto resta com'era. In Auto il pilota cammina e vola come sempre, ma il mondo che guarda dritto davanti a sé (a terra conta il verso del pilota, nello spazio lo sguardo della camera) diventa il bersaglio: si accende (lampo del pianeta che si ripete finché resta nel mirino; per Nemesi l'onda nelle crepe), il suo segno sullo schermo si ingrandisce e pulsa e in basso compare «Spazio · Vola su …». Con Spazio (o il tasto dei propulsori sul telefono, o toccando l'invito) il pilota si piega, decolla, sale, punta il mondo girando intorno a quelli in mezzo, rallenta, si raddrizza e atterra in piedi; la camera gli resta dietro. S, C, giù o la leva indietro annullano il volo (l'invito diventa «Annulla»). Senza bersaglio Spazio fa i propulsori di sempre. In `mondi/gioco.js`: `AUTO`, `V_AUTO`, `cercaMira()`, `aggiornaMira()`, `partiAuto()`, `pilotaAuto()`, `evita()`, `annullaAuto()`, `fineAuto()`, `modoAuto()`; HUD `.gm-modo` e `.gm-mira`; `gioco.js?v=4`, `mondi.js?v=21`.
+- Provato in Chrome a 1440×900 e 390×844: il mondo si accende quando il pilota lo guarda, Spazio parte e atterra; voli automatici verso tutti e sette i mondi, ciascuno atterrato sul mondo giusto in 1,5–5,6 secondi; nessun errore.
+
+### 4.05 — 07/12/2026
+- **Sicurezza** (richiesta di Mark, dopo il rapporto del controllo esterno: punti 1, 2, 3 e 4 della proposta).
+  1. **Supabase, niente permessi ai visitatori senza accesso** (migrazione `20261207220000_niente_anon.sql`, già online): il ruolo `anon` non arriva più ad anime, cartelle, preferiti, note, impostazioni e amministratori (prima lo fermavano solo le regole RLS) e su `contenuti` può solo leggere; nessun permesso automatico alle tabelle future. Provato da fuori: 401 su tutte, `contenuti` si legge, la scrittura è rifiutata.
+  2. **Meno tentativi d'accesso**: su Supabase (`supabase/config.jsonc`, già online) accessi con la password e codici controllati da 30 a 15 ogni 5 minuti per indirizzo; sul firewall di Vercel la regola «Area: tentativi d'accesso» (POST a login, password, recupera, reimposta, mfa-conferma, mfa-togli: 5 al minuto per IP, poi 5 minuti fermo) pubblicata da Mark il 07/12/2026 (`vercel firewall publish`).
+  3. **Regole su cosa la pagina può caricare**, per ora solo in osservazione (`Content-Security-Policy-Report-Only` in `vercel.json`, tranne `/app/`): script solo dal sito, foto dal sito, da Supabase e (icone dei Preferiti) da Google; le segnalazioni vanno a `api/csp.mjs` e si leggono nei log di Vercel («csp»). Per poterle poi applicare davvero, niente più script scritti nell'HTML: `js/avvio.js` e `js/file-locale.js` (dalla home), `js/area-riservata.js` (tutto il programma dell'area, prima dentro `area-riservata.html`); l'icona che non arriva nei Preferiti passa all'iniziale senza `onerror`.
+  4. **Accesso nei cookie HttpOnly**: token e rinnovo di Supabase non stanno più nel browser (`localStorage`) ma in due cookie (`nemesi_t`, `nemesi_r`; HttpOnly, Secure, SameSite=Strict, solo `/api/area`) che il JavaScript della pagina non può leggere; il token scaduto lo rinnova il servizio. Anime, Preferiti e Note passano da `/api/area/dati` (solo quelle quattro tabelle, cambi e cancellazioni di una riga alla volta); le foto nuove si caricano con un indirizzo firmato (`/api/area/carica`); «Esci» è `/api/area/esci` (chiude la sessione su Supabase e toglie anche il biglietto di Word ed Excel). Ogni chiamata vuole l'intestazione `X-Area: 1` e un'origine del sito. Chi era dentro con la versione di prima deve entrare una volta di nuovo (lo dice la pagina). Il mondo dell'area nella home capisce se si è dentro dal segno `nemesiweb-ar-dentro`.
+- Provato: servizio con Supabase simulato (accesso, cookie, rinnovo automatico, dati, indirizzi non ammessi, Esci, biglietto); in Chrome home e Game Mode senza segnalazioni delle regole, area con servizio simulato (vecchio accesso tolto, entrata, Anime, Note, Preferiti, ricarica restando dentro, Esci). `genera_contenuti.py --check` e copy-gate puliti. Da provare dal vero dopo la pubblicazione: entrata con password e codice, foto caricata, Word ed Excel.
+
+### 4.06 — 07/12/2026
+- **Area riservata, campi più comodi** (richiesta di Mark): in tutti i campi (anche «Cerca un titolo» e «Cerca nelle note») più spazio fra il testo e il bordo, così il cursore non lo tocca; menu a tendina con una freccia propria, grande e centrata (sul telefono più stretta; «Ogni settimana» diventa «Settimanale», che ci sta intera); negli Anime «Episodi visti» ed «Episodi totali» hanno ai lati due pulsanti grandi «−» e «+» (40 px) al posto delle freccette del browser, numero al centro.
+- Provato in Chrome a 1440×900 e 390×844 con dati simulati: i pulsanti cambiano il numero, nessun errore in console.
+
+### 4.07 — 07/12/2026
+- **Area riservata, Anime: anno e voto** (richiesta di Mark). Due colonne nuove nella tabella `anime` su Supabase (migrazioni `20261207230000_anime_anno.sql` e `20261207231000_anime_voto.sql`, già online): `anno` (anno d'uscita; per le serie a cavallo di due anni quello d'inizio) e `voto` (il voto di Mark, da 0 a 100). Nella finestra dell'anime una riga nuova «Anno» e «Il mio voto» sopra «Dove lo guardi» (controllo: anno fra 1900 e 2100, voto fino a 100); nella lista il dettaglio comincia con anno e voto (es. «2013 · voto 92 · visti 25 di 25»). `area-personale.js?v=4`.
+- Dati: aggiunte su richiesta di Mark le stagioni di Attack on Titan (7, finite) e Jujutsu Kaisen (3 finite, la quarta «Da iniziare»), con i titoli ufficiali internazionali; anno compilato per tutti gli anime tranne Jujutsu Kaisen Season 4 (data non annunciata). I voti li mette Mark.
+- Provato in Chrome a 1440×900 e 390×844 con dati simulati: anno e voto si leggono e si salvano, il voto 150 è rifiutato; nessun errore in console.
+
+### 4.08 — 07/12/2026
+- **Area riservata, Anime: voto a stelle** (richiesta di Mark). Nella lista il voto (0-100) si vede come 5 stelle nel colore dell'accento, ognuna riempita per la sua parte (20 punti a stella: 92 = quattro piene e la quinta quasi piena); passando sopra compare «92/100». Nella finestra dell'anime le stesse stelle, più grandi, sotto «Il mio voto», cambiano mentre si scrive. In `js/area-personale.js` (`stelle()`, `stelleVoto()`) e nel CSS (`.stelle`, `.voto-stelle`); `area-personale.js?v=5`.
+- Dati (richiesta di Mark, come per Attack on Titan: stagioni uscite «Finito» con tutti gli episodi visti, quelle annunciate «Da iniziare», titoli ufficiali internazionali, anno): Demon Slayer (5 stagioni e il film Infinity Castle; parte 2 da iniziare), One-Punch Man (3; Season 3 Part 2 dal 09/01/2027), Solo Leveling (2; Season 3), Bleach (serie originale e le 4 parti di Thousand-Year Blood War), Dr. Stone (8 con lo speciale Ryusui), My Hero Academia (8, finita), The Eminence in Shadow (2), Chainsaw Man (stagione 1 e film Reze Arc; Assassins Arc), Mushoku Tensei (5; Season 3 Part 2), Shangri-La Frontier (2; Season 3 dal 10/01/2027), Gachiakuta (1; Season 2). In tutto 51 voci.
+- Dati, sempre con lo stesso metodo: Dark Gathering (1; Season 2 nel 2027), Mashle: Magic and Muscles (2; Season 3 dal 09/01/2027), Wistoria: Wand and Sword (2; Season 3 annunciata), Tower of God (stagione 1 e le due parti della 2, Return of the Prince e Workshop Battle; la terza non è ancora annunciata). 11 voci, 83 anime in tutto.
+- Dati, visti da Mark (stesso metodo): Naruto e Naruto Shippuden, Kaiju No. 8 (2; film The Final Mission nel 2027), Dandadan (2; Season 3 nel 2027), Made in Abyss (2 e il film Dawn of the Deep Soul; film Awakening Mystery uscito in Giappone il 23/10/2026), Hell's Paradise (2), Undead Unluck (1 e lo speciale Winter Arc; Season 2 nel 2028), Ragna Crimson (1), Mob Psycho 100 (3), Blue Lock (2 e il film Episode Nagi; Season 3 senza data). «Da iniziare» per scelta di Mark: Steins;Gate (serie, film, Steins;Gate 0), Tokyo Ghoul (4), Berserk (serie del 1997, film dell'Età dell'oro, serie 2016 e 2017), Monster, Code Geass (R1, R2, Re;surrection, Roze of the Recapture). 41 voci, 124 anime in tutto.
+- Provato in Chrome a 1440×900 e 390×844 con dati simulati (voti 92, 47, 100, 0 e vuoto): stelle giuste nella lista e nella finestra; nessun errore in console.
+
+### 4.09 — 08/12/2026
+- **Area riservata, Anime: stagioni raggruppate per serie** (richiesta di Mark). Nell'Elenco (e in ogni filtro) le stagioni della stessa serie stanno in una riga sola: etichetta di stato, freccia, nome della serie e quante sono, sotto gli anni (es. «2013-2023»), quante finite e da iniziare se sono miste, episodi visti in tutto e la media dei voti a stelle. Clic sulla riga → sotto si aprono le stagioni in ordine d'anno, rientrate, ognuna col suo «Modifica»; altro clic → si chiudono. Cercando un titolo le serie trovate sono già aperte (si cerca anche nel nome della serie). Una serie con una sola stagione nell'elenco resta una riga normale.
+- Colonna nuova `serie` nella tabella `anime` su Supabase (migrazione `20261208000000_anime_serie.sql`, già online), compilata per le 29 serie con più stagioni (112 voci). Nella finestra dell'anime il campo «Serie» sotto il titolo, con i nomi già usati da scegliere. In `js/area-personale.js` (`rigaSerie()`, `disegnaElenco()`) e nel CSS (`.gruppo`, `.apri-s`, `.stag`); `area-personale.js?v=6`.
+- Provato in Chrome a 1440×900 e 390×844 con gli anime veri (servizio simulato): 41 righe invece di 124, apertura e chiusura, ricerca; nessun errore in console.
+
+### 4.10 — 08/12/2026
+- **Area riservata, Anime: numero delle stagioni in verde** (richiesta di Mark). Il tondino accanto al nome della serie (es. «Attack on Titan 7») ora è verde acceso con bordo verde, intonato all'etichetta «Finito», invece che grigio poco leggibile (`.elenco-a .quante` nello strato «NEMESI SPAZIO» di `area-riservata.html`).
+
+### 4.11 — 08/12/2026
+- **Area riservata, Anime: primi voti** (richiesta di Mark), solo su Supabase e solo alle voci già viste (quelle «Da iniziare» restano senza voto): Attack on Titan 95 (7 stagioni), Bleach 80 (5), Blue Lock 80 (3), Chainsaw Man 80 (2), Dandadan 70 (2), Dark Gathering 85 (1). 21 voci.
+- Altri voti (stessa regola): Demon Slayer 95 (6), Dr. Stone 70 (8), Gachiakuta 75 (1), Hell's Paradise 75 (2), Jujutsu Kaisen 90 (3), Kaiju No. 8 75 (2), Made in Abyss 85 (3), Mashle: Magic and Muscles 85 (2), Mob Psycho 100 75 (3). 30 voci.
+- Altri voti: Mushoku Tensei 85 (5), My Hero Academia 75 (8), Naruto 90 (Naruto e Shippuden), One-Punch Man 90 (3), Ragna Crimson 75 (1), Undead Unluck 80 (2). 21 voci.
+
+### 4.12 — 08/12/2026
+- **Area riservata, Anime: stelle colorate secondo il voto** (richiesta di Mark, le stelle sole distinguevano poco 75, 80 e 85): 90 e oltre oro, da 80 a 89 verde, da 70 a 79 giallo, sotto 70 grigio, nella lista e nella finestra. In `js/area-personale.js` (`stelle()`, classe della fascia) e nel CSS (`.stelle.oro|verde|giallo|basso`); `area-personale.js?v=7`.
+
+### 4.13 — 08/12/2026
+- **Area riservata, Anime: voto a 10 tacche** (richiesta di Mark): al posto delle 5 stelle 10 trattini verticali da 10 punti ciascuno (75 = sette pieni e l'ottavo a metà), accesi col colore della fascia (90 e oltre oro, 80-89 verde, 70-79 giallo, sotto grigio), nella lista e nella finestra. Tolto il numero delle stagioni accanto al nome della serie: resta la freccia. In `js/area-personale.js` (`stelle()`, `rigaSerie()`) e nel CSS (`.tacche`, tolti `.stelle` e `.quante`); `area-personale.js?v=8`.
+
+### 4.14 — 08/12/2026
+- **Area riservata, Anime: filtro e ordine nell'Elenco** (richiesta di Mark). Accanto a «Cerca un titolo» il pulsante con l'imbuto apre un pannello: **Ordina per** Nome, Voto, Anno o Ultimo modificato (per le serie contano la media dei voti, la prima uscita e l'ultima modifica; quelli senza valore in fondo), con il pulsante del verso (A → Z, dal più alto, più recenti…; secondo clic sulla stessa scheda lo inverte); **Voto** per fascia (90+, 80-89, 70-79, sotto 70, senza voto); **Anno** (prima del 2000, 2000-2009, 2010-2019, dal 2020, senza anno); «Azzera». Si somma alle schede dello stato e alla ricerca; le scelte restano sul dispositivo; se c'è un filtro o un ordine diverso dal nome l'imbuto resta acceso con un puntino. In `js/area-personale.js` (`aggiornaFiltro()`, `passaFiltro()`, `ordina()`) e nel CSS (`.cerca-f`, `.btn-filtro`, `.pannello-f`); `area-personale.js?v=9`.
+- Provato in Chrome a 1440×900 e 390×844 con gli anime veri (servizio simulato): ordine per voto e per anno, filtro 80-89; nessun errore in console.
+
+### 4.15 — 08/12/2026
+- **Area riservata, sezioni più rapide** (richiesta di Mark: passando fra Anime, Preferiti, Note e Tool sembrava ricaricare tutto ogni volta). I dati già letti si mostrano subito; si rileggono da Supabase in silenzio solo se sono di più di un minuto fa e la lista si ridisegna solo se qualcosa è cambiato (prima ogni clic rileggeva e ridisegnava tutto, con le icone dei Preferiti che si ricaricavano). L'entrata animata degli elementi c'è solo la prima volta che si apre una sezione. In `js/area-personale.js` (`vai()`, `vecchio()`, `cambiati()`) e `js/area-effetti.js` (`entra()`); `area-personale.js?v=10`, `area-effetti.js?v=2`.
+- **Anime: ordine di base per voto**, dal più alto (per le serie la media); «Azzera» torna al voto. Le scelte si ricordano con una chiave nuova (`anime-filtro2`), così su ogni dispositivo si riparte dal voto.
+- Provato in Chrome a 1440×900 con gli anime veri (servizio simulato): ogni sezione letta una volta sola nei passaggi, lista «Tutti» dal 95 in giù; nessun errore in console.
+
+### 4.16 — 08/12/2026
+- **Area riservata, Anime: giorno della settimana solo per quelli in corso** (richiesta di Mark: «Death Note · 2006 · Lunedì» non aveva senso). Nella lista giorno e ora si vedono solo per gli anime in corso; per quelli da iniziare con una data «dal 10/01/2027»; per finiti e in pausa niente. In `rigaAnime()` di `js/area-personale.js`; `area-personale.js?v=11`.
+- **Dati, ricerca delle nuove stagioni** (richiesta di Mark, su Supabase): aggiunti da iniziare *The Eminence in Shadow: Lost Echoes* (film, Giappone maggio 2027) e *The Vermilion Mask Part 2* (aprile 2027; ora The Vermilion Mask ha la sua serie); anno 2027 a Dandadan Season 3, Kaiju No. 8: The Final Mission, Mushoku Tensei Season 3 Part 2 e Dark Gathering Season 2; One Piece in pausa con la nota «riprende nel 2027». Niente di annunciato per Hell's Paradise 3, Ragna Crimson 2, Tower of God 3, Overgeared 2, Psyren 2, The Exiled Heavy Knight 2 e Bleach (Hell Arc); date ancora non ufficiali per Demon Slayer Infinity Castle Part 2, Chainsaw Man Assassins Arc, Jujutsu Kaisen Season 4, Solo Leveling Season 3 (2027-2028), Gachiakuta Season 2 e Wistoria Season 3.
+
+### 4.17 — 08/12/2026
+- **Area riservata, Preferiti: icona vera di Google Flow** (richiesta di Mark: il servizio di Google dava un mappamondo sfocato). `images/preferiti/flow.png` dall'icona ufficiale di Flow (gstatic, 192×192), con il fondo nero reso trasparente; voce in `ICONE` di `js/area-personale.js`; `area-personale.js?v=12`.
+
+### 4.18 — 08/12/2026
+- **Area riservata, Preferiti: nuova icona di Word** (richiesta di Mark: come quella di Excel). `images/preferiti/word.svg` ora è un riquadro tutto blu sfumato con la W bianca a quattro pezzi staccati, come la E di Excel. Stessa icona in Word (`~/Documents/work/Apps/word`: favicon, icone dell'app installabile, app per Mac reinstallata); `word.svg?v=2` e `area-personale.js?v=13`.
+- **Dati, cartella Lavori** (su Supabase): Word ed Excel ora si aprono dal server locale (`http://localhost:8800/Apps/word/` e `/Apps/excel/`) come gli altri lavori, invece che da nemesiweb.it/app/.
+
+### 4.19 — 08/12/2026
+- **Area riservata, Tool: anteprima di Word rifatta** (richiesta di Mark) con la nuova icona: `images/lavori/parola.jpg` (1600×900, stessa inquadratura di prima, dall'app sul server locale); `parola.jpg?v=2` in `area-riservata.html`.
+
+### 4.20 — 08/12/2026
+- **Area riservata: nuova sezione Comandi** (richiesta di Mark), sotto Tool, con il pianeta di lava (`images/area/lava.webp`, reso con `mondi/blender/area.py quali=lava`) e il colore `--lava` #FF7A3D. Ogni comando ha nome, app (facoltativa) e tasti; i comandi stanno in gruppi per app, con i tasti disegnati come tasti veri (⌃ ⌥ ⇧ ⌘). Un clic sul nome preme i tasti sul Mac; la matita apre la scheda per cambiarlo o eliminarlo; «+ Comando» ne aggiunge uno; si cerca per nome, app o tasti.
+- Tasti: si registrano dalla tastiera («Registra») o si scrivono (`cmd+shift+4`, più passi separati da spazi, tasti speciali in italiano: `invio`, `spazio`, `esc`, `su`, `f5`…). ⌘W, ⌘T, ⌘N e ⌘Q il browser non li lascia registrare.
+- Come funziona: la pagina apre `shortcuts://run-shortcut?name=Nemesi Comandi` con tre righe (chiave, app, passi); il comando rapido «Nemesi Comandi» (azione «Esegui AppleScript», script dato da «Collega il Mac») porta davanti l'app e preme i tasti con System Events, solo se la chiave è giusta. La chiave è casuale, sta su Supabase (tabella `comandi_chiave`) e dentro lo script.
+- Supabase: migrazione `20261208120000_comandi.sql` (tabelle `comandi` e `comandi_chiave`, solo per il proprio account, niente permessi ad anon); `api/area/[azione].mjs` lascia passare le due tabelle. `area-personale.js?v=14`, `area-effetti.js?v=3`.
+
+### 4.21 — 08/12/2026
+- **Area riservata: menu a sinistra in vetro grigio chiaro** (richiesta di Mark): tutta la colonna ha un velo grigio chiaro sfocato con le stelle dietro, bordo destro più luminoso e titoli («Sito», «Personale») un po' più chiari. Sul telefono lo stesso velo su fondo scuro, per leggere bene sopra la pagina.
+
+### 4.22 — 08/12/2026
+- **Area riservata: menu a sinistra molto più trasparente** (richiesta di Mark): velo grigio quasi invisibile (7% → 4%), sfocatura più leggera (8 px invece di 22) e bordo più tenue; sul telefono fondo scuro al 60% invece dell'88%.
+
+### 4.23 — 08/12/2026
+- **Area riservata: menu a sinistra e barra in alto in vetro grigio chiaro al 50%** (richiesta di Mark): stesso fondo per tutti e due (`rgba(150,156,170,.5)`, sfocatura 16 px, bordo chiaro), anche sul telefono.
+
+### 4.24 — 08/12/2026
+- **Area riservata: menu a sinistra e barra in alto molto più trasparenti** (richiesta di Mark): vetro grigio dal 50% al 18%, sfocatura 10 px invece di 16.
+
+### 4.25 — 08/12/2026
+- **Area riservata: menu a sinistra e barra in alto ancora più trasparenti** (richiesta di Mark): vetro grigio dal 18% al 7%, sfocatura 6 px invece di 10.
+
+### 4.26 — 08/12/2026
+- **Comandi: registrazione dei tasti** (segnalazione di Mark): premendo «Registra», ⌘ ⇧ ⌥ ⌃ tenuti premuti compaiono subito nell'anteprima (con «… premi il tasto da usare insieme»); prima non si vedeva niente finché non si premeva anche l'altro tasto. Lasciati da soli spariscono: il comando si registra solo con la combinazione intera (es. ⌘⇧4).
+- Nell'aiuto sotto «Tasti»: le combinazioni che il Mac si tiene (⌘⌥Esc, ⌘Tab) non arrivano alla pagina e vanno scritte, es. `cmd+alt+esc`.
+
+### 4.27 — 08/12/2026
+- **CLAUDE.md accorciato** (richiesta di Mark, per pesare meno all'avvio di ogni sessione): tolta la storia delle versioni («dalla 3.xx»), restano solo lo stato attuale, gli indirizzi, le regole e le cose in sospeso. Il sito non cambia.
+
+### 4.28 — 08/12/2026
+- **Studio: la foto dello studio di Mark** (richiesta di Mark) nel pannello del mondo Studio, fra il titolo e l'indirizzo: riquadro con angoli arrotondati e alone verde come la foto di Bio, 2:1 sul computer e 16:9 sul telefono, leggero ingrandimento al passaggio del mouse (spento con il movimento ridotto).
+- Foto in `images/studio/studio.jpg` (1600×893, 310 KB); l'originale da 2752×1536 è in `mondi/sorgenti/studio-originale.jpg`, fuori dal repo.
+- Modificabile dall'area riservata: voce `studio-foto` in `data/immagini.json` e nella scheda Studio di `js/area-riservata.js`. Voce aggiunta anche su Supabase nella 4.29.
+- Provato a 1440×900 e 390×844: pannello intero sul computer, nessun errore in console; copy-gate pulito.
+
+### 4.29 — 08/12/2026
+- **Studio: foto grande come quella di Bio** (richiesta di Mark): pannello largo 680 px come Bio, foto 2:1 (678×339 sul computer) e 16:10 sul telefono. Per stare nello schermo senza scorrere, sul computer indirizzo e pulsante «Apri in Google Maps» vanno sulla stessa riga (`.riga-sede`); sul telefono restano uno sotto l'altro.
+- Supabase: voce `studio-foto` aggiunta alla riga `immagini` della tabella `contenuti` (con l'ok di Mark), così la foto si cambia anche dall'area riservata.
+- Provato a 1440×900 e 390×844: pannello intero sul computer, nessun errore in console; copy-gate pulito.
+
+### 4.30 — 08/12/2026
+- **Studio: riquadro dell'indirizzo largo quanto la foto** (richiesta di Mark), con «Apri in Google Maps» dentro, in basso a destra, all'altezza delle coordinate; tolta la riga `.riga-sede` della 4.29. Sul telefono il pulsante va sotto l'indirizzo, sempre dentro il riquadro.
+- Provato a 1440×900 e 390×844: pannello intero sul computer, nessun errore in console; copy-gate pulito.
+
+### 4.31 — 08/12/2026
+- **Game Mode, volo automatico: si punta ogni mondo che si vede** (segnalazione di Mark): prima il mirino prendeva solo il mondo dritto davanti al pilota (circa 10°) e quelli alti nel cielo non li prendeva mai; ora basta che il mondo sia sullo schermo e non coperto da un altro mondo (o da quello sotto i piedi). Se se ne vedono più di uno vince il più vicino al centro; quello già nel mirino ha un vantaggio, così girando non salta subito su un altro.
+- Provato a 1440×900 girando la visuale di 45° alla volta sul mondo Nemesi: Bio di lato e in alto finisce nel mirino e il volo parte; senza mondi in vista il mirino resta vuoto. Nessun errore in console.
+
+### 4.32 — 08/12/2026
+- **Game Mode, visuale del volo automatico che guarda avanti** (richiesta di Mark): la camera resta dietro e sopra il pilota, ma invece di puntare su di lui guarda un punto davanti lungo la rotta, si inclina un poco meno verso il basso e si allontana un poco. Il pilota scende nel terzo basso dello schermo e davanti si vede il mondo verso cui va, anche quando sale o scende. In discesa torna piano la visuale normale, per vedere dove atterra; il volo manuale non cambia. Costanti `AUTO_AVANTI`, `AUTO_PITCH`, `AUTO_DIST` in testa a `mondi/gioco.js`.
+- Provato a 1440×900 e 390×844 con un volo da Nemesi a Portfolio: in crociera pilota a circa il 72% dell'altezza sul computer e il 70% sul telefono, Portfolio davanti; nessun errore in console.
+
+### 4.33 — 09/12/2026
+- **Game Mode, pilota più premium** (richiesta di Mark, approvato): da tuta «ceramica e titanio» a **tuta da pilota spaziale**. Tessuto tecnico chiaro con l'addome trapuntato, cuciture e soffietti; tela scura su fianchi, interno di braccia e cosce e guanti; imbragatura di cinghie con fibbie di titanio; pettorale di ceramica più piccolo col simbolo acceso; anello del collo con la scanalatura accesa; tubi corrugati dall'addome allo zaino; zaino con prese d'aria, maniglia e luci; casco con visiera più grande, presa d'aria, lampada e disco acceso; spalle trapuntate più piccole; display al polso; dita a tre falangi; tasca sulla coscia; stivali da volo col cinturino. Nuovi materiali `tela` e `cinghia`.
+- `mondi/blender/pilota.py` ha due livelli: `livello=sito` (questo `pilota.bin`, circa 49.000 vertici) e `livello=alto` per il gioco in Unreal (`~/Documents/work/Apps/nemesiGame`), con sezioni lisce (Hermite) più fitte e i dettagli del tessuto nella geometria. Stessi perni e stesse parti: `gioco.js` non cambia.
+- `pilota.bin?v=3`, `gioco.js?v=5`, `mondi.js?v=23`.
+
+### 4.34 — 10/12/2026
+- **Studio: foto nuova** (richiesta di Mark): `images/studio/studio.jpg` rifatta da `new-studio.jpg` (2720×1530 → 1600×900, 365 KB); stesso percorso, quindi la voce `studio-foto` su Supabase resta valida. L'originale è in `mondi/sorgenti/studio-nuovo-originale.jpg`, fuori dal repo. Misure dell'`<img>` in `index.html` aggiornate a 1600×900.
+- Aggiunta anche `images/studio/studio-original.jpeg` (già messa da Mark nel commit).
+
+### 4.35 — 10/12/2026
+- **Game Mode, visuale col mouse nel volo automatico** (richiesta di Mark): mentre il pilota vola da solo basta muovere il mouse, senza tenere premuto il tasto, per girare la visuale (destra e sinistra intorno al pilota, su e giù), con la stessa sensibilità del trascinamento. Quando il mouse si ferma la visuale resta dove la si lascia fino alla fine di quel volo (la camera non torna più da sola dietro al pilota); il volo seguente riparte con la camera che si mette dietro. Il pilota segue sempre la sua rotta. Volo manuale e telefono come prima.
+- Per le prove: `window.__gioco.cam()` (direzione e inclinazione della camera) e `libera` in `__gioco.volo()`.
+- Provato in Chrome 1440×900: senza volo il mouse non gira nulla; in volo verso Bio il mouse gira la visuale e, fermo, la visuale resta lì; atterraggio regolare, 61 fps, nessun errore in console.
+- `gioco.js?v=6`.
+
+### 4.36 — 10/12/2026
+- **Game Mode, visuale col mouse anche nel volo manuale** (richiesta di Mark): sempre, a terra e in volo, basta muovere il mouse senza tasto premuto per girare la visuale; resta dove la si lascia. Nello spazio aperto il pilota va dove guarda la camera, quindi col mouse si sceglie anche la direzione di volo. Telefono come prima (si trascina col dito).
+- `gioco.js?v=7`.
+
+### 4.37 — 10/12/2026
+- **Game Mode, mouse agganciato col clic** (richiesta di Mark): un clic sulla scena aggancia il mouse (la freccia sparisce) e muovendolo si gira la visuale, a terra, in volo manuale e in volo automatico; la visuale resta dove la si lascia. Esc sgancia il mouse senza uscire dal gioco (un secondo Esc esce come prima), così la freccia torna libera per switch e pulsanti; aprendo un pannello o spegnendo il gioco si sgancia da solo. Col mouse libero muoverlo non gira più la visuale. Telefono come prima (si trascina col dito). Nei comandi: «Clic · Visuale col mouse».
+- Provato in Chrome 1440×900: col mouse libero la visuale resta ferma; clic → mouse agganciato e la visuale gira; Esc → sganciato, si resta nel gioco; secondo Esc → esce. Nessun errore in console.
+- `gioco.js?v=8`.
+
+### 4.38 — 10/12/2026
+- **Pulizia** (richiesta di Mark): spento GitHub Pages del repository (il dominio era già su Vercel) e cancellato da Cloudflare il Worker `nemesiweb-area-riservata`; tolti dal repo `worker/`, `.github/workflows/pubblica.yml` e `images/studio/studio-original.jpeg` (non usata). Nel Cestino del Mac: `.playwright-mcp/`, `artifacts/`, `.claude/settings.local.json.bak-artifact`, `worker/imposta-segreti.sh`, `__pycache__`, `.DS_Store`, `supabase/.temp/`.
+- Restano apposta: video dell'apertura e `js/apertura.js` (spenti), PNG e SVG del logo, `mondi/tex/png/` e `mondi/sorgenti/`. Cancellato da Cloudflare anche lo spazio KV `DATI` del vecchio Worker (conteneva solo la vecchia password).
+- Controllato: https://nemesiweb.it risponde 200, l'indirizzo del Worker 404.
+
+### 4.39 — 10/12/2026
+- **Game Mode, tuta nuova dalla foto di Mark** (richiesta di Mark): rifatta in Blender (`mondi/blender/pilota.py`) la tuta del pilota come nella foto (`mondi/sorgenti/tuta-foto.jpg`, fuori dal repo): piastre bianco perla lucide con il filo d'oro intorno, sottotuta blu notte, pantaloni chiari, corazza grande sul petto con la stella a quattro punte accesa su una stella d'oro, righe e strisce azzurre (petto, fianchi, cosce, stinchi, avambracci), collare alto, spallacci grandi a due strati col distintivo azzurro, cintura blu con la fibbia d'oro e le tasche sui fianchi, ginocchiere a scudo, stivali bianchi col cinturino; casco bianco con la cornice d'oro, fascia blu, luci azzurre sulla fronte e dischi sulle orecchie. Visiera scura (scelta di Mark), niente mantello.
+- **Propulsori veri**: ugelli a campana come i motori a razzo (camera di combustione, gola, campana brunita dal calore con le costole, attuatori), nei palmi, sotto gli stivali (bocca a filo della suola) e sullo zaino.
+- **Fiamma rossa come un razzo al decollo**: fiamme, aloni, scarico, luce dei propulsori sull'armatura e sul suolo tutti rossi (`FUOCO`, `GOLA_FIAMMA`, `CODA_FIAMMA` in `gioco.js`); la fiamma parte larga quanto la bocca dell'ugello.
+- Provato: render di prova in Blender (come nella foto, tre quarti, lato, dietro, primo piano, ugelli, volo) e Chrome 1440×900 nel Game Mode (decollo e volo), nessun errore in console. `pilota.bin?v=4`, `gioco.js?v=9`.
+
+### 4.40 — 10/12/2026
+- **Game Mode, due piloti** (richiesta di Mark): sul telefono resta il pilota leggero della 4.39 (`pilota.bin?v=4`); sul computer un pilota nuovo più fedele alla foto (`mondi/pilota-pc.bin?v=1`, circa 217.000 triangoli, 1,74 MB compressi, fatto con `livello=pc` in `pilota.py`). Se il file del computer non arriva, il gioco usa quello leggero. `gioco.js?v=10`, `mondi.js?v=24`.
+- Pilota del computer: dettagli del tessuto, colori misurati sulla foto e approvati da Mark, casco, busto e cosce più grandi, collo più corto, visiera grande dalla fronte al mento con la cornice d'oro spessa, righe azzurre e stella a otto punte più larghe, luci meno bruciate.
+- Confronto oggettivo con la foto in `mondi/blender/foto/` (`adatta.py` ricostruisce camera e posa, `confronta.py` misura sagoma e colori). Terzo giro: sagoma in comune 0,799 (prima 0,781), contorni 20,7 px (prima 22,7), ΔE bianco/blu/oro 9,9/9,0/8,3, azzurro/stella 19,1/15,2.
+- Non ancora provato nel gioco in Chrome (scelta di Mark): da provare.
+
+### 4.41 — 10/12/2026
+- **Game Mode, laser del pilota** (richiesta di Mark, punto 5 del brain dump; solo sul computer, solo in volo): F o clic sinistro (col mouse agganciato) spara dal palmo destro un raggio verso il mirino al centro dello schermo; il pilota si gira e tende il braccio col palmo verso il bersaglio. Portata 6 (i mondi stanno a 4–5 dal centro).
+- Un mondo colpito: macchia rovente nel punto preso, crepe accese che corrono su tutto il mondo e lo fanno tremare (0,8 s), poi si frantuma in 54 pezzi con lampo, onda d'urto, scossa della camera e schegge accese; i pezzi restano sospesi e si allontanano piano intorno al nucleo acceso (4 s), tornano al loro posto (2,4 s) e le crepe si spengono (1,4 s). In tutto circa 8,5 secondi. Vale per tutti e sette i mondi, ognuno col colore del suo nucleo.
+- Tecnica: pezzi fatti al caricamento del gioco dalla sfera di ogni mondo (`pezziGeo()`, celle di Voronoi con i bordi mossi, pareti che scendono a una punta); si muovono nello shader dei pianeti (`FRANTUMA` in `VS_PIANETA` e `FS_PIANETA`), con le stesse texture e luci del mondo intero. Mentre è in pezzi il mondo non ha suolo né atmosfera; ricomposto, se il pilota è rimasto dentro esce sulla superficie. Suoni nuovi: laser, colpo, frantuma, ricompone. Mirino `.gm-laser`, tasto F nell'elenco dei tasti.
+- `mondi.js?v=25`, `gioco.js?v=11`. Prova: `__gioco.spara()`, `__gioco.rompi(id)`, `__gioco.rotture()`, `__gioco.mirino()`.
+- Provato in Chrome 1440×900 (con il sì di Mark) su Portfolio, Studio, lava e Nemesi: nessun errore in console, 61 fps, gioco pronto in 3,8 s; ogni mondo passa da crepe a pezzi sospesi, ritorno e di nuovo intero.
+- Dopo la prova: pareti interne dei pezzi molto più scure (prima erano tutte accese e piatte), luce solo vicino al nucleo e sul bordo; bordi dei pezzi meno a scalini (i vertici fra due pezzi si smussano senza capovolgere triangoli, provato in Node). Queste due correzioni non sono ancora state viste in Chrome.
+
+### 4.42 — 10/12/2026
+- **Game Mode, laser più forte** (richiesta di Mark dopo la prova della 4.41):
+  - Raggio **rosso** (`LASER_COL` = `#FF1E14`), più largo, con anima bianca e rosa, alone rosso che pulsa e onde che scorrono. Palmo e punto colpito con bagliori rossi più grandi; scintille rosse e bianche, sempre di più finché il mondo cede; la camera vibra col raggio. La macchia rovente sul mondo è rossa e si allarga (`mondi.js`).
+  - **Il raggio deve restare sul mondo 3 secondi** (`FR_T.crepe` da 0,8 a 3,0) prima che si frantumi: mentre le crepe corrono il raggio non si spegne, il braccio resta sul punto colpito e il raggio si fa più grosso; suono nuovo «raggio» per tutta la durata.
+  - **Pezzi più distanti**: `FR_ESP` da 0,55 a 1,35 raggi, deriva da 0,035 a 0,08 al secondo; schegge più veloci e più numerose (900), onda d'urto più larga. Pezzi sospesi 5 s (prima 4), ritorno 3 s (prima 2,4). In tutto circa 12,5 secondi.
+- `mondi.js?v=26`, `gioco.js?v=12`. Sintassi controllata; non ancora provato in Chrome.
+
+### 4.43 — 10/12/2026
+- **Game Mode, laser a qualunque distanza** (richiesta di Mark: da lontano il raggio non arrivava ai mondi; «miglioralo come farebbe un professionista»):
+  - Portata da 6 a 400 (`LASER_PORTATA`): si colpisce qualunque mondo nel mirino, anche dall'altra parte del sistema. Senza bersaglio il raggio corre per 60 (`LASER_VUOTO`) e sfuma nello spazio.
+  - **Aiuto alla mira** (`LASER_AIUTO` = 18 pixel): da lontano i mondi sono piccoli. Se il centro dello schermo non tocca nessun mondo, vale il mondo con il bordo dentro il cerchio del mirino, preso nel punto visibile più vicino al mirino (non se un altro mondo lo copre). Il mirino si accende col colore del mondo, come prima.
+  - **Punta che corre**: dopo la carica la punta del raggio parte dal palmo con la testa accesa e il colpo arriva con lei (90 al secondo, mai più di 0,3 s).
+  - **Raggio misurato anche in pixel**: vicino al pilota è largo come prima; lontano non scende mai sotto 5 pixel e l'anima bianca mai sotto un pixel. Onde, spirale e impulsi nuovi che corrono verso il bersaglio si spengono dove diventerebbero troppo fitti, così da lontano il raggio non sfarfalla.
+  - **Niente più disco rosa sul bersaglio**: nella 4.42 il bagliore del palmo (un disco largo circa 260 pixel) e l'alone del raggio visto di punta coprivano il mondo colpito. Ora il bagliore del palmo è piccolo (lampo breve quando parte il raggio) e il raggio visto di punta scende fino al 45 % della larghezza.
+  - **Lampi in pixel** con la striscia orizzontale delle lenti anamorfiche dei film, sopra la scena e spenti se un mondo li copre: palmo, punta del raggio e punto colpito (più forte al primo contatto e mentre il mondo si crepa), mondo che si frantuma (col colore del suo nucleo, grande almeno quanto il mondo).
+  - Scintille e schegge più grandi da lontano (restano di un pixel o due); getto di scintille al primo contatto; suono del colpo con un tonfo, più piano da lontano.
+- Prove nuove: `__gioco.guarda(id, dx, dy)` gira la visuale verso un mondo (dx, dy = pixel di scarto dal mirino); `__gioco.laser()` dà lo stato del colpo, il mondo nel mirino, l'aiuto e la distanza.
+- `mondi.js?v=27`, `gioco.js?v=13`.
+- Provato in Chrome 1440×900, due giri con il sì di Mark: Portfolio colpito da 23 (prima il raggio arrivava a 6), Contatti da 22, Tool da vicino; aiuto alla mira su Studio (bordo a 9 pixel dal mirino: preso; a 32 pixel: no); raggio nel vuoto; nessun errore in console, 60 fps mentre si spara.
+
+### 4.44 — 10/12/2026
+- **Nebulosa viva** (brain dump, punto 4), in `mondi/mondi.js` (`FS_CIELO`, `NEB`, `aggiornaNebulosa()`):
+  - **Plasma**: filamenti viola e azzurri che scorrono piano dentro la nebulosa, solo dove la texture del cielo è accesa. Sul telefono il rumore ha un'ottava in meno.
+  - **Fulmini**: ogni 3–9 secondi un fulmine ramificato in un punto acceso della nebulosa, dentro la vista, con due o tre scariche ravvicinate e il lampo che illumina la nube intorno. Larghezza misurata in pixel, quindi netta a qualunque distanza.
+  - Con «riduci movimento» niente fulmini e plasma quasi fermo; niente fulmini a scheda nascosta.
+- **Laser**: il raggio si spegneva appena colpito il mondo (richiesta capita male, tolto nella 4.45).
+- Scritto e controllato nella sintassi, non ancora provato nel browser.
+
+### 4.45 — 10/12/2026
+- **Laser, tolta la linea rossa orizzontale** (correzione di Mark: il raggio andava bene). La linea era la striscia orizzontale «anamorfica» dei lampi della 4.43, che attraversava lo schermo sul punto colpito. Ora i lampi (palmo, punta, punto colpito, mondo che si frantuma) restano tondi, senza striscia.
+- Rimesso il raggio come nella 4.43: resta sul mondo finché si crepa, con il suo suono (la 4.44 lo spegneva subito dopo il colpo, per errore).
+- Controllato nella sintassi, non ancora provato nel browser.
+
+### 4.46 — 10/12/2026
+- **Laser, carica e slancio del braccio** (richiesta di Mark): con F o clic il pilota prima piega il braccio destro e porta il gomito indietro per caricare il colpo (0,3 s, `LASER_ARMA`); il busto gira e porta indietro la spalla; il palmo si accende piano. Poi distende il braccio di scatto verso il mirino (0,09 s, `LASER_SLANCIO`) e il busto torna avanti: il raggio parte a braccio teso.
+- Suoni: un soffio che sale durante la carica (`arma`); il suono del laser parte con il raggio, non più con il tasto.
+- La durata del raggio resta come prima (`LASER_DUR` cresce della carica in più).
+- Controllato nella sintassi, non ancora provato nel browser.
+
+### 4.47 — 10/12/2026
+- **Laser, carica più ampia** (richiesta di Mark): la carica dura 0,55 s invece di 0,3 (`LASER_ARMA`). La mano va più indietro, quasi sulla spalla; il gomito va più indietro; il busto gira di più. Poi lo slancio (0,1 s) e il raggio.
+- **Laser, si può smettere** (richiesta di Mark): il raggio resta acceso finché tieni premuto F o il tasto del mouse. Quando lasci, si spegne (con un colpo secco dura almeno 0,3 s, `LASER_MIN`).
+- Le crepe del mondo crescono solo mentre il raggio lo colpisce: servono 3 s di raggio continuo per frantumarlo. Se smetti prima, le crepe si richiudono in 1,6 s (`FR_RAFFREDDA_CREPE`) e il mondo torna intero. Se lo colpisci di nuovo prima, le crepe riprendono da dove erano.
+- Il suono del raggio sul mondo si spegne quando smetti. La guida dei tasti dice «tieni premuto».
+- Controllato nella sintassi, non ancora provato nel browser.
+
+### 4.48 — 10/12/2026
+- **Switch «Game» più affidabile** (segnalazione di Mark: a volte va premuto più volte). Prima un clic durante l'uscita dal gioco (circa 2 s) andava perso. Ora quel clic riaccende il gioco appena la camera è tornata al centro.
+- Un secondo clic entro 350 ms (doppio clic involontario) non spegne più il gioco appena acceso.
+- Se l'avvio non parte, lo switch non resta bloccato in carica e il clic dopo funziona.
+- `mondi/gioco.js?v=14`, `mondi/mondi.js?v=28`. Scritto e controllato con `node --check`, non ancora provato nel browser.
+
+### 4.49 — 10/12/2026
+- **Laser, il raggio segue la visuale** (richiesta di Mark): quando il raggio colpisce un mondo e giri la visuale col mouse, il raggio segue il mirino. Prima restava fermo sul primo punto colpito.
+- La macchia rovente e le scintille si spostano con il raggio. Le crepe continuano a crescere dal primo punto colpito.
+- Se il mirino lascia il mondo, il mondo si raffredda e le crepe si richiudono. Il raggio va nel vuoto o sul mondo nuovo, che comincia a creparsi.
+- `mondi/gioco.js?v=15`, `mondi/mondi.js?v=29`. Scritto e controllato con `node --check`, non ancora provato nel browser.
+
+### 4.50 — 10/12/2026
+- **Nuovo personaggio del Game Mode** (richiesta di Mark, dal video del blockout in Unreal): al posto del pilota con la tuta c'è un **androide** originale. Corpo bianco lucido, testa ovale senza viso con due fasce grigie, righe scure sul corpo, giunti grigi a sfera, mani grigio scuro.
+- I propulsori sono nascosti: un piccolo foro nel palmo e nella suola. Le fiamme, il volo, la camminata e il laser restano come prima.
+- Nuovo script `mondi/blender/androide.py`: usa le funzioni di `pilota.py` e scrive `pilota.bin` (telefono, 45 mila triangoli) e `pilota-pc.bin` (computer, 114 mila). Braccia 2 cm più vicine al corpo. `pilota.py` resta per nemesiGame.
+- `pilota.bin?v=5`, `pilota-pc.bin?v=2`, `mondi/gioco.js?v=16`, `mondi/mondi.js?v=30`.
+- Provato in Chrome a 1440×900 e 390×844: in piedi, camminata, volo con le fiamme, nessun errore in console.
+
+### 4.51 — 10/12/2026
+- **Androide rifatto da capo, uguale alle 5 foto di Mark** (manichino femminile del video; la 4.50 era fatta di tubi e scatole). Corpo continuo e morbido: seno, vita stretta, fianchi, glutei. Testa a uovo inclinata in avanti, con le mezzelune grigie ai lati del viso. Collo scuro coi tendini dentro un colletto bianco.
+- Disegno come nelle foto: medaglione ovale sul petto con le linee sotto il seno; sulla schiena il ferro di cavallo, i fianchi scuri a clessidra e i lacci sui reni; righe dell'inguine e dei glutei; fasce scure sopra i gomiti, ai polsi e alle ginocchia; mani scure con le piastre bianche sul dorso.
+- Costruzione nuova in Blender: `androide_forma.py` (il corpo come funzione di distanza, diviso nelle 15 parti con giunti a sfera nei perni: ruotando le parti scorrono senza compenetrarsi), `androide_mesh.py` (mesh, bordi netti dei materiali, solchi incisi, occlusione, file del gioco), `androide.py` (parti in Blender, render di prova, file). Computer `pilota-pc.bin`: 373.700 triangoli, 4,6 MB. Telefono `pilota.bin`: 113.800 triangoli, 1,4 MB. Non usa più `pilota.py`, che resta per nemesiGame.
+- **Camminata umana** (Mark: «sembra un robot»). Prima il piede appoggiava 48 cm davanti all'anca e le ginocchia restavano sempre piegate; ora appoggia dove la gamba ci arriva. Velocità 1,4 m/s (prima 1,9, passo da marcia), piedi quasi sulla linea del corpo, bacino più alto, anche che ondeggiano, braccia in leggero ritardo e verso il centro, piede che sale subito dopo lo stacco. Corsa a 4 m/s.
+- **Decollo**: carica sulle gambe più lunga (0,22 s invece di 0,13) e spinta più forte.
+- **Atterraggio morbido**: vicino al suolo gli stivali frenano da soli, il contatto arriva a 0,15 invece di oltre 0,6. Premendo giù (C) si arriva forte come prima, anche in ginocchio.
+- **Volo automatico più calmo** (dal brain dump: troppo veloce fra mondi vicini, atterraggio brusco): la velocità dipende dalla distanza, accelera e frena con dolcezza, scende in piedi con gli stivali accesi e tocca terra piano (0,14 invece di 0,3). Da Nemesi a Bio: 4,7 s.
+- **Laser, gesto nuovo**: il raggio parte dopo 0,3 s invece di 0,65. Il braccio sale piegato verso il mirino e la spalla va avanti, poi il braccio si distende di scatto. Al colpo il braccio e il busto rinculano; col raggio acceso il braccio trema appena.
+- `pilota.bin?v=6`, `pilota-pc.bin?v=3`, `mondi/gioco.js?v=17`, `mondi/mondi.js?v=31`.
+- Provato in Chrome a 1440×900 e 390×844: 60 fps, nessun errore in console; camminata e corsa viste di lato, decollo, atterraggio manuale e automatico, laser.
+
+### 4.52 — 10/12/2026
+- **Suoni nuovi del laser** (richiesta di Mark). Braccio che si arma: fischio che sale e si taglia netto quando parte il raggio. Partenza del raggio: «zap» che scende, con un colpo basso. Raggio acceso: ronzio basso che pulsa, con un canto acuto che vibra e un crepitio; mentre il mondo si crepa il ronzio si apre e diventa più brillante. Raggio che tocca il mondo: sfrigolio e tonfo, più piano da lontano.
+- Quando si smette di sparare, le sorgenti del raggio si fermano subito (prima restavano accese, senza volume, fino a 30 s).
+- Frantumazione e ricomposizione del mondo restano come prima.
+- `mondi/gioco.js?v=18`, `mondi/mondi.js?v=32`.
+- Non ancora sentito dal vero: da provare da Mark.
+
+### 4.53 — 11/12/2026
+- **Laser anche a terra** (richiesta di Mark): ora si spara anche dopo l'atterraggio su un mondo, camminando o fermi. Non si spara mentre si carica il decollo e nella posa su un ginocchio.
+- Il mondo su cui si sta non si rompe (si cadrebbe dentro): se il mirino punta il suolo, il raggio si ferma lì. Gli altri mondi si colpiscono come in volo; l'aiuto alla mira ignora il mondo sotto i piedi.
+- Nella guida dei tasti: «Laser, tieni premuto» (prima «Laser in volo»).
+- `mondi/gioco.js?v=19`, `mondi/mondi.js?v=33`.
+- Non ancora provato dal vero: da provare da Mark.
+
+### 4.54 — 11/12/2026
+- **Niente Game Mode sul telefono** (richiesta di Mark): sugli schermi a tocco (telefoni e tablet, `pointer: coarse`) lo switch «Game» non c'è più e il menu torna all'angolo destro della barra. Il CSS lo nasconde subito; `mondi/mondi.js` lo toglie dalla pagina, così il gioco non si carica.
+- Il codice dei comandi a tocco in `mondi/gioco.js` (leva e tasti) resta, ma non si usa più.
+- `mondi/mondi.js?v=34`.
+- Non ancora provato su un telefono vero.
+
+### 4.55 — 11/12/2026
+- **Sicurezza** (report dell'11/12/2026, punti F1 e F8, richiesta di Mark):
+  - La tabella `contenuti` non si legge più senza accesso: migrazione `20261211120000_contenuti_privati.sql` (tolta la regola «tutti leggono», `anon` senza permessi, legge solo l'amministratore). La build di Vercel la legge con la chiave segreta `SUPABASE_SECRET` (nuova variabile su Vercel, Production e Preview, dal Portachiavi).
+  - Intestazione `Cross-Origin-Opener-Policy: same-origin` su tutte le pagine.
+  - Nuovo `/.well-known/security.txt` (contatto: pagina Contatti, scade il 31/12/2027); la build ora pubblica la cartella `.well-known`.
+- Gli altri punti del report: F3 e F4 restano in sospeso come deciso; F7 era già coperto (il server chiede sempre il codice); F5 e F6 lasciati com'erano.
+
+### 4.56 — 11/12/2026
+- **Note di progetto** (richiesta di Mark): nella sezione Note il pulsante «+ Progetto» apre un modulo con Progetto, Gruppo (Sito, App, Gioco), Repo GitHub (vuoto = nessun repo), Online / deploy, Database e Altri servizi.
+  - Sotto le note, una tabella per gruppo (Siti, App, Giochi) con le cinque colonne; un clic su una riga apre il modulo per cambiarla o eliminarla. Filtro Tutti / Siti / App / Giochi (ricordato nel browser); la ricerca delle note cerca anche nei progetti. Sul telefono ogni riga diventa una scheda.
+  - Dati su Supabase, tabella `progetti` (migrazione `20261211130000_progetti.sql`, solo l'account di Mark, `anon` senza permessi). Inseriti i 13 lavori di `Sites/` e `Apps/` (4 siti, 6 app, 3 giochi).
+- **Note tutte della stessa misura**: altezza fissa di 220 px; titolo al massimo su 2 righe, testo su 5.
+
+### 4.57 — 11/12/2026
+- Corretto: le tabelle dei progetti restavano vuote. Il servizio `/api/area/dati` (`api/area/[azione].mjs`) accetta solo le tabelle del suo elenco e `progetti` mancava: aggiunta.
+
+### 4.57 — 11/12/2026
+- **Accessi e API token nelle Note** (richiesta di Mark): accanto a «+ Nota» e «+ Progetto» ci sono «+ Accesso» e «+ API token».
+  - Accesso: Email, Login (Password, Passkey, Google, GitHub, Apple, Microsoft, Codice via email, SMS; anche più di uno, ognuno con il suo colore) e Progetti. Tabella con filtro per modo di accesso.
+  - API token: Titolo, API token (nella tabella si vedono solo le ultime 4 cifre, tasto «Copia»; nel modulo «Mostra» / «Nascondi») e Monitoraggio attività (link alla pagina dei consumi, solo `http`/`https`, senza schema si aggiunge `https://`).
+  - Un clic su una riga apre il modulo per cambiarla o eliminarla; sul telefono ogni riga diventa una scheda.
+- **Filtro unico** in cima alla sezione: Tutto, Note, Progetti, Siti, App, Giochi, Accessi, API token, Monitoraggio attività (ricordato nel browser). «Monitoraggio attività» mostra solo i titoli dei token con accanto il link ai consumi. La ricerca cerca in tutto.
+- Dati su Supabase, tabelle `accessi` e `api_token` (migrazione `20261211140000_accessi_token.sql`, solo l'account di Mark, `anon` senza permessi).
+
+### 4.58 — 11/12/2026
+- **API token: campo «Log in with»** (richiesta di Mark): testo libero fra Titolo e API token, anche come colonna nella tabella e nella ricerca. Colonna `login_con` (migrazione `20261211150000_token_login_con.sql`).
+- **Niente Portachiavi nei moduli Accesso e API token**: tutti i campi sono testo semplice. Il token non è più un campo password: i pallini li fa il CSS (`-webkit-text-security`), così Safari non propone le password di iCloud. Anche Email e Monitoraggio attività sono campi di testo.
+- Corretto: il servizio `/api/area/dati` non accettava le tabelle `accessi` e `api_token`, quindi non si salvava niente: aggiunte all'elenco.
+
+### 4.59 — 11/12/2026
+- Corretto: Safari proponeva ancora le password di iCloud nel campo «Log in with». Safari ignora `autocomplete="off"` e riconosce i campi di accesso dal nome: ora gli id non contengono più «login» o «email» (`tk-via`, `ac-ind`), ogni campo dei moduli Accesso e API token ha un `name` con «search» e le etichette «Log in with» ed «Email» hanno uno spazio invisibile.
+
+### 4.60 — 11/12/2026
+- Corretto: Safari proponeva le password di iCloud in tutti i campi della sezione Note (anche in «Cerca»), nonostante i trucchi della 4.59. Ora i campi di una riga della sezione (Cerca, Titolo della nota, Progetto, Repo GitHub, Email, Titolo, Log in with, API token, Monitoraggio attività) sono `textarea` di una riga (classe `campo1`): Safari non propone mai il Portachiavi nelle textarea.
+  - Aspetto uguale a prima. Invio salva il modulo, gli a capo incollati diventano spazi, Esc svuota la ricerca.
+
+### 4.61 — 11/12/2026
+- Corretto: il Portachiavi di iCloud si agganciava anche alle textarea della 4.60. Ora i nove campi di una riga della sezione Note sono riquadri modificabili (`contenteditable="plaintext-only"`, `role="textbox"`): nell'HTML restano `textarea.campo1`, e `js/area-personale.js` le sostituisce all'avvio con un `div` che ha la stessa `id` e una proprietà `value`, così il resto del codice non cambia.
+  - Testo segnaposto con `data-ph`, limite di caratteri, Invio salva, a capo diventano spazi, Esc svuota la ricerca, clic sull'etichetta porta nel campo. Il token resta a pallini (`-webkit-text-security`).
+
+### 4.62 — 11/12/2026
+- **Nuovo accesso: campi «Titolo» e «Note»** (richiesta di Mark): Titolo prima di Email, Note dopo Progetti, tutti e due facoltativi. Entrano nella ricerca; il titolo, se c'è, è anche il titolo della finestra. Colonne `titolo` e `note` (migrazione `20261211160000_accessi_titolo_note.sql`).
+- **Login: Facebook e Google Authenticator** fra i modi di accesso, anche nei filtri sopra la tabella, con il loro colore.
+- `area-personale.js?v=16`.
+
+### 4.63 — 11/12/2026
+- **Tabella degli accessi con Titolo e Note** (richiesta di Mark): colonne Titolo (prima di Email, in bianco e in grassetto) e Note (dopo Progetti); un campo vuoto mostra «—». Sul telefono, se manca il titolo, la scheda comincia dall'email.
+- `area-personale.js?v=17`.
+
+### 4.64 — 11/12/2026
+- **Preferiti divisi in categorie** (richiesta di Mark): gruppi con un titolo, uno sotto l'altro, tutti con quadrati della stessa misura. Siti (Nemesi, Olimp, Rain Ink), Sviluppo (GitHub, Claude, ChatGPT, Gemini, Google Flow), News (ANSA, Il Post, HDblog, Gazzetta), Strumenti (Vercel, Supabase, Cloudflare, Netlify), Intrattenimento (YouTube, AnimeWorld, Streaming Community). Il resto (cartella Lavori, Anthropic news, DeepSeek, Openuncensored, Programmi tv) sta in «Altro», in fondo.
+- Nuova tabella `categorie` e colonna `categoria_id` in `preferiti` e `cartelle` (migrazioni `20261211170000_preferiti_categorie.sql` e `20261211171000_preferiti_streaming.sql`); il servizio dell'area la lascia passare. Aggiunto Gazzetta; i link già presenti hanno solo cambiato posto e nome.
+- Pulsante «+ Categoria»; in «Modifica» i quadrati si trascinano anche da una categoria all'altra, le categorie si spostano dal titolo, ✎ cambia nome o elimina (i link vanno in «Altro»). Le schede di link e cartelle hanno il menu «Categoria».
+- `area-personale.js?v=18`.
+
+### 4.65 — 11/12/2026
+- **Quadrati dei Preferiti molto più piccoli** (richiesta di Mark): larghezza minima 92 px sul computer (prima 150) e 72 px sul telefono (prima 96), quindi più quadrati per riga. Icona al massimo 40 px, nome a 12 px, spazio interno ridotto; angoli come prima.
+- `area-personale.js?v=19`.
+
+### 4.66 — 11/12/2026
+- **Preferiti: filtri per categoria in alto** (richiesta di Mark): un pulsante per ogni categoria («Altro» solo se ha link) più «Tutte». Ogni pulsante accende o spegne la sua categoria, quindi se ne vedono anche più insieme; «Tutte» le riaccende tutte. Le categorie spente restano salvate nel browser (`nemesiweb-pref-nascoste`). Se sono tutte spente compare un avviso.
+- **Molto meno spazio tra le categorie**: 10 px tra un gruppo e l'altro (prima fino a 30) e titolo senza i 22 px sopra che gli dava la regola `.pers h2`.
+- `area-personale.js?v=20`.
+
+### 4.67 — 11/12/2026
+- **Filtro dei Preferiti uguale a quello delle Note** (richiesta di Mark): stessi pulsanti (`pg-filtri` e `tab`), stesso colore del pulsante scelto e stessa posizione, sotto la riga del titolo. Come nelle Note si sceglie una cosa sola: «Tutte» o una categoria. La scelta resta salvata nel browser (`nemesiweb-filtro-pref`); se la categoria non c'è più, torna «Tutte». Tolti i filtri a più scelte della 4.66 e il loro stile.
+- `area-personale.js?v=21`.
+
+### 4.68 — 11/12/2026
+- **Filtro dei Preferiti a scelta multipla e arancio** (richiesta di Mark): stessi pulsanti delle Note, ma ogni categoria si accende o si spegne e se ne vedono più insieme; «Tutte» toglie le scelte e mostra tutto (nessuna scelta = Tutte). Pulsante scelto color rame, il colore della sezione. Scelta salvata nel browser (`nemesiweb-filtro-pref2`).
+- `area-personale.js?v=22`.
+
+### 4.69 — 11/12/2026
+- **Accessi ordinati per titolo** (richiesta di Mark): la tabella va in ordine alfabetico di titolo, non più di email. Un accesso senza titolo si ordina con la sua email.
+- `area-personale.js?v=23`.
+
+### 4.70 — 12/12/2026
+- **Preferiti: «+ Link» e «Modifica» aprivano la scheda «Nuovo progetto»** (segnalato da Mark). Causa: in `js/area-personale.js` le variabili della scheda dei link (`dP`, `apertoP`) avevano lo stesso nome di quelle dei Progetti, che le sovrascrivevano. Ora i Progetti usano `dPg` e `apertoPg`.
+- Stesso errore negli Anime: «+ Anime» e il clic su un anime aprivano la scheda degli Accessi (`dA` doppia). Ora gli Accessi usano `dAc`. Controllato con uno script: nel file non ci sono altri nomi doppi.
+- Preferiti senza link né categorie: la barra dei filtri ora si nasconde.
+- `area-personale.js?v=24`.
+
+### 4.71 — 12/12/2026
+- **Area più chiara e più leggibile** (richiesta di Mark, «troppo scuro»): resta il tema spazio, ma lo sfondo passa da quasi nero (`#04060c`) a grigio-blu (`#1b2232`). Riquadri, tabelle, quadrati dei Preferiti, note, comandi, finestre e menu a tendina sono più chiari.
+- Testi grigi più chiari (per esempio `#8c95a9` → `#bcc5d6`, `#c9d0de` → `#e6eaf2`) e testi più grandi: tabelle di Note e Accessi 16 px, settimana degli Anime 17 px, testo delle note 16 px, etichette dei login 13,5 px.
+- Regole nuove in fondo allo stile di `area-riservata.html` (blocco «4.71»).
 
 ### 4.72 — 12/12/2026
 - **Note, filtro in alto a scelta multipla** come in Preferiti: si accendono più voci insieme (Note, Siti, App, Giochi, Accessi, API token); nessuna scelta = Tutto. Tolte le voci «Progetti» e «Monitoraggio attività». Il filtro si ricorda nel browser con la chiave nuova `filtro-note2`.
