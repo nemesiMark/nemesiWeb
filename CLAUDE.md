@@ -36,14 +36,14 @@ Da `file://` le texture non si caricano. Server in background e poi chiuso; Node
 ## Regole di lavoro
 - Testi in italiano; il copy non descrive mai il meccanismo della pagina (copy-gate); niente «non X, ma Y», niente lineette nei testi brevi.
 - Ogni modifica → nuova versione in `LEGGIMI.md`.
-- Commit e push automatici a fine lavoro (regola generale), «g» per farli a mano, su `origin main`. Prima: `python3 scripts/genera_contenuti.py --check` (deve passare) e niente file di prova `_*.html`.
+- Prima di ogni commit: `python3 scripts/genera_contenuti.py --check` (deve passare) e niente file di prova `_*.html`. Ramo `origin main`.
 - **Ogni pagina HTML nuova va resa modificabile nell'area riservata, subito**: scheda in `PAGINE` e `ORDINE_PRIMA` di `js/area-riservata.js`, `data-testo`/`data-slot`, voci nei JSON (pagina = nome del file), video se ne ha.
 - Rispettare `prefers-reduced-motion` (niente video né salti, solo stacchi).
 - L'area non segue più alla lettera il modello ar 1.0 della skill `area-ris` (servizio su Vercel + Supabase, sezioni personali in più): le correzioni comuni vanno prima nel modello, poi qui; verifica con `bash ~/.claude/skills/area-ris/strumenti/verifica.sh .`.
 
 ## In sospeso
 - **Sicurezza**: fra qualche settimana leggere nei log di Vercel le segnalazioni «csp» e, se pulite, passare da `Content-Security-Policy-Report-Only` a `Content-Security-Policy`. HSTS sui sottodomini sconsigliato (Aruba).
-- **Da far provare a Mark e chiedere come gli sembrano**: androide della 4.51 (forma, righe, mani), camminata umana, atterraggio morbido, volo automatico più calmo, gesto nuovo del laser, suoni nuovi del laser (4.52); Game Mode (laser della 4.43 con la carica del braccio e il raggio a tasto premuto della 4.47, anche da lontano con l'aiuto alla mira, e mondi in pezzi; tuta, fiamme, movimenti, comandi, camera, suoni; costanti in testa a `mondi/gioco.js`, androide in `mondi/blender/androide_forma.py`), volo automatico (`V_AUTO`, mira, atterraggio), vulcani della lava, velocità della giostra e luce dello sfondo, nomi in marmo; area dal vero (password e codice, foto, Word ed Excel, password dimenticata). Comandi funzionano: seguire solo se Mark segnala problemi.
+- **Da far provare a Mark**: elenco in `NOTE-TECNICHE.md`, sezione «Da far provare a Mark».
 - **Resend**: verificare `nemesiweb.it` (chiave con accesso completo + record DNS su Aruba), poi mittente `noreply@nemesiweb.it` in `supabase/config.jsonc` (`supabase config push`) e `MITTENTE` su Vercel.
 - Bio: titolo e frase provvisori, da riscrivere con Mark.
 - Search Console: controllare che la home sia indicizzata.
