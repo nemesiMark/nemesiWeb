@@ -101,7 +101,10 @@ function manda(res, stato, dati) { res.status(stato).json(dati); }
 
 /* ---------- limite dei tentativi (4.86) ----------
    Conta per indirizzo IP dentro la funzione. Ogni copia della funzione ha il suo conto, quindi il limite è
-   indicativo: il firewall di Vercel e i limiti di Supabase Auth restano la difesa principale. */
+   indicativo: sul sito vale di più il firewall di Vercel. I limiti di Supabase Auth, per le chiamate che passano
+   da qui, contano l'indirizzo della funzione e non quello di chi prova (per inoltrarlo serve la chiave segreta).
+   Chi chiama Supabase direttamente con la chiave pubblica salta funzione e firewall: per l'accesso contano
+   una password lunga e il codice di Google Authenticator (4.95). */
 const TENTATIVI = new Map();
 function troppi(req, tipo, regole) {
   const ip = String(req.headers["x-real-ip"] || req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "?";

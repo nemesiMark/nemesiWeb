@@ -1272,3 +1272,10 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 - **Email personali fuori dal JavaScript pubblico** (dalla verifica di sicurezza, punto [MEDIO]): nella finestra «Accesso» dell'area, le tre email proposte sono le più usate fra gli accessi salvati, lette dopo il login. Nel file pubblico non c'è più alcun elenco.
 - Restano nella cronologia del repository pubblico le versioni precedenti del file.
 - Non provata nel browser.
+
+### 4.95 — 15/12/2026
+- **Controllo di tre rischi di sicurezza** segnalati a Mark:
+  - `/app/` (Word ed Excel): provata in produzione senza accesso, è chiusa su tutti i percorsi e domini provati;
+  - limiti dei tentativi: il firewall di Vercel vale anche per indirizzi scritti con `%xx`; corretto il commento in `api/area/[azione].mjs` sui limiti di Supabase;
+  - API token in chiaro: confermato, la soluzione va scelta con Mark.
+- Dettagli in `NOTE-TECNICHE.md`, «Sicurezza: limiti noti». Il sito non cambia.

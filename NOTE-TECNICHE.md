@@ -56,6 +56,13 @@ Da leggere prima di lavorare sulla home (`index.html`, `mondi/mondi.js`), sull'a
 - `fonts/`: Inter Tight (titoli), Geist, Geist Mono, in woff2 latin. `vendor/`: gsap 3.12.5, `three/three.min.js` r147.
 - `LEGGIMI.md`: versioni e cronologia. Archivio: dalla 3.76 stava fuori dal progetto, in `~/Documents/work/_archivio/nemesiWeb/archivio/` (versioni vecchie, ricalco del logo, script Blender dell'apertura, file tolti dal sito). Nella 3.81 è stato cancellato; la cartella `~/Documents/work/archivio/` (senza trattino basso dal 14/12/2026) non contiene più niente di nemesiWeb.
 
+## Sicurezza: limiti noti (verificati il 15/12/2026)
+- **`/app/`**: senza biglietto ogni percorso provato rimanda all'area o dà 404, anche con biglietto falso, da `www` e da `nemesiweb.vercel.app`. Gli altri indirizzi `*.vercel.app` chiedono l'accesso a Vercel. Repository `word` ed `excel` privati, senza Pages. Un cookie `nemesi_app` copiato vale fino a 12 ore: «Esci» e cambio password non lo annullano; per annullare tutti i biglietti si cambia `APP_SEGRETO` su Vercel e si ripubblica.
+- **Firewall di Vercel**: superato il limite (5 POST al minuto), l'IP resta fuori da **tutto il sito** per 5 minuti, non solo da accesso e modulo. La regola vale anche per indirizzi scritti con `%xx`.
+- **Accesso**: i limiti di Supabase Auth, per le chiamate passate dalla funzione, contano l'IP della funzione (per inoltrare quello vero con `Sb-Forwarded-For` serve la chiave segreta, [documentazione](https://supabase.com/docs/guides/auth/rate-limits)). Chi chiama Supabase direttamente con la chiave pubblica salta funzione e firewall: restano i limiti di Supabase, la password lunga e il codice.
+- **Modulo dei contatti**: nessun tetto comune fra le copie della funzione; da molti IP si può esaurire la quota di Resend.
+- **API token**: nella tabella `api_token` sono in chiaro (protetti da RLS e codice).
+
 ## Da far provare a Mark
 - Contatti 4.93: mandare un messaggio vero dal modulo su nemesiweb.it e controllare che arrivi nella Gmail.
 - Sicurezza 4.92: entrare nell'area con il codice e controllare che Note (progetti, accessi, token), Preferiti (categorie) e Comandi si carichino e si salvino.
