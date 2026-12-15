@@ -923,15 +923,25 @@
     });
     dAc.showModal(); $('ac-tit').focus();
   }
-  /* 4.76: email a scelta fra le tre di Mark o «Altro» (si scrive a mano). Scritte al contrario e in base64,
-     così chi legge il file pubblico non le trova come indirizzi. */
-  var EMAIL_AC = ['bW9jLmxpYW1nQGtyYW0uaXNlbWVu', 'bW9jLmxpYW1nQGFpbGljLm9pbm90bmFjcmFt', 'bW9jLmxpYW1nQDEwa3Jvd2VjaXRvbg=='].map(function (x) { return atob(x).split('').reverse().join(''); });
-  $('ac-scelta').innerHTML = EMAIL_AC.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('') + '<option value="">Altro</option>';
+  /* 4.76: email a scelta fra le tre più usate o «Altro» (si scrive a mano).
+     4.94: l'elenco nasce dagli accessi letti dopo il login, mai scritto in questo file pubblico. */
+  var emailAc = [];
+  function proponiEmail() {
+    var conta = {};
+    accessi.forEach(function (a) {
+      var k = String(a.email || '').toLowerCase();
+      if (!k) return;
+      conta[k] = conta[k] || { m: a.email, n: 0 }; conta[k].n++;
+    });
+    emailAc = Object.keys(conta).sort(function (x, y) { return conta[y].n - conta[x].n || x.localeCompare(y); }).slice(0, 3).map(function (k) { return conta[k].m; });
+    $('ac-scelta').innerHTML = emailAc.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('') + '<option value="">Altro</option>';
+  }
   function sceltaEmail() { var altro = !$('ac-scelta').value; $('ac-ind-c').hidden = !altro; return altro; }
   $('ac-scelta').onchange = function () { if (sceltaEmail()) $('ac-ind').focus(); };
   function mettiEmail(m) {
-    var nota = EMAIL_AC.indexOf(m) >= 0;
-    $('ac-scelta').value = nota ? m : (m ? '' : EMAIL_AC[0]); $('ac-ind').value = nota ? '' : m; sceltaEmail();
+    proponiEmail();
+    var nota = emailAc.indexOf(m) >= 0;
+    $('ac-scelta').value = nota ? m : (m ? '' : emailAc[0] || ''); $('ac-ind').value = nota ? '' : m; sceltaEmail();
   }
   function leggiEmail() { return $('ac-scelta').value || $('ac-ind').value.trim(); }
   $('ac-nuovo').onclick = function () { apriAccesso(null); };

@@ -1267,3 +1267,8 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
   - firewall di Vercel: il piano Hobby permette una sola regola di limite, quindi il modulo si aggiunge a quella dell'area (5 POST al minuto per IP, poi 5 minuti fermi). Pubblicata il 15/12 con l'ok di Mark e provata online: dal sesto POST il firewall blocca.
 - Non fatti: Turnstile e un tetto giornaliero comune a tutte le copie della funzione (serve un archivio condiviso). Gli attacchi da molti IP possono ancora esaurire la quota di Resend.
 - Provata la funzione con richieste finte (nessuna email). Modulo non provato nel browser.
+
+### 4.94 — 15/12/2026
+- **Email personali fuori dal JavaScript pubblico** (dalla verifica di sicurezza, punto [MEDIO]): nella finestra «Accesso» dell'area, le tre email proposte sono le più usate fra gli accessi salvati, lette dopo il login. Nel file pubblico non c'è più alcun elenco.
+- Restano nella cronologia del repository pubblico le versioni precedenti del file.
+- Non provata nel browser.
