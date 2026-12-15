@@ -1264,6 +1264,6 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 - **Modulo dei contatti, limite agli invii** (dalla verifica di sicurezza, punto [MEDIO]):
   - `api/contatti.mjs`: `Origin` obbligatoria (senza, 403); al massimo 5 richieste all'ora per IP, poi 429 con `Retry-After`. Il conto è dentro la funzione, quindi è indicativo. `Origin` si può falsificare: ferma solo le chiamate più semplici;
   - `js/contatti.js`: messaggio chiaro quando arriva il 429;
-  - firewall di Vercel: il piano Hobby permette una sola regola di limite, quindi il modulo si aggiunge a quella dell'area (5 POST al minuto per IP, poi 5 minuti fermi). Modifica preparata in bozza, **da pubblicare** con l'ok di Mark.
+  - firewall di Vercel: il piano Hobby permette una sola regola di limite, quindi il modulo si aggiunge a quella dell'area (5 POST al minuto per IP, poi 5 minuti fermi). Pubblicata il 15/12 con l'ok di Mark e provata online: dal sesto POST il firewall blocca.
 - Non fatti: Turnstile e un tetto giornaliero comune a tutte le copie della funzione (serve un archivio condiviso). Gli attacchi da molti IP possono ancora esaurire la quota di Resend.
 - Provata la funzione con richieste finte (nessuna email). Modulo non provato nel browser.

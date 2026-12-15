@@ -51,7 +51,6 @@ Da `file://` le texture non si caricano. Node in `~/.local/lib/node/bin`, puppet
 - **Interazione**: al clic su un mondo serve più di un pannello, con un effetto forte al primo sguardo.
 - **Sicurezza**: la CSP è in sola osservazione dal 07/12/2026 (4.05). Da fine dicembre 2026: leggere nei log di Vercel le segnalazioni «csp» e, se pulite, passare da `Content-Security-Policy-Report-Only` a `Content-Security-Policy`. HSTS sui sottodomini sconsigliato (Aruba).
 - **Da far provare a Mark**: elenco in `NOTE-TECNICHE.md`, sezione «Da far provare a Mark».
-- **Firewall (4.93)**: pubblicare la bozza che aggiunge `/api/contatti` al limite dell'area (`vercel firewall diff`, poi `vercel firewall publish`, con l'ok di Mark).
 - **Resend**: verificare `nemesiweb.it` (chiave con accesso completo + record DNS su Aruba), poi mittente `noreply@nemesiweb.it` in `supabase/config.jsonc` (`supabase config push`) e `MITTENTE` su Vercel.
 - Bio: titolo e frase provvisori, da riscrivere con Mark.
 - Search Console: controllare che la home sia indicizzata.
