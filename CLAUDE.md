@@ -56,5 +56,5 @@ Da `file://` le texture non si caricano. Node in `~/.local/lib/node/bin`, puppet
 - **Resend**: verificare `nemesiweb.it` (chiave con accesso completo + record DNS su Aruba), poi mittente `noreply@nemesiweb.it` in `supabase/config.jsonc` (`supabase config push`) e `MITTENTE` su Vercel.
 - Bio: titolo e frase provvisori, da riscrivere con Mark.
 - Search Console: controllare che la home sia indicizzata.
-- `<meta name="description">` e `og:description` in `index.html` citano ancora Word ed Excel, tolti dal Portfolio nella 4.00: da riscrivere con Mark.
-- Partita IVA accanto a «© 2026 Nemesi Web» (pannello Contatti).
+- **Descrizione**: `<meta name="description">` e `og:description` in `index.html` citano ancora Word ed Excel, tolti dal Portfolio nella 4.00: da riscrivere con Mark.
+- **Partita IVA**: da mettere accanto a «© 2026 Nemesi Web» (pannello Contatti).
