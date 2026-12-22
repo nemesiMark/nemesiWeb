@@ -205,8 +205,12 @@ var FS_PIANETA = [
   'uniform vec3 uCentro; uniform vec3 uAnN; uniform vec2 uAnR; uniform float uAcc; uniform vec3 uAccP; uniform float uImp; uniform float uSel; uniform float uAlb; uniform float uPunto;',
   'uniform float uTempo; uniform float uLampo; uniform vec3 uLampoP; uniform vec3 uLampoCol;',
   'uniform vec4 uPil; uniform vec3 uPilCol; uniform vec4 uOmb; uniform float uOmbF;',   // Game Mode (3.90): luce dei propulsori sul suolo (punto, forza), ombra del pilota (punto, raggio; forza)
-  'uniform vec4 uOnda; uniform float uOndaF;',   // Game Mode (3.92): onda di luce sul suolo al decollo e all'atterraggio (centro, raggio; forza)
+  'uniform vec4 uOnda; uniform float uOndaF; uniform float uK;',   // Game Mode (3.92): onda di luce sul suolo al decollo e all'atterraggio (centro, raggio; forza)
+  '#ifdef TERRENO',
+  'vec2 vUv; varying vec3 vPw; varying vec3 vNw;',   // Game Mode (4.97): sul terreno vero le coordinate si calcolano dal punto (mondi/terreno.js)
+  '#else',
   'varying vec2 vUv; varying vec3 vPw; varying vec3 vNw;',
+  '#endif',
   '#ifdef FRANTUMA',
   /* Game Mode (4.41): uCalore = luce delle crepe e dell'interno; uCrepa = direzione del colpo e angolo fin dove sono arrivate le crepe;
      uColpo = punto colpito (mondo) e raggio della macchia rovente; uColpoF = sua forza; uFrCol = colore del nucleo */
@@ -242,6 +246,9 @@ var FS_PIANETA = [
   '  return som / 16.0;',
   '}',
   '#endif',
+  '#ifdef TERRENO',
+  'TERRENO_FUNZIONI',   // qui mondi/terreno.js mette le sue funzioni (pendenza, cielo, foschia)
+  '#endif',
   '#ifdef LAVA',
   'uniform vec4 uBocche[6]; uniform vec4 uEruz[6]; uniform vec4 uConi[6];',   // uConi: raggio e altezza del cono   // vulcani: bocca (sfera di raggio 1) e raggio del cratere; fronte, lava fresca, attività
   '#endif',
@@ -262,6 +269,13 @@ var FS_PIANETA = [
   '  vec3 V = normalize(cameraPosition - vPw);',
   '  vec3 Ng = normalize(vNw);',
   '  vec3 N = Ng;',
+  /* Game Mode (4.97), solo sul terreno vero: tF = quanto rilievo (0 dallo spazio, 1 al suolo), Nr = normale delle colline, aoT = quanto cielo
+     vede il punto, ripT = pendio ripido; altrove restano fermi e non cambiano nulla */
+  '  float tF = 0.0, aoT = 1.0, ripT = 0.0; vec3 Nr = Ng;',
+  '#ifdef TERRENO',
+  '  vUv = uvTerreno(normalize(vLo)); tF = uTh;',
+  '  { vec4 pe = texture2D(tPend, vUv); vec3 gp = uRot * pe.xyz * uTh; float lp = length(gp); Nr = normalize(Ng - gp); aoT = mix(1.0, pe.a, tF); ripT = smoothstep(0.35, 0.95, lp); }',
+  '#endif',
   '#ifdef NORMALE',
   '  vec3 nb = texture2D(tNormale, vUv).xyz * 2.0 - 1.0;',
   '  vec3 Nm = normalize(uRot * vec3(nb.x, nb.z, -nb.y));',
@@ -289,12 +303,13 @@ var FS_PIANETA = [
   '    if (lt > 1e-5 && abs(pend) > 1e-4){ gNc = normalize(uRot * normalize(p0 + tg / lt * pend)); N = normalize(N + gNc - Ng); }',
   '  }',
   '#endif',
+  '  N = normalize(N + Nr - Ng);',
   '  vec3 L = uSole;',
   '  float ndlG = dot(Ng, L);',
   '  float term = smoothstep(-0.10, 0.30, ndlG);',
   '  vec3 alb = pow(texture2D(tColore, vUv).rgb, vec3(2.2)) * uAlb;',
   '#ifdef SUOLO',
-  '  float dk = 0.0, dCrepa = 0.0, dSass = 0.0, dVal = 0.5; vec3 dScin = vec3(0.0); vec3 Ns = Ng;',
+  '  float dk = 0.0, dCrepa = 0.0, dSass = 0.0, dVal = 0.5; vec3 dScin = vec3(0.0); vec3 Ns = Nr;',
   '  if (uDett > 0.001){',
   '    dk = uDett * (1.0 - smoothstep(0.55, 1.7, length(cameraPosition - vPw)));',
   '    vec3 q = vLo * uDetR;',
@@ -309,8 +324,8 @@ var FS_PIANETA = [
   '    float du = q.y * 92.0 + (v1 - 0.5) * 9.0 + (v2 - 0.5) * 1.6;',   // dune larghe, sotto le increspature
   '    vec3 nord = vec3(0.0, 1.0, 0.0) - vLo * vLo.y;',
   '    float forte = lf * (0.35 + 0.65 * smoothstep(0.25, 0.7, v1));',
-  '    G = nord * (cos(fr0) + 0.35 * cos(fr0 * 2.0 + 0.6)) * 0.5 * forte + nord * cos(du) * 0.34 + g1.xyz * 0.6 + g2.xyz * 0.5 + g3.xyz * 0.42;',
-  '    tinta = vec3(0.55 + 0.86 * dVal) * (1.0 - 0.24 * forte * (0.5 - 0.5 * sin(fr0))) * (0.88 + 0.2 * sin(du)) * mix(vec3(1.06, 0.98, 0.90), vec3(0.94, 1.0, 1.06), v1);',
+  '    G = nord * (cos(fr0) + 0.35 * cos(fr0 * 2.0 + 0.6)) * 0.5 * forte + nord * cos(du) * 0.34 * (1.0 - tF) + g1.xyz * 0.6 + g2.xyz * 0.5 + g3.xyz * 0.42;',
+  '    tinta = vec3(0.55 + 0.86 * dVal) * (1.0 - 0.24 * forte * (0.5 - 0.5 * sin(fr0))) * (0.88 + 0.2 * sin(du) * (1.0 - tF)) * mix(vec3(1.06, 0.98, 0.90), vec3(0.94, 1.0, 1.06), v1);',
   '  #elif defined(OSSIDIANA)',
   /* Tool: il vetro resta liscio; graffi sottili, scheggiature e un velo di polvere nelle parti basse */
   '    float velo = smoothstep(0.42, 0.75, v1 * 0.55 + v2 * 0.45);',
@@ -344,14 +359,20 @@ var FS_PIANETA = [
   '    G = g1.xyz * 0.5 + g2.xyz * 0.55 + g3.xyz * 0.5 + c1.xyz * 0.3 + c2.xyz * 0.55 * ghiaia;',
   '    tinta = vec3(0.55 + 0.95 * dVal) * (1.0 - 0.55 * dCrepa) * mix(vec3(0.94, 1.0, 1.05), vec3(1.12, 1.03, 0.92), v1);',
   '  #endif',
+  '    #ifdef TERRENO',
+  '    granaFine(q, length(cameraPosition - vPw), v1, G, tinta);',
+  '    #endif',
   '    G = uRot * G;',
   '    #ifdef FRANTUMA',
   '    G = ruotaAA(G, vAsse.xyz, vAsse.w);',
   '    #endif',
-  '    G *= dk; N = normalize(N - (G - Ng * dot(G, Ng))); Ns = normalize(Ng - (G - Ng * dot(G, Ng)));',
+  '    G *= dk; N = normalize(N - (G - Ng * dot(G, Ng))); Ns = normalize(Nr - (G - Nr * dot(G, Nr)));',
   '    alb *= mix(vec3(1.0), tinta, dk);',
   '  }',
   '  if (uSagF > 0.001) term *= 1.0 - uSagF * ombraSagoma(vPw);',
+  '#endif',
+  '#ifdef TERRENO',
+  '  alb = suoloT(alb, ripT); term *= mix(1.0, vOmbT * ombraRocce(vPw, 0.0016), tF);',
   '#endif',
   '  float dif = max(dot(N, L), 0.0) * term * uSoleF;',
   '  vec3 col = vec3(0.0);',
@@ -395,6 +416,7 @@ var FS_PIANETA = [
   '    col += vec3(0.10, 0.17, 0.28) * mare * (1.0 - nuv) * dk * (0.03 + 0.5 * pow(1.0 - max(dot(Nm2, V), 0.0), 4.0)) * term;',   // il cielo riflesso sull'acqua
   '  }',
   '  #endif',
+  '  nuv *= 1.0 - tF; omb *= 1.0 - 0.5 * tF;',   // dal suolo le nuvole sono in cielo; resta la loro ombra
   '  vec3 terra = alb * (1.0 - omb * 0.45);',
   '  terra = mix(terra, vec3(dot(terra, vec3(0.3, 0.59, 0.11))), 0.15);',
   '  terra *= mix(vec3(1.0), vec3(0.55, 0.78, 1.15), mare * 0.6);',
@@ -407,7 +429,7 @@ var FS_PIANETA = [
   '#else',
   '  vec3 diretta = alb * dif * uSoleCol * ombraAn;',
   '  #ifdef GAS',
-  '  diretta *= mix(0.42, 1.0, pow(max(dot(Ng, V), 0.0), 0.5));',
+  '  diretta *= mix(mix(0.42, 1.0, pow(max(dot(Ng, V), 0.0), 0.5)), 1.0, tF);',
   '  #endif',
   '  col += diretta;',
   '  #ifdef LAVA',
@@ -491,7 +513,10 @@ var FS_PIANETA = [
   '  #endif',
   '#endif',
   '  col += alb * uAmb;',
-  '  float fr = pow(1.0 - max(dot(Ng, V), 0.0), 2.6);',
+  '#ifdef TERRENO',
+  '  col += alb * luceCielo(N, Ng, ndlG) * aoT * tF;',
+  '#endif',
+  '  float fr = pow(1.0 - max(dot(Ng, V), 0.0), 2.6) * (1.0 - tF);',
   '  col += uAtmo * fr * smoothstep(-0.45, 0.65, ndlG) * uAtmoF * max(uSoleF, 0.15);',
   '  col += uAtmo * fr * uSel * 0.8;',
   /* accensione: la luce arrivata dalla linea illumina la faccia rivolta a Nemesi (dalla 3.59 senza l'onda che correva sul mondo) */
@@ -504,11 +529,11 @@ var FS_PIANETA = [
   /* Game Mode (dalla 3.90): sotto il pilota un'ombra morbida e, quando i propulsori spingono, la loro luce sul suolo (col colore che il mondo rimanda) */
   '  if (uOmbF > 0.001){ float ds = length(vPw - uOmb.xyz); col *= 1.0 - uOmbF * (1.0 - smoothstep(uOmb.w * 0.25, uOmb.w, ds)); }',
   '  if (uPil.w > 0.001){',
-  '    vec3 dl = uPil.xyz - vPw; float d2 = dot(dl, dl);',
+  '    vec3 dl = (uPil.xyz - vPw) / uK; float d2 = dot(dl, dl);',
   '    float kp = uPil.w / (1.0 + d2 * 900.0) * (1.0 - smoothstep(0.012, 0.09, d2)) * (0.3 + 0.7 * max(dot(N, dl * inversesqrt(d2 + 1e-8)), 0.0));',
   '    col += uPilCol * kp * (0.18 + alb * 2.6);',
   '  }',
-  '  if (uOndaF > 0.001){ float dO = length(vPw - uOnda.xyz); float wO = 0.0035 + uOnda.w * 0.18;',
+  '  if (uOndaF > 0.001){ float dO = length(vPw - uOnda.xyz); float wO = 0.0035 * uK + uOnda.w * 0.18;',
   '    col += uPilCol * uOndaF * exp(-pow((dO - uOnda.w) / wO, 2.0)) * (0.25 + alb * 2.2); }',
   '#ifdef FRANTUMA',
   /* le pareti dei pezzi: roccia scura che si accende verso il nucleo, con venature; sulla superficie le crepe corrono dal colpo */
@@ -526,6 +551,9 @@ var FS_PIANETA = [
   '    float dC = length(vPw - uColpo.xyz), rC = max(uColpo.w, 1e-4);',
   '    col += (vec3(3.0, 0.3, 0.18) + vec3(1.6, 1.2, 1.0) * exp(-dC * dC / (rC * rC * 0.2))) * uColpoF * (exp(-dC * dC / (rC * rC)) * 2.2 + exp(-dC / (rC * 2.5)) * 0.3);',
   '  }',
+  '#endif',
+  '#ifdef TERRENO',
+  '  col = foschiaT(col, vPw);',
   '#endif',
   '  gl_FragColor = vec4(col, 1.0);',
   '}'
@@ -919,14 +947,16 @@ var FS_CIELO = [
   '  float lum = dot(tex, vec3(0.3, 0.55, 0.15));',
   '  float neb = smoothstep(0.004, 0.05, lum);',
   '  vec3 col = tex * uLuce;',
-  /* plasma: due campi che si deformano a vicenda; i filamenti stanno dove il campo passa per 0,5 */
+  /* plasma: due campi che si deformano a vicenda; i filamenti stanno dove il campo passa per 0,5. Dove la nebulosa è spenta varrebbe zero:
+     dalla 4.97 lì si salta (era il conto più pesante di tutta la scena) */
+  '  if (neb * uPlasma > 0.002){',
   '  vec3 p = d * 3.2; float t = uTempo * 0.035;',
   '  vec3 w = vec3(fbm(p + vec3(t, 0.0, -t)), fbm(p + vec3(5.2, -t, 1.3)), fbm(p + vec3(-t, 2.8, t)));',
   '  float f = fbm(p * 1.6 + w * 2.4 + vec3(0.0, t * 1.5, 0.0));',
   '  float fil = pow(1.0 - abs(f - 0.5) * 2.0, 9.0);',
   '  float vela = smoothstep(0.45, 0.8, fbm(p * 0.8 - w * 1.2));',
   '  vec3 plas = mix(vec3(0.22, 0.12, 0.62), vec3(0.08, 0.42, 0.7), w.x) * fil * 1.4 + vec3(0.32, 0.18, 0.55) * vela * 0.18;',
-  '  col += plas * neb * uPlasma * (0.3 + lum * 2.0) * 0.25;',
+  '  col += plas * neb * uPlasma * (0.3 + lum * 2.0) * 0.25; }',
   /* fulmine: nel piano tangente al punto uFulC, in radianti; lampo che illumina la nube intorno */
   '  if (uFul > 0.001){',
   '    float c = dot(d, uFulC);',
@@ -1065,7 +1095,7 @@ function matPianeta(o){
       uCentro: U(new V3()), uAnN: U(new V3(0, 1, 0)), uAnR: U(new THREE.Vector2(1, 2)), uAcc: U(1), uAccP: U(new V3(0, 0, 1)), uImp: U(-1), uSel: U(0), uAlb: U(o.alb || 1), uPunto: U(0),
       uTempo: U(0), uLampo: U(0), uLampoP: U(new V3(0, 0, 1)), uLampoCol: U(VERDE.clone().multiplyScalar(1.6)),
       uPil: U(new THREE.Vector4()), uPilCol: U(VERDE.clone()), uOmb: U(new THREE.Vector4()), uOmbF: U(0),   // Game Mode (3.90)
-      uOnda: U(new THREE.Vector4()), uOndaF: U(0)   // Game Mode (3.92)
+      uOnda: U(new THREE.Vector4()), uOndaF: U(0), uK: U(1)   // Game Mode (3.92); uK: scala del pilota (4.97)
     },
     vertexShader: VS_PIANETA, fragmentShader: FS_PIANETA
   });
@@ -1246,7 +1276,7 @@ function nuovoMondo(id, r, matOpz, atmoCol, atmoF, atmoSpess, rotAsse, vel){
   /* acc: secondi dall'inizio dell'accensione (-1 = spenta); nome: la scritta in 3D (si crea quando arriva nomi.bin);
      aloneK: luce dell'alone, che si abbassa piano quando si va verso questo mondo */
   var m = { id: id, g: g, asse: asse, gira: gira, sfera: sfera, mat: mat, atmo: atmo, alone: al, linea: ln, r: r, vel: vel,
-    sel: 0, acc: -1, accT: -1, accF: 0, lampo: 0, nome: null, nomeL: 0, nomeSu: false, centro: g.position, aloneK: 1 };
+    sel: 0, lento: 1, acc: -1, accT: -1, accF: 0, lampo: 0, nome: null, nomeL: 0, nomeSu: false, centro: g.position, aloneK: 1 };
   MONDI[id] = m; return m;
 }
 (function(){
@@ -1821,7 +1851,7 @@ function aggiorna(dt){
   /* rotazioni: Nemesi gira con tutto il sistema (aste e mondi), i mondi girano anche su se stessi */
   aggiornaSistema(dt);
   var terra = MONDI.studio;
-  MONDI_ID.forEach(function(id){ var m = MONDI[id]; if (!(id === 'studio' && terra.qBologna)) m.gira.rotateY(m.vel * dt * (RIDOTTO ? 0.2 : 1)); });
+  MONDI_ID.forEach(function(id){ var m = MONDI[id]; if (!(id === 'studio' && terra.qBologna)) m.gira.rotateY(m.vel * dt * (RIDOTTO ? 0.2 : 1) * m.lento); });
   /* la Terra: andando allo Studio, Bologna gira verso chi guarda, sul confine fra giorno e notte */
   if (terra.qBologna) terra.gira.quaternion.slerp(terra.qBologna, 1 - Math.exp(-dt * (salto ? 2.2 : 1.4)));
   terra.mat.uniforms.uNuvOff.value = (tempo * 0.0016) % 1;
@@ -2600,13 +2630,13 @@ function modoGioco(on){
     camera.near = 0.008;   // il pilota è piccolo e la camera gli sta vicino
   } else {
     camera.near = 0.05; camera.up.set(0, 1, 0); camera.updateProjectionMatrix(); larghezzaLinee();
-    [NEMESI].concat(MONDI_ID.map(function(id){ return MONDI[id]; })).forEach(function(m){ var u = m.mat.uniforms; u.uPil.value.w = 0; u.uOmbF.value = 0; u.uOndaF.value = 0; if (SUOLO){ u.uDett.value = 0; u.uSagF.value = 0; } });
+    [NEMESI].concat(MONDI_ID.map(function(id){ return MONDI[id]; })).forEach(function(m){ var u = m.mat.uniforms; u.uPil.value.w = 0; u.uOmbF.value = 0; u.uOndaF.value = 0; u.uK.value = 1; m.lento = 1; if (SUOLO){ u.uDett.value = 0; u.uSagF.value = 0; } });
     riposo(); SIS.k = 0;
   }
 }
 function apiGioco(){
   return {
-    THREE: THREE, gsap: gsap, scene: scene, camera: camera, renderer: renderer, canvas: canvas,
+    THREE: THREE, gsap: gsap, scene: scene, cielo: cielo, stelle: stelle, camera: camera, renderer: renderer, canvas: canvas,
     CAM: CAM, FX: FX, MONDI: MONDI, MONDI_ID: MONDI_ID, SEZIONI: SEZIONI, NEMESI: NEMESI, ICONE: ICONE, COL_MONDI: COL_MONDI,
     R0: R0, SOLE: SOLE, SOLE_COL: SOLE_COL, VERDE: VERDE, T: T, MOBILE: MOBILE, RIDOTTO: RIDOTTO, SUOLO: SUOLO,
     VULCANI: VULCANI, ALTO_VULC: ALTO_VULC, BOCCHE: BOCCHE, attivitaBocca: attivitaBocca, bologna: bolognaW, su: GIOCO.su, lin: lin,
@@ -2627,11 +2657,11 @@ function apiGioco(){
 }
 function caricaGioco(){
   if (GIOCO.carica) return GIOCO.carica;
-  GIOCO.carica = new Promise(function(res, rej){
-    var s = document.createElement('script'); s.src = 'mondi/gioco.js?v=20'; s.async = true;
-    s.onload = function(){ try { GIOCO.ctrl = window.GiocoNemesi(apiGioco()); res(GIOCO.ctrl.pronto); } catch (e){ rej(e); } };
-    s.onerror = function(){ rej(new Error('mondi/gioco.js non si carica')); };
-    document.head.appendChild(s);
+  function script(src){ return new Promise(function(res, rej){
+    var s = document.createElement('script'); s.src = src; s.async = true; s.onload = res; s.onerror = function(){ rej(new Error(src + ' non si carica')); }; document.head.appendChild(s); }); }
+  /* il terreno vero (4.97, solo computer): se manca il gioco parte lo stesso, con i mondi lisci */
+  GIOCO.carica = Promise.all([script('mondi/gioco.js?v=21'), SUOLO ? script('mondi/terreno.js?v=1').catch(function(){}) : null]).then(function(){
+    GIOCO.ctrl = window.GiocoNemesi(apiGioco()); return GIOCO.ctrl.pronto;
   }).then(function(){ return GIOCO.ctrl; });
   GIOCO.carica.catch(function(e){ GIOCO.carica = null; GIOCO.ctrl = null; try { console.warn('Game Mode: ' + (e && e.message)); } catch (er){} });
   return GIOCO.carica;

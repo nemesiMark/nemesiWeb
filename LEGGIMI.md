@@ -1290,3 +1290,15 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 - Misure su MacBook Air M1, 1440×900 a doppia densità, prima e dopo: da 54-59 a 53-58 fps. Dal clic sullo switch al gioco 0,2 secondi in più.
 - Provata in Chrome senza finestra su tutti i mondi, con rotture del laser e uscita dal gioco: console pulita.
 - `mondi.js?v=35`, `gioco.js?v=20`.
+
+### 4.97 — 22/12/2026
+- **Game Mode, mondi grandi da esplorare** (richiesta di Mark: il pilota era troppo grande). Solo sul computer:
+  - **scala in discesa**: scendendo, pilota, camera, velocità e gravità si riducono insieme, fino a 7 volte. Dallo spazio non cambia nulla;
+  - **terreno vero**: colline, montagne, crateri e canyon con il rilievo, diversi per ogni mondo. Da lontano i mondi restano lisci: il rilievo cresce scendendo;
+  - **rocce**: massi, sassi e ghiaia sempre negli stessi punti, con la loro ombra. I massi alti si aggirano, sugli altri si sale;
+  - **cielo e foschia**: ogni mondo ha il suo cielo, con tramonto e notte. Le nuvole di Studio si vedono da sotto.
+- Il pilota poggia i piedi sulla pendenza. In volo plana e sale da solo davanti alle colline. La camera sale quando una collina o un masso lo copre. Vicino al suolo i mondi girano più piano. Frammenti, laser, onde, polvere e volo automatico seguono il terreno.
+- **Più veloce di prima**: la nebulosa non si calcola più dove è spenta o dietro al suolo. Le stelle non passano più davanti al suolo.
+- Misure su MacBook Air M1, 1440×900 a doppia densità, qualità bloccata al massimo, pilota a terra su quattro mondi: da 51-64 a 65-79 fps. Dal clic sullo switch al gioco circa mezzo secondo in più.
+- Provata in Chrome senza finestra su tutti i mondi: discesa, camminata, corsa, volo, atterraggio forte, rottura del laser, volo automatico, 21 frammenti, uscita dal gioco. Console pulita. La pagina iniziale non cambia.
+- `mondi.js?v=36`, `gioco.js?v=21`, `terreno.js?v=1` (nuovo).
