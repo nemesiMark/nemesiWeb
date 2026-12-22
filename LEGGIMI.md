@@ -1279,3 +1279,14 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
   - limiti dei tentativi: il firewall di Vercel vale anche per indirizzi scritti con `%xx`; corretto il commento in `api/area/[azione].mjs` sui limiti di Supabase;
   - API token in chiaro: confermato, la soluzione va scelta con Mark.
 - Dettagli in `NOTE-TECNICHE.md`, «Sicurezza: limiti noti». Il sito non cambia.
+
+### 4.96 — 22/12/2026
+- **Game Mode, grafica migliorata in quattro punti** (richiesta di Mark). La pagina iniziale non cambia, tranne il fulmine:
+  - **suolo dei mondi da vicino**: grana, sassi, sabbia, neve, basalto e ghiaia che compaiono solo quando la camera scende, diversi per ogni mondo. Sulla Terra le nuvole si aprono sopra il pilota e il mare ha le onde;
+  - **ombra dell'androide**: ha la forma del corpo e segue il sole (prima era una macchia tonda);
+  - **polvere e fumo**: sbuffi irregolari con il colore del suolo e la luce del sole, all'atterraggio, sotto i propulsori e sotto i passi. I geyser di Contatti da vicino sono vapore;
+  - **fiamme dei propulsori**: volume vero, coda lunga, alone sfumato e scintille sottili. Il rosso resta.
+- Corretto il fulmine della nebulosa: l'alone finiva con un taglio dritto.
+- Misure su MacBook Air M1, 1440×900 a doppia densità, prima e dopo: da 54-59 a 53-58 fps. Dal clic sullo switch al gioco 0,2 secondi in più.
+- Provata in Chrome senza finestra su tutti i mondi, con rotture del laser e uscita dal gioco: console pulita.
+- `mondi.js?v=35`, `gioco.js?v=20`.

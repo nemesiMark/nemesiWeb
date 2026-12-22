@@ -77,6 +77,7 @@ try {
     HDR = THREE.HalfFloatType;
 } catch (e){}
 var MSAA = GL2 ? (MOBILE ? 2 : 4) : 0;
+var SUOLO = GL2 && !MOBILE;   // Game Mode (4.96): suolo dettagliato da vicino e ombra con la forma del pilota (servono le texture 3D di WebGL 2)
 var ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 renderer.setClearColor(0x000000, 1);
 
@@ -160,6 +161,9 @@ function caricaNomi(){
 /* ════════════════════════════ shader ════════════════════════════ */
 var VS_PIANETA = [
   'varying vec2 vUv; varying vec3 vPw; varying vec3 vNw;',
+  '#ifdef SUOLO',
+  'varying vec3 vLo;',   // punto sulla sfera di raggio 1, solidale al mondo: le grane del suolo girano con lui
+  '#endif',
   '#ifdef ALTO',
   'uniform sampler2D tAlto; uniform float uAlto;',   // dalla 3.69 i vulcani della lava sporgono davvero (lava-alto: 0 = piano, 1 = cima del cono più alto)
   '#endif',
@@ -172,6 +176,9 @@ var VS_PIANETA = [
   'vec3 ruotaAA(vec3 v, vec3 a, float t){ float c = cos(t), s = sin(t); return v * c + cross(a, v) * s + a * dot(a, v) * (1.0 - c); }',
   '#endif',
   'void main(){ vUv = uv; vec3 pos = position; vec3 nrm = normal;',
+  '#ifdef SUOLO',
+  '  vLo = position;',
+  '#endif',
   '#ifdef ALTO',
   '  pos += normal * texture2D(tAlto, uv).r * uAlto;',
   '#endif',
@@ -206,6 +213,34 @@ var FS_PIANETA = [
   'uniform float uCalore; uniform vec4 uCrepa; uniform vec4 uColpo; uniform float uColpoF; uniform vec3 uFrCol;',
   'varying vec4 vAsse; varying float vDentro; varying float vBordo; varying float vProf; varying vec3 vO;',
   'vec3 ruotaAA(vec3 v, vec3 a, float t){ float c = cos(t), s = sin(t); return v * c + cross(a, v) * s + a * dot(a, v) * (1.0 - c); }',
+  '#endif',
+  '#ifdef SUOLO',
+  /* Game Mode (dalla 4.96, solo computer): il suolo da vicino e l'ombra del pilota. tGrana = rumore 3D a più grane (rgb = pendenza, a = altezza),
+     tCelle = sassi e placche (rgb = pendenza, a = distanza dalla crepa); li prepara mondi/gioco.js. uDett = quanto dettaglio (0 fuori dal gioco e da
+     lontano), uDetR = raggio del mondo, uDetS = quante volte si ripetono le tre grane per unità della scena. tSag = sagoma del pilota vista dal sole
+     (r = profondità, a = coperto), uSagO = centro, uSagX, uSagY, uSagZ = assi già divisi per il lato del riquadro */
+  'uniform highp sampler3D tGrana; uniform highp sampler3D tCelle; uniform float uDett; uniform float uDetR; uniform vec3 uDetS;',
+  'uniform sampler2D tSag; uniform vec3 uSagO; uniform vec3 uSagX; uniform vec3 uSagY; uniform vec3 uSagZ; uniform float uSagF;',
+  'varying vec3 vLo;',
+  'const mat3 RA = mat3(0.492625, 0.792613, -0.359284, -0.636498, 0.609712, 0.472358, 0.593457, -0.004012, 0.804856);',
+  'const mat3 RB = mat3(0.365176, 0.115896, -0.923696, -0.897218, -0.220816, -0.382413, -0.248287, 0.968405, 0.023347);',
+  'const mat3 RC = mat3(0.784285, 0.089769, 0.613872, -0.315441, 0.909731, 0.269974, -0.534223, -0.405377, 0.741805);',
+  'vec4 grana(highp sampler3D t, mat3 m, vec3 p){ vec4 g = texture(t, m * p); return vec4((g.xyz * 2.0 - 1.0) * m, g.a); }',
+  /* ombra morbida: più lontano è il corpo dal suolo, più il bordo è sfumato (come col sole vero) */
+  'float ombraSagoma(vec3 p){',
+  '  vec3 r = p - uSagO; vec2 uv = vec2(dot(r, uSagX), dot(r, uSagY)) + 0.5; float z = dot(r, uSagZ) + 0.5;',
+  '  vec2 q = abs(uv - 0.5); float giro = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));',
+  '  float lar = clamp((z - 0.2) * 0.05, 0.006, 0.16);',
+  '  if (max(q.x, q.y) > 0.5 + lar) return 0.0;',
+  '  float sa = 0.0, sz = 0.0;',
+  '  for (int i = 0; i < 8; i++){ float a = float(i) * 2.399963 + giro; vec4 t = textureLod(tSag, uv + vec2(cos(a), sin(a)) * lar * sqrt((float(i) + 0.5) / 8.0), 0.0);',
+  '    if (t.a > 0.3 && t.r / t.a < z + 0.02){ sa += t.a; sz += t.r; } }',
+  '  if (sa < 0.01) return 0.0;',
+  '  float pen = clamp((z - sz / sa) * 0.05, 0.004, 0.16), som = 0.0;',
+  '  for (int i = 0; i < 16; i++){ float a = float(i) * 2.399963 + giro; vec4 t = textureLod(tSag, uv + vec2(cos(a), sin(a)) * pen * sqrt((float(i) + 0.5) / 16.0), 0.0);',
+  '    som += t.a * step(t.r, (z + 0.02) * max(t.a, 0.001)); }',
+  '  return som / 16.0;',
+  '}',
   '#endif',
   '#ifdef LAVA',
   'uniform vec4 uBocche[6]; uniform vec4 uEruz[6]; uniform vec4 uConi[6];',   // uConi: raggio e altezza del cono   // vulcani: bocca (sfera di raggio 1) e raggio del cratere; fronte, lava fresca, attività
@@ -257,8 +292,68 @@ var FS_PIANETA = [
   '  vec3 L = uSole;',
   '  float ndlG = dot(Ng, L);',
   '  float term = smoothstep(-0.10, 0.30, ndlG);',
-  '  float dif = max(dot(N, L), 0.0) * term * uSoleF;',
   '  vec3 alb = pow(texture2D(tColore, vUv).rgb, vec3(2.2)) * uAlb;',
+  '#ifdef SUOLO',
+  '  float dk = 0.0, dCrepa = 0.0, dSass = 0.0, dVal = 0.5; vec3 dScin = vec3(0.0); vec3 Ns = Ng;',
+  '  if (uDett > 0.001){',
+  '    dk = uDett * (1.0 - smoothstep(0.55, 1.7, length(cameraPosition - vPw)));',
+  '    vec3 q = vLo * uDetR;',
+  '    vec4 g1 = grana(tGrana, RA, q * uDetS.x), g2 = grana(tGrana, RB, q * uDetS.y), g3 = grana(tGrana, RC, q * uDetS.z);',
+  '    vec4 c1 = grana(tCelle, RC, q * uDetS.y * 0.9), c2 = grana(tCelle, RA, q * uDetS.z * 0.8);',
+  '    float v1 = clamp((g1.a - 0.5) * 1.7 + 0.5, 0.0, 1.0), v2 = clamp((g2.a - 0.5) * 1.7 + 0.5, 0.0, 1.0), v3 = clamp((g3.a - 0.5) * 1.7 + 0.5, 0.0, 1.0);',
+  '    dVal = v2 * 0.6 + v3 * 0.4; dScin = g3.xyz;',
+  '    vec3 G = vec3(0.0); vec3 tinta = vec3(1.0);',
+  '  #if defined(GAS)',
+  /* Portfolio: sabbia di rame, con le increspature del vento lungo le fasce */
+  '    float fr0 = q.y * 520.0 + (v1 - 0.5) * 24.0 + (v2 - 0.5) * 6.0, lf = 1.0 - smoothstep(1.2, 3.2, fwidth(fr0));',
+  '    float du = q.y * 92.0 + (v1 - 0.5) * 9.0 + (v2 - 0.5) * 1.6;',   // dune larghe, sotto le increspature
+  '    vec3 nord = vec3(0.0, 1.0, 0.0) - vLo * vLo.y;',
+  '    float forte = lf * (0.35 + 0.65 * smoothstep(0.25, 0.7, v1));',
+  '    G = nord * (cos(fr0) + 0.35 * cos(fr0 * 2.0 + 0.6)) * 0.5 * forte + nord * cos(du) * 0.34 + g1.xyz * 0.6 + g2.xyz * 0.5 + g3.xyz * 0.42;',
+  '    tinta = vec3(0.55 + 0.86 * dVal) * (1.0 - 0.24 * forte * (0.5 - 0.5 * sin(fr0))) * (0.88 + 0.2 * sin(du)) * mix(vec3(1.06, 0.98, 0.90), vec3(0.94, 1.0, 1.06), v1);',
+  '  #elif defined(OSSIDIANA)',
+  /* Tool: il vetro resta liscio; graffi sottili, scheggiature e un velo di polvere nelle parti basse */
+  '    float velo = smoothstep(0.42, 0.75, v1 * 0.55 + v2 * 0.45);',
+  '    G = g1.xyz * 0.035 + g2.xyz * 0.04 + (g3.xyz * 0.30 + c2.xyz * 0.16) * velo + c1.xyz * 0.05;',
+  '    dSass = velo * (0.55 + 0.45 * v3);',
+  '  #elif defined(TERRA)',
+  /* Studio: terra con erba, sassi e roccia; il mare ha le onde (più sotto) */
+  '    G = g1.xyz * 0.55 + g2.xyz * 0.62 + g3.xyz * 0.55 + c2.xyz * 0.3 * smoothstep(0.45, 0.7, v2);',
+  '    tinta = mix(vec3(0.62, 0.66, 0.60), vec3(1.42, 1.34, 1.22), dVal) * mix(vec3(0.88, 1.06, 0.86), vec3(1.14, 1.0, 0.86), v1);',
+  '  #elif defined(LAVA)',
+  /* Area riservata: crosta di basalto a placche, con le crepe che si accendono dove sotto è più caldo */
+  '    dCrepa = (1.0 - smoothstep(0.02, 0.16 + 0.12 * v2, c1.a)) * smoothstep(0.2, 0.55, v1 + 0.15);',
+  '    G = g1.xyz * 0.45 + g2.xyz * 0.7 + g3.xyz * 0.6 + c1.xyz * 0.55 + c2.xyz * 0.3;',
+  '    tinta = vec3(0.55 + 0.95 * dVal) * (1.0 - 0.7 * dCrepa) * mix(vec3(1.0), vec3(1.5, 1.42, 1.36), smoothstep(0.55, 0.85, v1) * 0.8);',
+  '  #elif defined(BIO)',
+  /* Bio: pelle viva a bolle, con un punto di luce in cima a quelle più grandi */
+  '    float cima = smoothstep(0.42, 0.75, c1.a);',
+  '    G = g1.xyz * 0.4 + g2.xyz * 0.32 + g3.xyz * 0.25 + c1.xyz * 0.85 + c2.xyz * 0.34;',
+  '    dCrepa = 1.0 - smoothstep(0.0, 0.22, c1.a); dSass = cima * smoothstep(0.45, 0.8, v1 * 0.5 + v2 * 0.5);',
+  '    tinta = vec3(0.68 + 0.75 * dVal) * (1.0 - 0.5 * dCrepa) * mix(vec3(0.8, 1.05, 1.2), vec3(1.3, 0.9, 1.15), v1);',
+  '  #elif defined(GHIACCIO)',
+  /* Contatti: ghiaccio con la brina; neve a chiazze, crepe sottili nel ghiaccio nudo, cristalli che brillano */
+  '    float neve = smoothstep(0.40, 0.66, v1 * 0.6 + v2 * 0.4);',
+  '    dCrepa = (1.0 - smoothstep(0.0, 0.07, c1.a)) * (1.0 - neve); dSass = neve;',
+  '    G = g1.xyz * 0.42 + g2.xyz * mix(0.14, 0.42, neve) + g3.xyz * mix(0.12, 0.62, neve) + c1.xyz * 0.12 * (1.0 - neve);',
+  '    tinta = mix(vec3(0.60, 0.78, 0.86) * (0.8 + 0.4 * v2), vec3(1.55, 1.36, 1.30) * (0.82 + 0.3 * v3), neve) * (1.0 + 0.7 * dCrepa);',
+  '  #else',
+  /* Nemesi: roccia scura a lastre, con ghiaia e granelli */
+  '    float ghiaia = smoothstep(0.46, 0.68, v2);',
+  '    dCrepa = 1.0 - smoothstep(0.0, 0.11, c1.a);',
+  '    G = g1.xyz * 0.5 + g2.xyz * 0.55 + g3.xyz * 0.5 + c1.xyz * 0.3 + c2.xyz * 0.55 * ghiaia;',
+  '    tinta = vec3(0.55 + 0.95 * dVal) * (1.0 - 0.55 * dCrepa) * mix(vec3(0.94, 1.0, 1.05), vec3(1.12, 1.03, 0.92), v1);',
+  '  #endif',
+  '    G = uRot * G;',
+  '    #ifdef FRANTUMA',
+  '    G = ruotaAA(G, vAsse.xyz, vAsse.w);',
+  '    #endif',
+  '    G *= dk; N = normalize(N - (G - Ng * dot(G, Ng))); Ns = normalize(Ng - (G - Ng * dot(G, Ng)));',
+  '    alb *= mix(vec3(1.0), tinta, dk);',
+  '  }',
+  '  if (uSagF > 0.001) term *= 1.0 - uSagF * ombraSagoma(vPw);',
+  '#endif',
+  '  float dif = max(dot(N, L), 0.0) * term * uSoleF;',
   '  vec3 col = vec3(0.0);',
   '  float notte = 1.0 - smoothstep(-0.30, 0.16, ndlG);',
   '  float ombraAn = 1.0;',
@@ -273,6 +368,9 @@ var FS_PIANETA = [
   '  float e = texture2D(tLuce, vUv).r;',
   '  vec3 R = reflect(-V, N); float fres = 0.05 + 0.95 * pow(1.0 - max(dot(N, V), 0.0), 5.0);',
   '  col += alb * dif * uSoleCol * 0.6;',
+  '  #ifdef SUOLO',
+  '  fres *= 1.0 - 0.75 * dSass * dk; col += vec3(0.085, 0.088, 0.082) * dSass * dk * (dif * uSoleCol + uAmb * 2.0);',   // la polvere spegne il riflesso
+  '  #endif',
   '  col += ambiente(R) * fres * 1.6;',
   '  vec3 Hh = normalize(L + V); float nh = max(dot(N, Hh), 0.0);',
   '  col += uSoleCol * (pow(nh, 700.0) * 7.0 + pow(nh, 90.0) * 0.12) * term * uSoleF;',
@@ -283,12 +381,26 @@ var FS_PIANETA = [
   '  float nuv = texture2D(tNuvole, uvN).r;',
   '  float omb = texture2D(tNuvole, uvN + vec2(-0.0025, 0.0012)).r;',
   '  float mare = texture2D(tMare, vUv).r;',
+  '  vec3 Nt = Ng;',
+  '  #ifdef SUOLO',
+  /* da vicino le nuvole si aprono intorno al pilota, il mare ha onde che scorrono e la terra il suo rilievo */
+  '  if (dk > 0.001){',
+  '    float apre = dk * (1.0 - smoothstep(0.10, 0.42, length(vPw - uOmb.xyz) + (dVal - 0.5) * 0.12)); nuv *= 1.0 - apre; omb *= 1.0 - apre;',
+  '    vec3 qm = vLo * uDetR; float tm = uTempo * 0.05;',
+  '    vec3 Gm = grana(tGrana, RB, qm * uDetS.y * 0.8 + vec3(tm, tm * 0.6, 0.0)).xyz * 0.16 + grana(tGrana, RC, qm * uDetS.y * 2.6 - vec3(tm * 1.7, 0.0, tm * 1.3)).xyz * 0.13;',
+  '    Gm = uRot * Gm * dk; vec3 Nm2 = normalize(Ng - (Gm - Ng * dot(Gm, Ng)));',
+  '    Nt = normalize(mix(Ns, Nm2, mare)); dif = max(dot(normalize(mix(Nt, Ng, clamp(nuv, 0.0, 1.0))), L), 0.0) * term * uSoleF;',
+  '    vec3 fondo = pow(texture2D(tColore, vUv).rgb, vec3(2.2)) * uAlb;',
+  '    alb = mix(alb, fondo * 1.15 + vec3(0.004, 0.020, 0.034) * dk, mare);',
+  '    col += vec3(0.10, 0.17, 0.28) * mare * (1.0 - nuv) * dk * (0.03 + 0.5 * pow(1.0 - max(dot(Nm2, V), 0.0), 4.0)) * term;',   // il cielo riflesso sull'acqua
+  '  }',
+  '  #endif',
   '  vec3 terra = alb * (1.0 - omb * 0.45);',
   '  terra = mix(terra, vec3(dot(terra, vec3(0.3, 0.59, 0.11))), 0.15);',
   '  terra *= mix(vec3(1.0), vec3(0.55, 0.78, 1.15), mare * 0.6);',
   '  vec3 base = mix(terra, vec3(0.92), nuv * 0.92);',
   '  col += base * dif * uSoleCol;',
-  '  vec3 Hh = normalize(L + V); float nh = max(dot(Ng, Hh), 0.0);',
+  '  vec3 Hh = normalize(L + V); float nh = max(dot(Nt, Hh), 0.0);',
   '  col += uSoleCol * (pow(nh, 420.0) * 1.1 + pow(nh, 40.0) * 0.035) * mare * (1.0 - nuv) * term * uSoleF;',
   '  float luci = texture2D(tLuce, vUv).r;',
   '  col += vec3(1.0, 0.68, 0.36) * luci * luci * notte * (1.0 - nuv * 0.85) * uLuceF;',
@@ -324,6 +436,10 @@ var FS_PIANETA = [
   '  float testa = colata * bz.y * exp(-pow((r - bz.x) / 0.03, 2.0));',
   '  em += uLuceCol * fresca * (0.12 + 0.8 * e * e) * (0.75 + 0.25 * sin(r * 90.0 - uTempo * 5.0));',
   '  em += vec3(1.0, 0.62, 0.26) * testa * (0.3 + 0.9 * e);',
+  '    #ifdef SUOLO',
+  '  em *= mix(1.0, 0.62 + 0.7 * dVal, dk);',
+  '  em += (uLuceCol * 0.5 + vec3(0.5, 0.16, 0.03)) * dCrepa * dk * (0.05 + 1.5 * smoothstep(0.02, 0.4, e) + 0.5 * cono) * tremo;',
+  '    #endif',
   '  col += em * uLuceF;',
   '  #elif defined(BIO)',
   /* Bio (dalla 3.66): venature e macchie di luce, acqua dove la fase è bassa e viola dove è alta, che pulsano piano a onde
@@ -335,6 +451,10 @@ var FS_PIANETA = [
   '  vec3 tinta = mix(vec3(0.16, 1.0, 0.86), vec3(0.62, 0.34, 1.0), smoothstep(0.3, 0.72, fm.r));',
   '  vec3 em = tinta * (e * e * 1.6 + e * 0.12) * pulso * (0.1 + notte * 0.95);',
   '  em += vec3(0.86, 1.0, 0.98) * smoothstep(0.55, 0.78, e) * pulso * (0.05 + notte * 0.6);',
+  '    #ifdef SUOLO',
+  '  em += tinta * dk * (dSass * 1.1 + dCrepa * 0.05 + e * dSass * 1.5) * (0.35 + 0.65 * pulso) * (0.22 + 0.78 * notte);',
+  '  col += uSoleCol * vec3(0.6, 0.72, 1.0) * pow(max(dot(N, normalize(L + V)), 0.0), 60.0) * 0.16 * dk * term * uSoleF;',   // pelle umida
+  '    #endif',
   '  col += em * uLuceF;',
   '  vec3 Hb = normalize(L + V); float nhb = max(dot(Ng, Hb), 0.0);',
   '  col += uSoleCol * vec3(0.55, 0.7, 1.0) * pow(nhb, 22.0) * 0.045 * fm.g * term * uSoleF;',
@@ -348,6 +468,12 @@ var FS_PIANETA = [
   '  col += em * uLuceF;',
   '  vec3 Hg = normalize(L + V); float nhg = max(dot(Ng, Hg), 0.0);',
   '  col += uSoleCol * vec3(0.8, 0.95, 1.0) * pow(nhg, 50.0) * 0.06 * term * uSoleF;',
+  '    #ifdef SUOLO',
+  '  if (dk > 0.001){',
+  '    col += uSoleCol * vec3(0.8, 0.95, 1.0) * pow(max(dot(N, Hg), 0.0), 90.0) * 0.30 * (1.0 - dSass) * dk * term * uSoleF;',
+  '    vec3 cr = normalize(uRot * dScin + Ng * 0.12); col += vec3(1.6, 1.8, 2.0) * pow(max(dot(cr, Hg), 0.0), 220.0) * dSass * dk * term * uSoleF;',   // cristalli di brina
+  '  }',
+  '    #endif',
   '  #elif defined(LUCE)',
   '  float e = texture2D(tLuce, vUv).r;',
   '  float acc = 1.0; float onda = 0.0;',
@@ -784,9 +910,9 @@ var FS_CIELO = [
   'float zig(float s, float k){ return (r1(s * 7.0 + k) * 0.55 + r1(s * 19.0 + k * 3.1) * 0.28 + r1(s * 53.0 + k * 7.3) * 0.12) * sin(3.14159 * clamp(s, 0.0, 1.0)); }',
   'float ramo(vec2 q, float s0, float ang, float len, float k, float px){',
   '  vec2 o = vec2(s0, zig(s0, 0.0) * 0.22); vec2 d = vec2(cos(ang), sin(ang)); vec2 n = vec2(-d.y, d.x);',
-  '  float s = dot(q - o, d) / len; if (s < 0.0 || s > 1.0) return 0.0;',
-  '  float y = dot(q - o, n) - zig(s, k) * 0.22 * len; float w = px * (1.6 - 1.1 * s);',
-  '  return exp(-y * y / (w * w)) * (1.0 - s) + exp(-abs(y) / (w * 9.0)) * 0.12 * (1.0 - s); }',
+  '  float s1 = dot(q - o, d) / len, s = clamp(s1, 0.0, 1.0);',
+  '  float y = length(vec2(dot(q - o, n) - zig(s, k) * 0.22 * len, (s1 - s) * len)); float w = px * (1.6 - 1.1 * s);',
+  '  return exp(-y * y / (w * w)) * (1.0 - s) + exp(-y / (w * 9.0)) * 0.12 * (1.0 - s); }',
   'void main(){',
   '  vec3 tex = pow(texture2D(tCielo, vUv).rgb, vec3(2.2));',
   '  vec3 d = normalize(vDir);',
@@ -929,7 +1055,8 @@ var polvere = (function(){
 var ZONE_NOMI = MONDI_ID.map(function(){ return new THREE.Vector4(-1e5, -1e5, -1e5, -1e5); });
 function matPianeta(o){
   var defs = {}; ['NORMALE', 'LUCE', 'TERRA', 'ANELLI', 'GAS', 'ACCENDI', 'LAVA', 'BIO', 'GHIACCIO', 'OSSIDIANA', 'ALTO'].forEach(function(k){ if (o[k]) defs[k] = ''; });
-  return new THREE.ShaderMaterial({
+  if (SUOLO) defs.SUOLO = '';
+  var mat = new THREE.ShaderMaterial({
     defines: defs,
     uniforms: {
       tColore: U(vuota), tNormale: U(vuota), tLuce: U(vuota), tNuvole: U(vuota), tMare: U(vuota), tAnelli: U(vuota), tCielo: U(vuota), tAlto: U(vuota), uAlto: U(o.alto || 0),
@@ -942,6 +1069,9 @@ function matPianeta(o){
     },
     vertexShader: VS_PIANETA, fragmentShader: FS_PIANETA
   });
+  if (SUOLO) Object.assign(mat.uniforms, { tGrana: U(null), tCelle: U(null), uDett: U(0), uDetR: U(1), uDetS: U(new V3(2, 11, 62)),   // Game Mode (4.96)
+    tSag: U(null), uSagO: U(new V3()), uSagX: U(new V3()), uSagY: U(new V3()), uSagZ: U(new V3()), uSagF: U(0) });
+  return mat;
 }
 function atmosfera(r, ra, col, f, pot, basso){
   var m = new THREE.Mesh(GEO_GUSCIO, new THREE.ShaderMaterial({
@@ -1013,8 +1143,8 @@ var NEMESI = (function(){
    mentre la sua bocca era attiva, così quando si ferma i getti già partiti finiscono la salita. Più chiari dalla parte del sole */
 var BOCCHE = [[0.458, -0.812, 0.362], [-0.019, -0.998, 0.053], [0.288, -0.95, 0.123], [-0.23, -0.951, -0.206], [-0.63, -0.563, -0.536], [0.604, 0.74, 0.295], [0.26, 0.03, 0.965], [0.541, 0.569, -0.62], [-0.726, -0.342, 0.597], [-0.433, 0.108, 0.895], [-0.673, 0.612, 0.414], [-0.07, 0.469, -0.88], [0.221, -0.457, 0.862], [0.885, -0.448, -0.126]];
 var VS_GETTO = [
-  'uniform float uTempo; uniform float uR; uniform float uScala; uniform float uLuce; uniform vec3 uSole;',
-  'attribute vec3 aB; attribute vec3 aJ; attribute float aS; attribute float aV; attribute float aFase; attribute float aAlto; varying float vA;',
+  'uniform float uTempo; uniform float uR; uniform float uScala; uniform float uLuce; uniform vec3 uSole; uniform float uVic;',
+  'attribute vec3 aB; attribute vec3 aJ; attribute float aS; attribute float aV; attribute float aFase; attribute float aAlto; varying float vA; varying vec3 vS;',
   'void main(){',
   '  float c = uTempo * aV + aS; float t = fract(c);',
   '  float parte = (floor(c) - aS) / aV;',
@@ -1023,14 +1153,24 @@ var VS_GETTO = [
   '  float h = t * aAlto * (0.75 + 0.5 * fract(aS * 7.31));',
   '  vec3 p = (n * 1.002 + d * h) * uR;',
   '  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;',
-  '  gl_PointSize = clamp(uScala * (0.45 + t * 1.1) / max(-mv.z, 0.1), 1.0, 32.0);',
+  '  float largo = uScala * (0.45 + t * 1.1) / max(-mv.z, 0.1);',
+  /* uVic (solo nel gioco, dalla 4.96): da vicino i granelli diventano vapore, più larghi, più tenui e sfrangiati */
+  '  float vic = uVic * smoothstep(10.0, 34.0, largo); gl_PointSize = clamp(largo * (1.0 + 1.6 * vic), 1.0, mix(32.0, 120.0, uVic)); vS = vec3(aS * 41.0, t, vic);',
   '  vec3 nw = normalize(mat3(modelMatrix) * normalize(p));',
   '  float sole = 0.3 + 0.7 * smoothstep(-0.35, 0.35, dot(nw, uSole));',
-  '  vA = pow(1.0 - t, 1.5) * smoothstep(0.0, 0.06, t) * sole * attiva * uLuce;',
+  '  vA = pow(1.0 - t, 1.5) * smoothstep(0.0, 0.06, t) * sole * attiva * uLuce * (1.0 - 0.72 * vic) * mix(1.0, smoothstep(0.05, 0.25, -mv.z), uVic);',
   '  if (vA < 0.002) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);',
   '}'
 ].join('\n');
-var FS_GETTO = 'varying float vA; void main(){ vec2 q = gl_PointCoord - 0.5; float a = exp(-dot(q, q) * 14.0); gl_FragColor = vec4(vec3(0.72, 0.98, 1.0) * a * vA * 0.8, 1.0); }';
+var FS_GETTO = [
+  'varying float vA; varying vec3 vS;',
+  'float hg(vec2 p){ p = fract(p * vec2(0.1031, 0.1130) + vS.x * 0.37); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 17.0); }',
+  'float ng(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hg(i), hg(i + vec2(1.0, 0.0)), f.x), mix(hg(i + vec2(0.0, 1.0)), hg(i + vec2(1.0, 1.0)), f.x), f.y); }',
+  'void main(){ vec2 q = gl_PointCoord - 0.5; float r = dot(q, q), a = exp(-r * 14.0);',
+  '  if (vS.z > 0.01){ vec2 u = q * 5.0 + vS.x * 3.0 + vec2(0.0, vS.y * 2.0); float n = ng(u) * 0.6 + ng(u * 2.3) * 0.4;',
+  '    a = mix(a, exp(-r * 9.0) * (1.0 - smoothstep(0.16, 0.25, r)) * smoothstep(0.22, 0.75, n) * 1.7, vS.z); }',
+  '  gl_FragColor = vec4(vec3(0.72, 0.98, 1.0) * a * vA * 0.8, 1.0); }'
+].join('\n');
 
 /* vulcani del pianeta di lava (dalla 3.69): bocca sulla sfera di raggio 1 (spazio di Three), raggio del cratere, del cono e della
    colata più lunga (radianti) e altezza del cono rispetto al più alto, da mondi/blender/pianeti.py (VULCANI, che li stampa alla fine della lava). Ogni bocca erutta a
@@ -1150,7 +1290,7 @@ function nuovoMondo(id, r, matOpz, atmoCol, atmoF, atmoSpess, rotAsse, vel){
   gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
   [['aB', aB, 3], ['aJ', aJ, 3], ['aS', aS, 1], ['aV', aV, 1], ['aFase', aF, 1], ['aAlto', aA, 1]].forEach(function(a){ gg.setAttribute(a[0], new THREE.BufferAttribute(a[1], a[2])); });
   c.geyser = new THREE.Points(gg, new THREE.ShaderMaterial({
-    uniforms: { uTempo: U(0), uR: U(c.r), uLuce: U(1), uScala: U(15 * Math.min(devicePixelRatio || 1, 2)), uSole: U(SOLE) },
+    uniforms: { uTempo: U(0), uR: U(c.r), uLuce: U(1), uScala: U(15 * Math.min(devicePixelRatio || 1, 2)), uSole: U(SOLE), uVic: U(0) },
     vertexShader: VS_GETTO, fragmentShader: FS_GETTO, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
   c.geyser.frustumCulled = false; c.geyser.renderOrder = 5; c.gira.add(c.geyser);
 
@@ -2445,6 +2585,7 @@ var swGioco = document.getElementById('gioco');
 function modoGioco(on){
   GIOCO.on = on;
   d.classList.toggle('gioco', on);
+  MONDI.contatti.geyser.material.uniforms.uVic.value = on ? 1 : 0;
   if (swGioco){ swGioco.setAttribute('aria-checked', String(on)); swGioco.classList.remove('carica'); swGioco.removeAttribute('aria-busy'); }
   if (on){
     if (salto){ salto.kill(); salto = null; d.classList.remove('salto'); }
@@ -2459,7 +2600,7 @@ function modoGioco(on){
     camera.near = 0.008;   // il pilota è piccolo e la camera gli sta vicino
   } else {
     camera.near = 0.05; camera.up.set(0, 1, 0); camera.updateProjectionMatrix(); larghezzaLinee();
-    [NEMESI].concat(MONDI_ID.map(function(id){ return MONDI[id]; })).forEach(function(m){ var u = m.mat.uniforms; u.uPil.value.w = 0; u.uOmbF.value = 0; u.uOndaF.value = 0; });
+    [NEMESI].concat(MONDI_ID.map(function(id){ return MONDI[id]; })).forEach(function(m){ var u = m.mat.uniforms; u.uPil.value.w = 0; u.uOmbF.value = 0; u.uOndaF.value = 0; if (SUOLO){ u.uDett.value = 0; u.uSagF.value = 0; } });
     riposo(); SIS.k = 0;
   }
 }
@@ -2467,7 +2608,7 @@ function apiGioco(){
   return {
     THREE: THREE, gsap: gsap, scene: scene, camera: camera, renderer: renderer, canvas: canvas,
     CAM: CAM, FX: FX, MONDI: MONDI, MONDI_ID: MONDI_ID, SEZIONI: SEZIONI, NEMESI: NEMESI, ICONE: ICONE, COL_MONDI: COL_MONDI,
-    R0: R0, SOLE: SOLE, SOLE_COL: SOLE_COL, VERDE: VERDE, T: T, MOBILE: MOBILE, RIDOTTO: RIDOTTO,
+    R0: R0, SOLE: SOLE, SOLE_COL: SOLE_COL, VERDE: VERDE, T: T, MOBILE: MOBILE, RIDOTTO: RIDOTTO, SUOLO: SUOLO,
     VULCANI: VULCANI, ALTO_VULC: ALTO_VULC, BOCCHE: BOCCHE, attivitaBocca: attivitaBocca, bologna: bolognaW, su: GIOCO.su, lin: lin,
     tempo: function(){ return tempo; },
     schermo: function(){ return { W: W, H: H, DPR: DPR }; },
@@ -2487,7 +2628,7 @@ function apiGioco(){
 function caricaGioco(){
   if (GIOCO.carica) return GIOCO.carica;
   GIOCO.carica = new Promise(function(res, rej){
-    var s = document.createElement('script'); s.src = 'mondi/gioco.js?v=19'; s.async = true;
+    var s = document.createElement('script'); s.src = 'mondi/gioco.js?v=20'; s.async = true;
     s.onload = function(){ try { GIOCO.ctrl = window.GiocoNemesi(apiGioco()); res(GIOCO.ctrl.pronto); } catch (e){ rej(e); } };
     s.onerror = function(){ rej(new Error('mondi/gioco.js non si carica')); };
     document.head.appendChild(s);

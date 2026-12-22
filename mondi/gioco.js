@@ -90,6 +90,101 @@ var nLoc = new V3();
 LAVA.alto = function(nWorld){ return altoLavaLocale(nLoc.copy(nWorld).applyQuaternion(qLavaInv)); };
 function suoloDi(c, n){ return c.r + (c.alto ? c.alto(n) : 0); }
 
+/* ════════════════════════════ rumore 3D (dalla 4.96) ════════════════════════════
+   due texture 64 × 64 × 64 che si ripetono, fatte qui al caricamento (nessun file da scaricare): le usano il suolo dei mondi da vicino
+   (FS_PIANETA in mondi.js), il fumo e le fiamme. GRANA: rumore a tre grane, rgb = pendenza, a = altezza. CELLE: sassi e placche,
+   rgb = pendenza della cupola, a = distanza dalla crepa. Con le mipmap da lontano si spengono da sole, senza sfarfallare */
+var LATO = 64, SUOLO = !!api.SUOLO;
+function tex3D(dati){
+  var t = new THREE.Data3DTexture(dati, LATO, LATO, LATO);
+  t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+/* altezza (0..1) e pendenza per texel → colori; k = quanto si esagera la pendenza */
+function daAltezza(h, k, alfa){
+  var N = LATO, M = N - 1, d = new Uint8Array(N * N * N * 4);
+  for (var z = 0, i = 0; z < N; z++) for (var y = 0; y < N; y++) for (var x = 0; x < N; x++, i++){
+    var gx = h[(z * N + y) * N + ((x + 1) & M)] - h[(z * N + y) * N + ((x - 1) & M)], gy = h[(z * N + ((y + 1) & M)) * N + x] - h[(z * N + ((y - 1) & M)) * N + x],
+      gz = h[(((z + 1) & M) * N + y) * N + x] - h[(((z - 1) & M) * N + y) * N + x];
+    d[i * 4] = clamp(128 + gx * k * 127, 0, 255); d[i * 4 + 1] = clamp(128 + gy * k * 127, 0, 255); d[i * 4 + 2] = clamp(128 + gz * k * 127, 0, 255);
+    d[i * 4 + 3] = clamp((alfa ? alfa[i] : h[i]) * 255, 0, 255);
+  }
+  return tex3D(d);
+}
+function faGrana(){
+  var N = LATO, h = new Float32Array(N * N * N), caso = seme(41);
+  [[4, 0.5], [8, 0.3], [16, 0.2]].forEach(function(o){
+    var C = o[0], passo = N / C, g = new Float32Array(C * C * C * 3), i;
+    for (i = 0; i < C * C * C; i++){ var a = caso() * 6.2832, b = caso() * 2 - 1, q = Math.sqrt(1 - b * b); g[i * 3] = Math.cos(a) * q; g[i * 3 + 1] = Math.sin(a) * q; g[i * 3 + 2] = b; }
+    var n = 0;
+    for (var z = 0; z < N; z++){ var cz = Math.floor(z / passo), fz = (z + 0.5) / passo - cz, wz = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
+      for (var y = 0; y < N; y++){ var cy = Math.floor(y / passo), fy = (y + 0.5) / passo - cy, wy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+        for (var x = 0; x < N; x++, n++){ var cx = Math.floor(x / passo), fx = (x + 0.5) / passo - cx, wx = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = 0;
+          for (var k = 0; k < 8; k++){
+            var ix = k & 1, iy = k >> 1 & 1, iz = k >> 2, j = (((cz + iz) % C * C + (cy + iy) % C) * C + (cx + ix) % C) * 3;
+            v += (g[j] * (fx - ix) + g[j + 1] * (fy - iy) + g[j + 2] * (fz - iz)) * (ix ? wx : 1 - wx) * (iy ? wy : 1 - wy) * (iz ? wz : 1 - wz);
+          }
+          h[n] += v * o[1]; } } }
+  });
+  for (var m = 0; m < h.length; m++) h[m] = 0.5 + h[m] * 1.05;
+  return daAltezza(h, 9);
+}
+function faCelle(){
+  var N = LATO, C = 8, passo = N / C, h = new Float32Array(N * N * N), cr = new Float32Array(N * N * N), caso = seme(97), p = new Float32Array(C * C * C * 3), i;
+  for (i = 0; i < p.length; i++) p[i] = 0.12 + 0.76 * caso();
+  for (var z = 0, n = 0; z < N; z++) for (var y = 0; y < N; y++) for (var x = 0; x < N; x++, n++){
+    var px = (x + 0.5) / passo, py = (y + 0.5) / passo, pz = (z + 0.5) / passo, cx = Math.floor(px), cy = Math.floor(py), cz = Math.floor(pz), d1 = 9, d2 = 9;
+    for (var a = -1; a < 2; a++) for (var b = -1; b < 2; b++) for (var c = -1; c < 2; c++){
+      var j = (((cz + a + C) % C * C + (cy + b + C) % C) * C + (cx + c + C) % C) * 3;
+      var dx = cx + c + p[j] - px, dy = cy + b + p[j + 1] - py, dz = cz + a + p[j + 2] - pz, d = dx * dx + dy * dy + dz * dz;
+      if (d < d1){ d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+    d1 = Math.sqrt(d1); d2 = Math.sqrt(d2);
+    cr[n] = clamp01((d2 - d1) * 1.25); var t = clamp01((d2 - d1) * 1.6); h[n] = Math.sqrt(t * (2 - t));   // cupola: ripida alla crepa, piana in cima
+  }
+  return daAltezza(h, 2.2, cr);
+}
+var GRANA = SUOLO ? faGrana() : null, CELLE = SUOLO ? faCelle() : null;
+/* rumore per fumo e fiamme: la texture 3D dove c'è, altrimenti un rumore calcolato */
+var DEF_GRANA = SUOLO ? { GRANA3D: '' } : {};
+var GLSL_GRANA = [
+  '#ifdef GRANA3D',
+  'uniform highp sampler3D tGrana; vec4 grana(vec3 p){ return texture(tGrana, p); }',
+  '#else',
+  'float hs(vec3 p){ return fract(sin(dot(mod(p, 8.0), vec3(127.1, 311.7, 74.7))) * 43758.5453); }',
+  'float r3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
+  '  return mix(mix(mix(hs(i), hs(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hs(i + vec3(0.0, 1.0, 0.0)), hs(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),',
+  '    mix(mix(hs(i + vec3(0.0, 0.0, 1.0)), hs(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hs(i + vec3(0.0, 1.0, 1.0)), hs(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z); }',
+  'vec4 grana(vec3 p){ float a = r3(p * 8.0); return vec4(a, r3(p * 8.0 + 3.7), 1.0 - a, 0.25 + 0.5 * a); }',
+  '#endif'
+].join('\n');
+CORPI.forEach(function(c){ if (!SUOLO) return; var u = c.mat.uniforms; u.tGrana.value = GRANA; u.tCelle.value = CELLE; u.uDetR.value = c.r; });
+
+/* colore del suolo in un punto (luce lineare): la polvere e il fumo che si alzano prendono il colore vero di dove si è.
+   Per ogni mondo una copia piccola della sua texture, letta una volta sola */
+function leggiMappa(tex){
+  try {
+    var cv = document.createElement('canvas'); cv.width = 128; cv.height = 64; var x = cv.getContext('2d', { willReadFrequently: true });
+    x.drawImage(tex.image, 0, 0, 128, 64); return x.getImageData(0, 0, 128, 64).data;
+  } catch (e){ return null; }
+}
+var qSuolo = new Q4(), nSuolo = new V3();
+function coloreSuolo(c, n, out){
+  if (c.mappa === undefined){ c.mappa = leggiMappa(c.mat.uniforms.tColore.value); c.mare = c.id === 'studio' ? leggiMappa(c.mat.uniforms.tMare.value) : null; }
+  if (!c.mappa) return out.copy(c.risp).multiplyScalar(0.4);
+  (c.m ? c.m.sfera : NEMESI.sfera).getWorldQuaternion(qSuolo); nSuolo.copy(n).applyQuaternion(qSuolo.invert());
+  var u = frac(Math.atan2(nSuolo.z, -nSuolo.x) / (2 * Math.PI)), v = Math.acos(clamp(nSuolo.y, -1, 1)) / Math.PI;
+  var i = (Math.min(63, Math.floor(v * 64)) * 128 + Math.min(127, Math.floor(u * 128))) * 4, d = c.mappa, k = c.mat.uniforms.uAlb.value;
+  out.set(Math.pow(d[i] / 255, 2.2) * k, Math.pow(d[i + 1] / 255, 2.2) * k, Math.pow(d[i + 2] / 255, 2.2) * k);
+  if (c.mare && c.mare[i] > 128) return out.set(0.62, 0.74, 0.84);   // sul mare: spruzzi
+  if (c.id === 'contatti') return out.lerp(tmp5.set(0.8, 0.9, 0.95), 0.6);   // neve
+  /* la polvere fine è più chiara e meno satura del suolo da cui viene */
+  var l = out.x * 0.3 + out.y * 0.59 + out.z * 0.11;
+  out.lerp(tmp5.set(l, l, l), 0.25).multiplyScalar(1.35); l *= 1.35;
+  if (l < 0.11) out.addScalar(0.11 - l);
+  return out;
+}
+
 /* ════════════════════════════ il modello (pilota.bin) ════════════════════════════ */
 function leggiModello(buf){
   var dv = new DataView(buf), o = 24, i, k;
@@ -214,72 +309,69 @@ var uPil = {
 };
 var matPil = new THREE.ShaderMaterial({ uniforms: uPil, vertexShader: VS_PIL, fragmentShader: FS_PIL, extensions: { derivatives: true } });
 
-/* fiamma dei propulsori (dalla 3.92): un fuso di luce fatto al tornio che esce dall'ugello. Dalla 4.39 tutta rossa come un razzo
-   al decollo: anima rosso arancio vivo vicino alla bocca, poi rosso pieno che si scurisce verso la coda; diamanti d'urto fermi lungo l'asse (più netti a piena
-   spinta), turbolenza che scorre via dall'ugello e strappa la coda, tremolio veloce. All'accensione si gonfia e si accende di colpo
-   (uAcc); la coda resta indietro quando il pilota si muove (uPiega, nel riferimento dell'ugello). */
-var GEO_FIAMMA = (function(){
-  var seg = 16, fette = 24, pos = [], idx = [];
-  for (var i = 0; i <= fette; i++){
-    var v = Math.pow(i / fette, 1.3), r = Math.pow(1 - v, 0.55) * (0.76 + 0.24 * Math.sin(Math.min(v * 5, 1) * Math.PI * 0.5));
-    for (var j = 0; j <= seg; j++){ var a = j / seg * Math.PI * 2; pos.push(Math.cos(a) * r, v, Math.sin(a) * r); }
-  }
-  for (i = 0; i < fette; i++) for (var k = 0; k < seg; k++){ var a0 = i * (seg + 1) + k, b0 = a0 + seg + 1; idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); }
-  var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
-})();
+/* fiamma dei propulsori (dalla 3.92; dalla 4.96 con un volume vero). Dentro un cilindro che parte dall'ugello lo shader segue lo sguardo a piccoli
+   passi e somma il gas che incontra: gola stretta e chiara, pancia piena, coda che si sfrangia e si spegne. Resta rossa come un
+   razzo al decollo (dalla 4.39), con i diamanti d'urto fermi lungo l'asse a piena spinta. All'accensione si gonfia (uAcc); la coda resta
+   indietro quando il pilota si muove (uPiega, nel riferimento dell'ugello). uLen, uRad = lunghezza e raggio del cilindro, uOcc = la
+   camera vista dall'ugello */
+var GEO_FIAMMA = (function(){ var g = new THREE.CylinderGeometry(1, 1, 1, 20, 12, false); g.translate(0, 0.5, 0); return g; })();
 var VS_FIAMMA = [
-  'uniform float uLen; uniform float uRad; uniform float uTempo; uniform float uSeme; uniform float uK; uniform vec3 uPiega; uniform float uAcc;',
-  'varying float vT; varying vec3 vN; varying vec3 vV; varying vec2 vC;',
-  'void main(){',
-  '  vec3 p = position; float t = p.y;',
-  '  float w = 1.0 + 0.1 * sin(uTempo * 43.0 + t * 11.0 + uSeme) + 0.07 * sin(uTempo * 71.0 - t * 17.0 + uSeme * 2.0);',
-  '  p.xz *= uRad * w * (0.55 + 0.45 * uK) * (1.0 + uAcc * 0.55);',
-  '  p.y *= uLen;',
-  '  p += uPiega * t * t;',
-  '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
-  '  vN = normalize(normalMatrix * normalize(vec3(position.x, 0.25, position.z) + 1e-5)); vV = normalize(-mv.xyz); vT = t;',
-  '  vC = position.xz / max(length(position.xz), 1e-4);',   // intorno all'asse (niente atan: in punta x = z = 0)
-  '  gl_Position = projectionMatrix * mv;',
-  '}'
+  'uniform float uLen; uniform float uRad; uniform vec3 uPiega; varying vec3 vQ;',
+  'void main(){ vec3 p = position; vQ = p; float t = p.y; p.xz *= uRad; p.y *= uLen; p += uPiega * t * t;',
+  '  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }'
 ].join('\n');
 var FS_FIAMMA = [
-  'uniform float uK; uniform float uTempo; uniform float uSeme; uniform vec3 uCol; uniform vec3 uCoda; uniform vec3 uGola; uniform float uNucleo; uniform float uForza; uniform float uAcc;',
-  'varying float vT; varying vec3 vN; varying vec3 vV; varying vec2 vC;',
-  'float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
-  'float rum(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
-  '  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }',
+  GLSL_GRANA,
+  'uniform float uLen; uniform float uRad; uniform vec3 uPiega; uniform vec3 uOcc; uniform float uK; uniform float uTempo; uniform float uSeme; uniform float uAcc; uniform vec3 uCol; uniform vec3 uCoda; uniform vec3 uGola;',
+  'varying vec3 vQ;',
   'void main(){',
-  '  float bordo = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);',
-  '  float lungo = pow(1.0 - vT, 1.35) * smoothstep(0.0, 0.035, vT);',
-  '  float n = rum(vec2(vT * 7.0 - uTempo * 13.0 + vC.x * 1.4, vC.y * 1.4 + uSeme)) * 0.6 + rum(vec2(vT * 16.0 - uTempo * 25.0 + vC.y * 2.6, vC.x * 2.6 - uSeme)) * 0.4;',
-  '  float strappi = mix(1.0, 0.4 + 0.95 * n, smoothstep(0.12, 0.7, vT));',
-  '  float diam = 1.0 + 0.6 * pow(0.5 + 0.5 * cos(vT * 34.0 + 0.8), 6.0) * (1.0 - smoothstep(0.08, 0.5, vT)) * uK;',
-  '  float tremo = 0.86 + 0.14 * sin(uTempo * 97.0 + vT * 21.0 + uSeme * 3.0);',
-  '  vec3 c = mix(uGola, uCol, smoothstep(0.0, uNucleo, vT));',
-  '  c = mix(c, uCoda, smoothstep(uNucleo, 1.0, vT));',
-  '  gl_FragColor = vec4(c * bordo * lungo * strappi * diam * tremo * uK * uForza * (1.0 + uAcc * 1.6), 1.0);',
+  /* direzione dello sguardo nello spazio dritto del cilindro (tolta la piega della coda) */
+  '  float t0 = vQ.y; vec3 p = vec3(vQ.x * uRad, t0 * uLen, vQ.z * uRad) + uPiega * t0 * t0; vec3 d = normalize(p - uOcc);',
+  '  float dt = d.y / (uLen + uPiega.y * 2.0 * t0); vec3 g = vec3((d.xz - uPiega.xz * 2.0 * t0 * dt) / uRad, dt).xzy;',
+  '  float a = max(dot(g.xz, g.xz), 1e-6), b = dot(vQ.xz, g.xz), c = dot(vQ.xz, vQ.xz) - 1.0;',
+  '  float s = (-b + sqrt(max(b * b - a * c, 0.0))) / a;',
+  '  s = min(s, ((g.y > 0.0 ? 1.0 : 0.0) - t0) / (abs(g.y) < 1e-5 ? 1e-5 : g.y)); if (s <= 0.0) discard;',
+  '  float giro = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));',
+  '  float ds = s / 14.0, passo = ds / uRad; vec3 somma = vec3(0.0);',
+  '  for (int i = 0; i < 14; i++){',
+  '    vec3 q = vQ + g * ds * (float(i) + giro); float t = clamp(q.y, 0.0, 1.0);',
+  '    vec4 n = grana(vec3(q.x * 0.30 + uSeme, t * 0.55 - uTempo * 1.9, q.z * 0.30));',
+  '    vec2 r2 = q.xz + (n.xz - 0.5) * 1.2 * t * (0.3 + t); float r = length(r2);',
+  '    float w = mix(0.22, 0.44, smoothstep(0.0, 0.25, t)) * (1.0 - 0.62 * smoothstep(0.3, 1.0, t)) * (1.0 + uAcc * 0.5);',
+  '    float corpo = exp(-r * r / (w * w)), alone = exp(-r * r / (w * w * 4.5)) * 0.10 * (1.0 - smoothstep(0.7, 1.0, length(q.xz)));',
+  '    float lungo = pow(1.0 - t, 1.15) * smoothstep(0.0, 0.03, t);',
+  '    float strappi = mix(1.0, smoothstep(0.24, 0.66, n.a + (0.5 - t) * 0.26) * 1.4, smoothstep(0.12, 0.65, t));',
+  '    float cuore = exp(-r * r / (w * w * 0.16)) * (1.0 - smoothstep(0.15, 0.62, t));',
+  '    float diam = 0.75 + 1.5 * pow(0.5 + 0.5 * cos(t * 40.0 + 0.8), 5.0) * uK;',
+  '    vec3 col = mix(uCoda, uCol, smoothstep(0.02, 0.55, corpo * (1.15 - t)));',
+  '    somma += (col * corpo * strappi + uCoda * alone * 2.0 + uGola * cuore * diam * 1.6) * lungo;',
+  '  }',
+  '  somma *= passo * uRad * 5.2 * (0.9 + 0.1 * sin(uTempo * 83.0 + uSeme * 30.0)) * uK * (1.0 + uAcc * 1.3);',
+  '  gl_FragColor = vec4(somma, 1.0);',
   '}'
 ].join('\n');
-var CODA_FIAMMA = new V3(0.5, 0.015, 0.008), GOLA_FIAMMA = new V3(1.0, 0.24, 0.05);
-function fiamma(nucleo){
-  var u = { uLen: U(0.5), uRad: U(0.04), uTempo: U(0), uSeme: U(Math.random() * 10), uK: U(0), uCol: U(FUOCO.clone().multiplyScalar(nucleo ? 1.6 : 1.25)), uGola: U(GOLA_FIAMMA.clone().multiplyScalar(nucleo ? 1.9 : 1.3)),
-    uCoda: U(CODA_FIAMMA.clone().multiplyScalar(nucleo ? 1.1 : 0.85)), uNucleo: U(nucleo ? 0.62 : 0.26), uForza: U(nucleo ? 2.8 : 2.0), uPiega: U(new V3()), uAcc: U(0) };
-  var m = new THREE.Mesh(GEO_FIAMMA, new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS_FIAMMA, fragmentShader: FS_FIAMMA,
-    blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide }));
+var CODA_FIAMMA = new V3(0.62, 0.022, 0.010), GOLA_FIAMMA = new V3(1.0, 0.30, 0.07);
+function fiamma(){
+  var u = { uLen: U(0.5), uRad: U(0.04), uTempo: U(0), uSeme: U(Math.random()), uK: U(0), uCol: U(FUOCO.clone().multiplyScalar(1.9)), uGola: U(GOLA_FIAMMA.clone().multiplyScalar(3.2)),
+    uCoda: U(CODA_FIAMMA.clone().multiplyScalar(1.1)), uPiega: U(new V3()), uAcc: U(0), uOcc: U(new V3()), tGrana: U(GRANA) };
+  var m = new THREE.Mesh(GEO_FIAMMA, new THREE.ShaderMaterial({ defines: DEF_GRANA, uniforms: u, vertexShader: VS_FIAMMA, fragmentShader: FS_FIAMMA,
+    blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  var inv = new THREE.Matrix4();
+  m.onBeforeRender = function(r, sc, cam){ u.uOcc.value.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(inv.copy(m.matrixWorld).invert()); };
   m.renderOrder = 8; m.frustumCulled = false; m.u = u; return m;
 }
 
 /* il pilota: radice (posizione e orientamento del corpo) → scala (metri del modello → scena) → bacino → le altre parti nei loro giunti */
 var PIL = { root: new THREE.Group(), scala: new THREE.Group(), parti: {}, prop: [], pronto: false };
 PIL.root.add(PIL.scala); PIL.root.visible = false; scene.add(PIL.root);
-var S = 1;
+var S = 1, STRATO_OMBRA = 3, CORPO_PIL = [];
 function costruisci(mod){
   S = HP / mod.alt;
   PIL.scala.scale.setScalar(S);
   var gruppi = [];
   mod.parti.forEach(function(p, i){
     var g = new THREE.Group(); g.name = p.nome;
-    var mesh = new THREE.Mesh(p.geo, matPil); mesh.frustumCulled = false; g.add(mesh);
+    var mesh = new THREE.Mesh(p.geo, matPil); mesh.frustumCulled = false; mesh.layers.enable(STRATO_OMBRA); g.add(mesh); CORPO_PIL.push(mesh);
     if (p.gen < 0) PIL.scala.add(g);
     else { var pg = mod.parti[p.gen]; g.position.set(p.perno[0] - pg.perno[0], p.perno[1] - pg.perno[1], p.perno[2] - pg.perno[2]); gruppi[p.gen].add(g); }
     gruppi[i] = g; PIL.parti[p.nome] = g;
@@ -297,9 +389,9 @@ function costruisci(mod){
     var nodo = new THREE.Object3D(); nodo.position.fromArray(pt.p);
     nodo.quaternion.setFromUnitVectors(ALTO, new V3().fromArray(pt.d).normalize());
     gruppi[pt.parte].add(nodo);
-    var sole = pt.nome.indexOf('suola') === 0, est = fiamma(false), nuc = fiamma(true);
-    nodo.add(est); nodo.add(nuc);
-    PIL.prop.push({ nome: pt.nome, nodo: nodo, est: est, nuc: nuc, sole: sole, len: sole ? 0.82 : 0.62, rad: sole ? 0.042 : 0.027, k: 0, lento: 0, acc: 0, w: new V3(), dir: new V3() });
+    var sole = pt.nome.indexOf('suola') === 0, est = fiamma();
+    nodo.add(est);
+    PIL.prop.push({ nome: pt.nome, nodo: nodo, est: est, sole: sole, len: sole ? 0.82 : 0.62, rad: sole ? 0.042 : 0.027, k: 0, lento: 0, acc: 0, w: new V3(), dir: new V3() });
   });
   PIL.pronto = true;
 }
@@ -312,16 +404,20 @@ var PT = { p: new Float32Array(NP * 3), v: new Float32Array(NP * 3), vita: new F
 var geoP = new THREE.InstancedBufferGeometry();
 geoP.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
 geoP.setIndex([0, 1, 2, 0, 2, 3]);
-var aP = new THREE.InstancedBufferAttribute(new Float32Array(NP * 3), 3), aC = new THREE.InstancedBufferAttribute(new Float32Array(NP * 4), 4), aS = new THREE.InstancedBufferAttribute(new Float32Array(NP), 1);
-[aP, aC, aS].forEach(function(a){ a.setUsage(THREE.DynamicDrawUsage); });
-geoP.setAttribute('aP', aP); geoP.setAttribute('aC', aC); geoP.setAttribute('aS', aS); geoP.instanceCount = NP;
+var aP = new THREE.InstancedBufferAttribute(new Float32Array(NP * 3), 3), aC = new THREE.InstancedBufferAttribute(new Float32Array(NP * 4), 4), aS = new THREE.InstancedBufferAttribute(new Float32Array(NP), 1), aV = new THREE.InstancedBufferAttribute(new Float32Array(NP * 3), 3);
+[aP, aC, aS, aV].forEach(function(a){ a.setUsage(THREE.DynamicDrawUsage); });
+geoP.setAttribute('aP', aP); geoP.setAttribute('aC', aC); geoP.setAttribute('aS', aS); geoP.setAttribute('aV', aV); geoP.instanceCount = NP;
 var particelle = new THREE.Mesh(geoP, new THREE.ShaderMaterial({
   vertexShader: [
-    'attribute vec3 aP; attribute vec4 aC; attribute float aS; varying vec2 vQ; varying vec4 vC;',
-    'void main(){ vQ = position.xy; vC = aC; vec4 mv = viewMatrix * vec4(aP, 1.0); vC.a *= smoothstep(0.04, 0.2, -mv.z); mv.xy += position.xy * aS; gl_Position = projectionMatrix * mv;',
+    'attribute vec3 aP; attribute vec4 aC; attribute float aS; attribute vec3 aV; varying vec2 vQ; varying vec4 vC;',
+    /* aV = strada fatta in un attimo (dalla 4.96): le scintille veloci si allungano lungo il loro moto invece di sembrare palline */
+    'void main(){ vQ = position.xy; vC = aC; vec4 mv = viewMatrix * vec4(aP, 1.0); vC.a *= smoothstep(0.04, 0.2, -mv.z);',
+    '  vec2 v = mat3(viewMatrix)[0].xy * aV.x + mat3(viewMatrix)[1].xy * aV.y + mat3(viewMatrix)[2].xy * aV.z; float l = length(v);',
+    '  vec2 dir = l > 1e-6 ? v / l : vec2(0.0, 1.0); mv.xy += dir * position.y * (aS + l) + vec2(dir.y, -dir.x) * position.x * aS; gl_Position = projectionMatrix * mv;',
     '  if (aS < 1e-6) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }'
   ].join('\n'),
-  fragmentShader: 'varying vec2 vQ; varying vec4 vC; void main(){ float r = dot(vQ, vQ); if (r > 1.0) discard; float a = exp(-r * 4.0) - 0.0183; gl_FragColor = vec4(vC.rgb * vC.a * a, 1.0); }',
+  /* gli aloni degli ugelli hanno la forza col segno meno: centro piccolo e acceso e sfumatura lunga, come una luce vista da vicino */
+  fragmentShader: 'varying vec2 vQ; varying vec4 vC; void main(){ float r = dot(vQ, vQ); if (r > 1.0) discard; float b = 1.0 - r, a = vC.a < 0.0 ? b * b * b / (1.0 + 30.0 * r) : b * b * b * b; gl_FragColor = vec4(vC.rgb * abs(vC.a) * a, 1.0); }',
   blending: THREE.AdditiveBlending, depthWrite: false, transparent: true
 }));
 particelle.frustumCulled = false; particelle.renderOrder = 9; particelle.visible = false; scene.add(particelle);
@@ -341,7 +437,7 @@ function scintille(p, col, n, vel, vita, grand){
   }
 }
 function aggiornaParticelle(dt){
-  var P_ = PT.p, V_ = PT.v, Pa = aP.array, Ca = aC.array, Sa = aS.array;
+  var P_ = PT.p, V_ = PT.v, Pa = aP.array, Ca = aC.array, Sa = aS.array, Va = aV.array;
   for (var i = NA; i < NP; i++){
     if (PT.vita[i] <= 0){ Sa[i] = 0; continue; }
     PT.vita[i] -= dt;
@@ -365,11 +461,121 @@ function aggiornaParticelle(dt){
       }
     }
     Pa[i3] = P_[i3]; Pa[i3 + 1] = P_[i3 + 1]; Pa[i3 + 2] = P_[i3 + 2];
+    /* moto visto dalla camera, che segue il pilota */
+    Va[i3] = (V_[i3] - VEL.x) * 0.007; Va[i3 + 1] = (V_[i3 + 1] - VEL.y) * 0.007; Va[i3 + 2] = (V_[i3 + 2] - VEL.z) * 0.007;
     var f = (1 - k) * (1 - k) * PT.a[i];
     Ca[i * 4] = PT.c[i3]; Ca[i * 4 + 1] = PT.c[i3 + 1]; Ca[i * 4 + 2] = PT.c[i3 + 2]; Ca[i * 4 + 3] = f;
     Sa[i] = mix(PT.s0[i], PT.s1[i], k);
   }
-  aP.needsUpdate = true; aC.needsUpdate = true; aS.needsUpdate = true;
+  aP.needsUpdate = true; aC.needsUpdate = true; aS.needsUpdate = true; aV.needsUpdate = true;
+}
+
+/* ════════════════════════════ polvere e fumo (dalla 4.96) ════════════════════════════
+   sbuffi irregolari che coprono quello che c'è dietro (prima erano dischi di luce): la forma viene dal rumore 3D e cambia mentre lo sbuffo si allarga,
+   il sole ne illumina un lato, l'altro resta in ombra, i propulsori li accendono di rosso da vicino. Colore del suolo da
+   coloreSuolo(). Vicino al suolo sfumano (niente taglio netto dove il quadratino entra nel terreno). Si disegnano dal più
+   lontano al più vicino */
+var NFU = MOBILE ? 90 : 240;
+var FU = { n: 0, p: new Float32Array(NFU * 3), v: new Float32Array(NFU * 3), vita: new Float32Array(NFU), max: new Float32Array(NFU), s0: new Float32Array(NFU), s1: new Float32Array(NFU),
+  c: new Float32Array(NFU * 3), a: new Float32Array(NFU), attr: new Float32Array(NFU), sem: new Float32Array(NFU), z: new Float32Array(NFU), prossima: 0, ordine: [] };
+var geoF = new THREE.InstancedBufferGeometry();
+geoF.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geoF.setIndex([0, 1, 2, 0, 2, 3]);
+var fP = new THREE.InstancedBufferAttribute(new Float32Array(NFU * 4), 4), fC = new THREE.InstancedBufferAttribute(new Float32Array(NFU * 4), 4), fD = new THREE.InstancedBufferAttribute(new Float32Array(NFU * 2), 2);
+[fP, fC, fD].forEach(function(a){ a.setUsage(THREE.DynamicDrawUsage); });
+geoF.setAttribute('aP', fP); geoF.setAttribute('aC', fC); geoF.setAttribute('aD', fD); geoF.instanceCount = 0;
+var uFumo = { tGrana: U(GRANA), uSole: U(SOLE), uSoleCol: U(api.SOLE_COL), uSoleVis: U(1), uAmb: U(new V3(0.05, 0.055, 0.065)), uSuolo: U(new THREE.Vector4(0, 0, 0, -1)), uFuoco: U(FUOCO), uGetto: U(new THREE.Vector4()) };
+var fumo = new THREE.Mesh(geoF, new THREE.ShaderMaterial({
+  defines: DEF_GRANA, uniforms: uFumo,
+  vertexShader: [
+    'attribute vec4 aP; attribute vec4 aC; attribute vec2 aD; varying vec2 vQ; varying vec4 vC; varying vec3 vPw; varying vec3 vX; varying vec3 vY; varying vec3 vD;',
+    'void main(){ vQ = position.xy; vC = aC; float g = aD.x * 40.0 + aD.y * (aD.x - 0.5) * 1.6, c = cos(g), s = sin(g);',
+    '  vec3 rx = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), ry = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);',
+    '  vX = rx * c + ry * s; vY = ry * c - rx * s; vPw = aP.xyz + (vX * position.x + vY * position.y) * aP.w; vD = vec3(aD, aP.w);',
+    '  vec4 mv = viewMatrix * vec4(vPw, 1.0); vC.a *= smoothstep(0.03, 0.12, -mv.z); gl_Position = projectionMatrix * mv; }'
+  ].join('\n'),
+  fragmentShader: [
+    GLSL_GRANA,
+    'uniform vec3 uSole; uniform vec3 uSoleCol; uniform float uSoleVis; uniform vec3 uAmb; uniform vec4 uSuolo; uniform vec3 uFuoco; uniform vec4 uGetto;',
+    'varying vec2 vQ; varying vec4 vC; varying vec3 vPw; varying vec3 vX; varying vec3 vY; varying vec3 vD;',
+    'void main(){',
+    '  float r2 = dot(vQ, vQ); if (r2 > 1.0) discard;',
+    '  vec4 n1 = grana(vec3(vQ * 0.17 + vD.x * 7.0, vD.x * 13.0 + vD.y * 0.10)), n2 = grana(vec3(vQ * 0.46 - vD.x * 5.0, vD.x * 3.0 - vD.y * 0.16));',
+    '  float r = sqrt(r2), n = n1.a * 0.65 + n2.a * 0.35;',
+    '  float den = smoothstep(0.02, 0.62, (1.0 - r) * 1.15 + (n - 0.5) * 2.3 - vD.y * 0.22) * (1.0 - smoothstep(0.72, 1.0, r));',
+    '  float a = den * vC.a;',
+    '  if (uSuolo.w > 0.0){ float h = length(vPw - uSuolo.xyz) - uSuolo.w; a *= smoothstep(0.0, vD.z * 0.55, h); }',
+    '  if (a < 0.003) discard;',
+    '  vec3 V = normalize(cameraPosition - vPw);',
+    '  vec3 N = normalize(vX * (vQ.x + (n1.x - 0.5) * 1.5 + (n2.x - 0.5) * 0.8) + vY * (vQ.y + (n1.y - 0.5) * 1.5 + (n2.y - 0.5) * 0.8) + V * sqrt(max(1.0 - r2, 0.04)));',
+    '  float l = clamp(dot(N, uSole) * 0.62 + 0.38, 0.0, 1.0); l = l * l * (1.0 - 0.35 * den);',
+    '  float contro = pow(max(dot(-V, uSole), 0.0), 6.0) * (1.0 - den) * 1.6;',   // controluce: il bordo sottile si accende
+    '  vec3 dg = uGetto.xyz - vPw; float g2 = dot(dg, dg);',
+    '  vec3 luce = uSoleCol * uSoleVis * (l * 1.15 + contro) + uAmb + uFuoco * uGetto.w * (0.45 + 0.55 * max(dot(N, dg * inversesqrt(g2 + 1e-8)), 0.0)) / (1.0 + g2 * 1800.0);',
+    '  gl_FragColor = vec4(vC.rgb * luce * a, a);',
+    '}'
+  ].join('\n'),
+  blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false, transparent: true
+}));
+fumo.frustumCulled = false; fumo.renderOrder = 7; fumo.visible = false; scene.add(fumo);
+function sbuffo(px, py, pz, vx, vy, vz, vita, s0, s1, col, chiaro, a, attr){
+  var i = FU.prossima; FU.prossima = (i + 1) % NFU; var i3 = i * 3;
+  FU.p[i3] = px; FU.p[i3 + 1] = py; FU.p[i3 + 2] = pz; FU.v[i3] = vx; FU.v[i3 + 1] = vy; FU.v[i3 + 2] = vz;
+  FU.vita[i] = FU.max[i] = vita; FU.s0[i] = s0; FU.s1[i] = s1; FU.c[i3] = col.x * chiaro; FU.c[i3 + 1] = col.y * chiaro; FU.c[i3 + 2] = col.z * chiaro;
+  FU.a[i] = a; FU.attr[i] = attr; FU.sem[i] = Math.random();
+}
+function piuLontano(a, b){ return FU.z[b] - FU.z[a]; }
+function aggiornaFumo(dt, c){
+  var O = FU.ordine, i, i3; O.length = 0;
+  var suolo = c ? suoloDi(c, tmp.copy(P).sub(c.c).normalize()) : 0;
+  if (c) uFumo.uSuolo.value.set(c.c.x, c.c.y, c.c.z, c.rotto ? -1 : suolo); else uFumo.uSuolo.value.w = -1;
+  for (i = 0; i < NFU; i++){
+    if (FU.vita[i] <= 0) continue;
+    FU.vita[i] -= dt; if (FU.vita[i] <= 0) continue;
+    i3 = i * 3; var at = Math.exp(-FU.attr[i] * dt);
+    FU.v[i3] *= at; FU.v[i3 + 1] *= at; FU.v[i3 + 2] *= at;
+    FU.p[i3] += FU.v[i3] * dt; FU.p[i3 + 1] += FU.v[i3 + 1] * dt; FU.p[i3 + 2] += FU.v[i3 + 2] * dt;
+    /* resta sopra il suolo e segue la curva del mondo */
+    if (c && !c.rotto){
+      tmp.set(FU.p[i3] - c.c.x, FU.p[i3 + 1] - c.c.y, FU.p[i3 + 2] - c.c.z); var l = tmp.length() || 1;
+      if (l < c.r * 1.5){ tmp.multiplyScalar(1 / l); var min = suoloDi(c, tmp) + mix(FU.s0[i], FU.s1[i], 1 - FU.vita[i] / FU.max[i]) * 0.3;
+        if (l < min){ FU.p[i3] = c.c.x + tmp.x * min; FU.p[i3 + 1] = c.c.y + tmp.y * min; FU.p[i3 + 2] = c.c.z + tmp.z * min; } }
+    }
+    FU.z[i] = tmp.set(FU.p[i3], FU.p[i3 + 1], FU.p[i3 + 2]).distanceToSquared(camera.position); O.push(i);
+  }
+  O.sort(piuLontano);
+  for (var j = 0; j < O.length; j++){
+    i = O[j]; i3 = i * 3; var k = 1 - FU.vita[i] / FU.max[i], j4 = j * 4;
+    fP.array[j4] = FU.p[i3]; fP.array[j4 + 1] = FU.p[i3 + 1]; fP.array[j4 + 2] = FU.p[i3 + 2]; fP.array[j4 + 3] = mix(FU.s0[i], FU.s1[i], 1 - (1 - k) * (1 - k));
+    fC.array[j4] = FU.c[i3]; fC.array[j4 + 1] = FU.c[i3 + 1]; fC.array[j4 + 2] = FU.c[i3 + 2]; fC.array[j4 + 3] = FU.a[i] * ss(0, 0.08, k) * Math.pow(1 - k, 1.4) * uPil.uLuce.value;
+    fD.array[j * 2] = FU.sem[i]; fD.array[j * 2 + 1] = k * 4;
+  }
+  geoF.instanceCount = O.length; fumo.visible = O.length > 0 && PIL.root.visible;
+  if (O.length){ fP.needsUpdate = true; fC.needsUpdate = true; fD.needsUpdate = true; }
+  uFumo.uSoleVis.value = uPil.uSoleVis.value;
+}
+function svuotaFumo(){ for (var i = 0; i < NFU; i++) FU.vita[i] = 0; geoF.instanceCount = 0; fumo.visible = false; }
+
+/* ════════════════════════════ ombra con la forma del pilota (dalla 4.96) ════════════════════════════
+   il pilota visto dal sole, disegnato in un quadratino di 512 pixel (profondità e sagoma): lo shader dei mondi ci guarda dentro
+   e toglie il sole dove il corpo lo copre. Si rifà a ogni fotogramma, solo vicino a un mondo e col sole che arriva */
+var OMB_LATO = 0.12, rtOmb = null, camOmb = null, matOmb = null, coloreVia = new THREE.Color();
+if (SUOLO){
+  rtOmb = new THREE.WebGLRenderTarget(512, 512, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, type: THREE.UnsignedByteType, depthBuffer: true, stencilBuffer: false });
+  camOmb = new THREE.OrthographicCamera(-OMB_LATO / 2, OMB_LATO / 2, OMB_LATO / 2, -OMB_LATO / 2, 0, OMB_LATO); camOmb.layers.set(STRATO_OMBRA);
+  matOmb = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying float vZ; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vZ = gl_Position.z * 0.5 + 0.5; }',
+    fragmentShader: 'varying float vZ; void main(){ gl_FragColor = vec4(vZ, 0.0, 0.0, 1.0); }' });
+}
+var omX = new V3(), omY = new V3();
+function ombraPilota(u, forza){
+  u.uSagF.value = forza; if (forza <= 0.001) return;
+  var R = api.renderer, i, alfa = R.getClearAlpha(), prima = R.getRenderTarget(); R.getClearColor(coloreVia);
+  tmp3.copy(P).addScaledVector(SU, HP * 0.5 - PIEDI);
+  camOmb.position.copy(tmp3).addScaledVector(SOLE, OMB_LATO / 2); camOmb.up.copy(Math.abs(SU.dot(SOLE)) > 0.95 ? H : SU); camOmb.lookAt(tmp3); camOmb.updateMatrixWorld();
+  for (i = 0; i < CORPO_PIL.length; i++) CORPO_PIL[i].material = matOmb;
+  R.setClearColor(0x000000, 0); R.setRenderTarget(rtOmb); R.clear(); R.render(PIL.root, camOmb); R.setRenderTarget(prima); R.setClearColor(coloreVia, alfa);
+  for (i = 0; i < CORPO_PIL.length; i++) CORPO_PIL[i].material = matPil;
+  omX.setFromMatrixColumn(camOmb.matrixWorld, 0); omY.setFromMatrixColumn(camOmb.matrixWorld, 1);
+  u.tSag.value = rtOmb.texture; u.uSagO.value.copy(tmp3); u.uSagX.value.copy(omX).multiplyScalar(1 / OMB_LATO); u.uSagY.value.copy(omY).multiplyScalar(1 / OMB_LATO); u.uSagZ.value.copy(SOLE).multiplyScalar(-1 / OMB_LATO);
 }
 function svuotaParticelle(){ for (var i = 0; i < NP; i++){ PT.vita[i] = 0; aS.array[i] = 0; } aS.needsUpdate = true; }
 
@@ -773,12 +979,28 @@ function impatto(v, c, n, eroe){
   onda(c, tmp4, Math.min(1.3, 0.35 + v * 0.7), eroe ? 0.17 : 0.06 + v * 0.06);
   suono('impatto', Math.min(1, v));
 }
-/* polvere che si allarga sul suolo, col colore che il mondo rimanda */
+/* polvere che si allarga a corona sul suolo (dalla 4.96 sbuffi veri, del colore del suolo); sulla lava anche qualche brace */
+var colP = new V3();
 function polvere(c, n, p, quanti, v){
-  var col = c.risp;
+  coloreSuolo(c, n, colP); quanti = Math.round(quanti * (RIDOTTO ? 0.5 : 1));
   for (var i = 0; i < quanti; i++){
-    casuale(1); rv.addScaledVector(n, -rv.dot(n)).normalize().multiplyScalar(0.12 + Math.random() * 0.2 * (0.6 + v)).addScaledVector(n, 0.03 + Math.random() * 0.06);
-    emetti(p.x, p.y, p.z, rv.x, rv.y, rv.z, 0.5 + Math.random() * 0.5, 0.006, 0.02, col.x * 0.5, col.y * 0.5, col.z * 0.5, 0.55, 2.5, -1);
+    var alto = Math.random() < 0.3 ? 1 : 0;
+    casuale(1); rv.addScaledVector(n, -rv.dot(n)).normalize();
+    var gx = p.x + rv.x * 0.012, gy = p.y + rv.y * 0.012, gz = p.z + rv.z * 0.012;
+    rv.multiplyScalar((0.10 + Math.random() * 0.26 * (0.6 + v)) * (alto ? 0.45 : 1)).addScaledVector(n, (0.015 + Math.random() * 0.05) * (alto ? 2 : 1));
+    sbuffo(gx, gy, gz, rv.x, rv.y, rv.z, 0.8 + Math.random() * 0.9, 0.005 + Math.random() * 0.003, 0.02 + Math.random() * 0.022, colP, 1.25 + Math.random() * 0.5, 0.55 + 0.25 * Math.random(), 3.2);
+  }
+  if (c === LAVA) for (i = 0; i < quanti; i++){
+    casuale(1); rv.addScaledVector(n, -rv.dot(n)).normalize().multiplyScalar(0.08 + Math.random() * 0.2).addScaledVector(n, 0.08 + Math.random() * 0.16);
+    emetti(p.x, p.y, p.z, rv.x, rv.y, rv.z, 0.4 + Math.random() * 0.6, 0.0011, 0.0004, 2.6, 0.7, 0.12, 1, 1.6, -1);
+  }
+}
+/* piccolo sbuffo sotto il piede che si posa: appena un velo camminando, di più correndo */
+function sbuffoPasso(c, p, n, cr){
+  coloreSuolo(c, n, colP);
+  for (var i = 0, q = cr > 0.5 ? 3 : 1; i < q; i++){
+    casuale(1); rv.addScaledVector(n, -rv.dot(n)).multiplyScalar(0.02 + 0.03 * cr).addScaledVector(VEL, 0.25).addScaledVector(n, 0.006 + 0.014 * cr);
+    sbuffo(p.x, p.y, p.z, rv.x, rv.y, rv.z, 0.45 + 0.4 * Math.random(), 0.0016, 0.005 + 0.006 * cr, colP, 1.4, 0.2 + 0.24 * cr, 3);
   }
 }
 /* onda di luce sul suolo (la disegna lo shader dei mondi): parte dal punto p e si allarga fino al raggio R */
@@ -966,7 +1188,7 @@ function passi(dt, c, n){
       g.pitch += (pt - g.pitch) * smorza(30, dt);
       if (g.u >= 1){
         g.giu = true; g.anc.copy(g.a); g.dir.copy(g.aDir); g.pos.copy(g.anc); g.fdir.copy(g.dir);
-        if (PIL.root.visible && stato === 'gioco') suono('passo', cr);
+        if (PIL.root.visible && stato === 'gioco'){ suono('passo', cr); sbuffoPasso(c, g.anc, n, cr); }
       }
     } else {
       g.pos.copy(g.anc); g.fdir.copy(g.dir);
@@ -1115,6 +1337,7 @@ function posa(dt){
 }
 
 /* ════════════════════════════ propulsori ════════════════════════════ */
+var FUMO_COL = new V3(0.30, 0.28, 0.27);
 function propulsori(dt){
   var k = comandi(), muove = Math.abs(k.ix) + Math.abs(k.iz) > 0.05, kt = 0;
   if (stato === 'entrata') kt = PROP_ENTRATA.k;
@@ -1126,6 +1349,7 @@ function propulsori(dt){
   spintaK += (kt - spintaK) * smorza(kt > spintaK ? 16 : 6, dt);
   var v = VEL.length(), lung = 1 + turboK * 0.85 + Math.min(1, v / 1.5) * 0.35, t = orologio;
   uPil.uSpinta.value = spintaK;
+  var aria = 1 - ss(0.12, 0.45, vicino().alt);   // fumo solo vicino ai mondi: nello spazio aperto resta la fiamma pulita
   var ci = CORPI.indexOf(vicino().c), nEm = (MOBILE ? 34 : 60) * dt;
   PIL.prop.forEach(function(p, i){
     var frena = FRENO > 0.3 || (AUTO.volo && AUTO.volo.giu);
@@ -1140,31 +1364,33 @@ function propulsori(dt){
     /* la coda resta indietro quando il pilota si muove (vettore nel riferimento dell'ugello, metri del modello) */
     tmp.copy(VEL).multiplyScalar(-0.03 * (1 + turboK * 0.5)); if (tmp.lengthSq() > 0.000625) tmp.setLength(0.025);
     tmp.applyQuaternion(tmpQ2.copy(tmpQ).invert()).multiplyScalar(1 / S); tmp.y *= 0.3;
-    [p.est, p.nuc].forEach(function(f, j){
-      f.visible = kk > 0.01 && PIL.root.visible;
-      f.u.uK.value = kk; f.u.uTempo.value = t; f.u.uLen.value = p.len * lung * (0.3 + 0.7 * kk) * (j ? 0.55 : 1) * (1 + p.acc * 0.35); f.u.uRad.value = p.rad * (j ? 0.5 : 1);
-      f.u.uAcc.value = p.acc; f.u.uPiega.value.copy(tmp).multiplyScalar(j ? 0.55 : 1);
-    });
+    var f = p.est; f.visible = kk > 0.01 && PIL.root.visible;
+    f.u.uK.value = kk; f.u.uTempo.value = t % 1000; f.u.uLen.value = p.len * lung * (0.3 + 0.7 * kk) * (1 + p.acc * 0.35); f.u.uRad.value = p.rad * 2.7 * (0.6 + 0.4 * kk);
+    f.u.uAcc.value = p.acc; f.u.uPiega.value.copy(tmp);
     /* alone dell'ugello (fra le particelle, i primi quattro) */
     var i3 = i * 3, a = aP.array, c = aC.array;
     a[i3] = p.w.x + p.dir.x * 0.004; a[i3 + 1] = p.w.y + p.dir.y * 0.004; a[i3 + 2] = p.w.z + p.dir.z * 0.004;
-    c[i * 4] = 2.0; c[i * 4 + 1] = 0.3; c[i * 4 + 2] = 0.1; c[i * 4 + 3] = PIL.root.visible ? kk * 0.7 : 0;
-    aS.array[i] = (0.0032 + 0.0068 * kk) * (p.sole ? 1.15 : 1) * (1 + p.acc * 0.8);
+    c[i * 4] = 2.0; c[i * 4 + 1] = 0.24; c[i * 4 + 2] = 0.07; c[i * 4 + 3] = PIL.root.visible ? -kk * 0.26 : 0;
+    aS.array[i] = (0.0060 + 0.0150 * kk) * (p.sole ? 1.15 : 1) * (1 + p.acc * 0.8);
     LUCI[i].set(p.w.x + p.dir.x * 0.01, p.w.y + p.dir.y * 0.01, p.w.z + p.dir.z * 0.01, kk * 1.4);
-    /* scarico: granelli rossi che escono dall'ugello e si allargano sul suolo */
+    /* scarico: scintille rosse sottili che escono dall'ugello e, vicino ai mondi, il fumo che resta dietro la fiamma */
     if (PIL.root.visible && kk > 0.05){
-      var quanti = nEm * kk * (p.sole ? 1 : 0.7); quanti = Math.floor(quanti) + (Math.random() < quanti % 1 ? 1 : 0);
+      var quanti = nEm * kk * (p.sole ? 0.55 : 0.35); quanti = Math.floor(quanti) + (Math.random() < quanti % 1 ? 1 : 0);
       for (var q = 0; q < quanti; q++){
-        var vel = (0.3 + 0.45 * kk) * (1 + turboK * 0.6);
-        casuale(0.07 + 0.05 * kk);
+        var vel = (0.35 + 0.55 * kk) * (1 + turboK * 0.6);
+        casuale(0.05 + 0.06 * kk);
         rv.addScaledVector(p.dir, vel).addScaledVector(VEL, 0.55);
-        var f0 = Math.random() * 0.012;
-        emetti(p.w.x + p.dir.x * f0, p.w.y + p.dir.y * f0, p.w.z + p.dir.z * f0, rv.x, rv.y, rv.z, 0.17 + Math.random() * 0.2,
-          0.0024, 0.0052 + 0.003 * kk, 1.5, 0.2 + 0.25 * Math.random(), 0.05, 0.36 * kk, 1.8, ci);
+        var f0 = 0.006 + Math.random() * 0.016;
+        emetti(p.w.x + p.dir.x * f0, p.w.y + p.dir.y * f0, p.w.z + p.dir.z * f0, rv.x, rv.y, rv.z, 0.14 + Math.random() * 0.22,
+          0.0004 + 0.0004 * Math.random(), 0.0002, 2.8, 0.5 + 0.5 * Math.random(), 0.09, 1.1 * kk, 1.8, ci);
+      }
+      if (p.sole && kk > 0.3 && Math.random() < 34 * dt * kk * aria){
+        casuale(0.03); rv.addScaledVector(p.dir, 0.22 * kk).addScaledVector(VEL, 0.35); var f1 = p.len * S * lung * (0.55 + 0.3 * Math.random());
+        sbuffo(p.w.x + p.dir.x * f1, p.w.y + p.dir.y * f1, p.w.z + p.dir.z * f1, rv.x, rv.y, rv.z, 0.7 + Math.random() * 0.7, 0.0035, 0.014 + 0.01 * Math.random(), FUMO_COL, 0.8 + Math.random() * 0.3, 0.13 * aria, 1.6);
       }
     }
   });
-  aP.needsUpdate = true; aC.needsUpdate = true; aS.needsUpdate = true;
+  aP.needsUpdate = true; aC.needsUpdate = true; aS.needsUpdate = true; aV.needsUpdate = true;
 }
 
 /* ════════════════════════════ camera ════════════════════════════ */
@@ -1227,6 +1453,11 @@ function telecamera(dt){
 /* ════════════════════════════ luce, ombra, sole ════════════════════════════ */
 function superficie(){
   CORPI.forEach(function(c){ c.mat.uniforms.uPil.value.w = 0; c.mat.uniforms.uOmbF.value = 0; c.mat.uniforms.uOndaF.value = 0; });
+  if (SUOLO) CORPI.forEach(function(c){
+    /* il suolo si riempie di dettagli scendendo (conta la camera, non il pilota) */
+    var u = c.mat.uniforms; u.uSagF.value = 0; u.uDett.value = c.rotto ? 0 : 1 - ss(0.12, 0.75, camera.position.distanceTo(c.c) - c.r);
+  });
+  uFumo.uGetto.value.w = 0;
   if (!PIL.root.visible) return;
   if (ONDA.c && ONDA.t < ONDA.dur){
     var ko = ONDA.t / ONDA.dur, uo = ONDA.c.mat.uniforms;
@@ -1247,20 +1478,19 @@ function superficie(){
   var h = Math.max(0, P.distanceTo(c.c) - suolo - PIEDI);
   var g = tmp2.copy(c.c).addScaledVector(n, suolo);
   var u = c.mat.uniforms;
-  u.uOmb.value.set(g.x, g.y, g.z, 0.028 + h * 0.14); u.uOmbF.value = 0.62 * (1 - ss(0.0, 0.5, h)) * uPil.uLuce.value;
+  u.uOmb.value.set(g.x, g.y, g.z, 0.028 + h * 0.14); u.uOmbF.value = (SUOLO ? 0.34 : 0.62) * (1 - ss(0.0, SUOLO ? 0.12 : 0.5, h)) * uPil.uLuce.value;
+  if (SUOLO){ u.uOmb.value.w = 0.02 + h * 0.2; ombraPilota(u, 0.92 * (1 - ss(0.25, 0.6, h)) * ss(-0.12, 0.05, n.dot(SOLE)) * uPil.uLuce.value); }   // sotto i piedi resta un velo scuro, l'ombra vera ha la forma del corpo
   /* la luce dei propulsori sul suolo: dalle suole, un poco sotto */
   tmp3.copy(P).addScaledVector(n, -PIEDI - 0.02);
   u.uPil.value.set(tmp3.x, tmp3.y, tmp3.z, spintaK * 1.5 * (1 - ss(0.04, 0.55, h)) * uPil.uLuce.value);
   u.uPilCol.value.copy(FUOCO);   // dalla 4.39 il suolo prende il rosso dei propulsori
-  /* polvere sollevata dal getto vicino al suolo */
-  if (spintaK > 0.3 && h < 0.22 && !terra){
-    var q = (MOBILE ? 16 : 30) * spintaK * (1 - h / 0.22) * 0.016;
-    if (Math.random() < q * 3){
-      casuale(1); rv.addScaledVector(n, -rv.dot(n)).normalize();
-      var gx = g.x + rv.x * 0.02, gy = g.y + rv.y * 0.02, gz = g.z + rv.z * 0.02;
-      rv.multiplyScalar(0.14 + Math.random() * 0.14).addScaledVector(n, 0.02 + Math.random() * 0.03);
-      emetti(gx, gy, gz, rv.x, rv.y, rv.z, 0.6 + Math.random() * 0.5, 0.008, 0.026, c.risp.x * 0.35, c.risp.y * 0.35, c.risp.z * 0.35, 0.5, 1.5, -1);
-    }
+  uFumo.uGetto.value.set(tmp3.x, tmp3.y, tmp3.z, spintaK * 1.6 * uPil.uLuce.value);
+  /* polvere sollevata dal getto vicino al suolo: corre via lungo il terreno e si gonfia */
+  if (spintaK > 0.3 && h < 0.2 && !terra && Math.random() < spintaK * (1 - h / 0.2) * (RIDOTTO ? 0.5 : 1)){
+    coloreSuolo(c, n, colP); casuale(1); rv.addScaledVector(n, -rv.dot(n)).normalize();
+    var gr = 0.010 + h * 0.12, gx = g.x + rv.x * gr, gy = g.y + rv.y * gr, gz = g.z + rv.z * gr;
+    rv.multiplyScalar(0.18 + Math.random() * 0.22).addScaledVector(n, 0.012 + Math.random() * 0.05);
+    sbuffo(gx, gy, gz, rv.x, rv.y, rv.z, 0.9 + Math.random() * 0.8, 0.005, 0.022 + Math.random() * 0.02, colP, 0.85 + Math.random() * 0.3, 0.36 * (1 - h / 0.2), 2.4);
   }
 }
 
@@ -2522,7 +2752,7 @@ function laserVia(){
 var PROP_ENTRATA = { k: 0 }, SU0 = new V3(0, 1, 0);
 function mostraPilota(on){
   PIL.root.visible = on; particelle.visible = on; cristalli.visible = on; colonne.visible = on;
-  if (!on){ svuotaParticelle(); PIL.prop.forEach(function(p){ p.est.visible = p.nuc.visible = false; }); }
+  if (!on){ svuotaParticelle(); svuotaFumo(); PIL.prop.forEach(function(p){ p.est.visible = false; }); }
 }
 function scan(da, a, dur, poi){
   uPil.uScanOn.value = 1;
@@ -2646,6 +2876,7 @@ function passo(dt){
   aggiornaFrammenti(dt);
   if (stato === 'gioco') interazioni(dt);
   superficie();
+  aggiornaFumo(dt, vicino().alt < 0.7 ? vicino().c : null);
   suoniContinui();
 }
 function dopo(){
@@ -2665,10 +2896,12 @@ var pronto = (MOBILE ? scarica(PILOTA_LEGGERO) : scarica(PILOTA_PC).catch(functi
     if (LASER) try { CORPI.forEach(creaRottura); } catch (e){ LASER = false; try { console.warn('Laser: ' + e.message); } catch (er){} }
     /* compila gli shader prima di mostrarli (niente scatto alla prima accensione) */
     PIL.root.visible = true; particelle.visible = true; cristalli.visible = true; colonne.visible = true;
-    PIL.prop.forEach(function(p){ p.est.visible = p.nuc.visible = true; });
+    PIL.prop.forEach(function(p){ p.est.visible = true; });
     var fr = CORPI.filter(function(c){ return c.fr; });
     fr.forEach(function(c){ c.fr.mesh.visible = c.fr.nuc.visible = c.fr.onda.visible = true; }); if (LASER){ raggio.visible = true; scheggeL.visible = true; lampi.visible = true; }
-    try { api.renderer.compile(scene, camera); } catch (e){}
+    fumo.visible = true;
+    try { api.renderer.compile(scene, camera); if (SUOLO){ PIL.root.updateMatrixWorld(true); ombraPilota(NEMESI.mat.uniforms, 1); NEMESI.mat.uniforms.uSagF.value = 0; api.renderer.initTexture(GRANA); api.renderer.initTexture(CELLE); } } catch (e){}
+    if (SUOLO) CORPI.forEach(function(c){ coloreSuolo(c, ALTO, colP); });
     fr.forEach(function(c){ c.fr.mesh.visible = c.fr.nuc.visible = c.fr.onda.visible = false; }); raggio.visible = false; scheggeL.visible = false; lampi.visible = false;
     mostraPilota(false);
   });
