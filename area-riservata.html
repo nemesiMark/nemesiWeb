@@ -71,7 +71,7 @@ input:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(0,0,0
 .login .btn.pri{width:100%;min-height:50px;font-size:16px}
 
 /* schede delle pagine */
-.tabs{position:sticky;top:61px;z-index:9;background:rgba(251,251,253,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.tabs{position:sticky;top:61px;z-index:8;background:rgba(251,251,253,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .tabs .wrap{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:10px 0}
 .tabs .wrap::-webkit-scrollbar{display:none}
 .spazio{margin:18px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:3px;background:#fff;font-size:14px;line-height:1.45}
@@ -470,7 +470,8 @@ input[type=text],input[type=password]{border-radius:3px;background:#fff;border-c
 .login form{position:relative;box-shadow:0 0 0 1px rgba(0,255,70,.18),0 30px 80px -20px rgba(0,0,0,.9)}
 
 /* ---------- sezioni personali (dalla 3.81): menu a sinistra, Anime e Preferiti (dati su Supabase) ---------- */
-.menu-sez{position:fixed;z-index:8;top:65px;left:0;bottom:0;width:220px;padding:18px 12px;background:#deded9;border-right:1px solid var(--line);overflow-y:auto}
+/* 4.98: il menu sta sopra la barra delle pagine (.tabs, 8) e sotto la testata (.top, 10) */
+.menu-sez{position:fixed;z-index:9;top:65px;left:0;bottom:0;width:220px;padding:18px 12px;background:#deded9;border-right:1px solid var(--line);overflow-y:auto}
 .menu-sez h3{font:600 12px/1 var(--head);text-transform:uppercase;letter-spacing:.1em;color:var(--mute);margin:14px 10px 8px}
 .menu-sez h3:first-child{margin-top:0}
 .menu-sez button{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:3px;background:none;text-align:left;font:500 15px/1 var(--testo)}

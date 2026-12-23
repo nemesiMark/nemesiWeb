@@ -1302,3 +1302,6 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 - Misure su MacBook Air M1, 1440×900 a doppia densità, qualità bloccata al massimo, pilota a terra su quattro mondi: da 51-64 a 65-79 fps. Dal clic sullo switch al gioco circa mezzo secondo in più.
 - Provata in Chrome senza finestra su tutti i mondi: discesa, camminata, corsa, volo, atterraggio forte, rottura del laser, volo automatico, 21 frammenti, uscita dal gioco. Console pulita. La pagina iniziale non cambia.
 - `mondi.js?v=36`, `gioco.js?v=21`, `terreno.js?v=1` (nuovo).
+
+### 4.98 — 23/12/2026
+- **Area riservata, menu laterale coperto** (segnalato da Mark): in «Testi e foto» la barra delle pagine («Home») passava sopra il menu aperto e ne tagliava le voci. Ora il menu aperto sta sopra la barra. La correzione vale anche per il menu a comparsa su tablet.
