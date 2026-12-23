@@ -198,6 +198,24 @@ var VS_PIANETA = [
   '  gl_Position = projectionMatrix * viewMatrix * pw; }'
 ].join('\n');
 
+/* ombra del pilota sul suolo (e sui monumenti di mondi/luoghi.js); morbida: più lontano è il corpo, più il bordo è sfumato, come col sole vero */
+var GLSL_SAGOMA = [
+  'uniform sampler2D tSag; uniform vec3 uSagO; uniform vec3 uSagX; uniform vec3 uSagY; uniform vec3 uSagZ; uniform float uSagF;',
+  'float ombraSagoma(vec3 p){',
+  '  vec3 r = p - uSagO; vec2 uv = vec2(dot(r, uSagX), dot(r, uSagY)) + 0.5; float z = dot(r, uSagZ) + 0.5;',
+  '  vec2 q = abs(uv - 0.5); float giro = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));',
+  '  float lar = clamp((z - 0.2) * 0.05, 0.006, 0.16);',
+  '  if (max(q.x, q.y) > 0.5 + lar) return 0.0;',
+  '  float sa = 0.0, sz = 0.0;',
+  '  for (int i = 0; i < 8; i++){ float a = float(i) * 2.399963 + giro; vec4 t = textureLod(tSag, uv + vec2(cos(a), sin(a)) * lar * sqrt((float(i) + 0.5) / 8.0), 0.0);',
+  '    if (t.a > 0.3 && t.r / t.a < z + 0.02){ sa += t.a; sz += t.r; } }',
+  '  if (sa < 0.01) return 0.0;',
+  '  float pen = clamp((z - sz / sa) * 0.05, 0.004, 0.16), som = 0.0;',
+  '  for (int i = 0; i < 16; i++){ float a = float(i) * 2.399963 + giro; vec4 t = textureLod(tSag, uv + vec2(cos(a), sin(a)) * pen * sqrt((float(i) + 0.5) / 16.0), 0.0);',
+  '    som += t.a * step(t.r, (z + 0.02) * max(t.a, 0.001)); }',
+  '  return som / 16.0;',
+  '}'
+].join('\n');
 var FS_PIANETA = [
   'uniform sampler2D tColore; uniform sampler2D tNormale; uniform sampler2D tLuce; uniform sampler2D tNuvole; uniform sampler2D tMare; uniform sampler2D tAnelli;',
   'uniform mat3 uRot; uniform vec3 uSole; uniform vec3 uSoleCol; uniform float uSoleF; uniform vec3 uAmb;',
@@ -224,27 +242,12 @@ var FS_PIANETA = [
      lontano), uDetR = raggio del mondo, uDetS = quante volte si ripetono le tre grane per unità della scena. tSag = sagoma del pilota vista dal sole
      (r = profondità, a = coperto), uSagO = centro, uSagX, uSagY, uSagZ = assi già divisi per il lato del riquadro */
   'uniform highp sampler3D tGrana; uniform highp sampler3D tCelle; uniform float uDett; uniform float uDetR; uniform vec3 uDetS;',
-  'uniform sampler2D tSag; uniform vec3 uSagO; uniform vec3 uSagX; uniform vec3 uSagY; uniform vec3 uSagZ; uniform float uSagF;',
   'varying vec3 vLo;',
   'const mat3 RA = mat3(0.492625, 0.792613, -0.359284, -0.636498, 0.609712, 0.472358, 0.593457, -0.004012, 0.804856);',
   'const mat3 RB = mat3(0.365176, 0.115896, -0.923696, -0.897218, -0.220816, -0.382413, -0.248287, 0.968405, 0.023347);',
   'const mat3 RC = mat3(0.784285, 0.089769, 0.613872, -0.315441, 0.909731, 0.269974, -0.534223, -0.405377, 0.741805);',
   'vec4 grana(highp sampler3D t, mat3 m, vec3 p){ vec4 g = texture(t, m * p); return vec4((g.xyz * 2.0 - 1.0) * m, g.a); }',
-  /* ombra morbida: più lontano è il corpo dal suolo, più il bordo è sfumato (come col sole vero) */
-  'float ombraSagoma(vec3 p){',
-  '  vec3 r = p - uSagO; vec2 uv = vec2(dot(r, uSagX), dot(r, uSagY)) + 0.5; float z = dot(r, uSagZ) + 0.5;',
-  '  vec2 q = abs(uv - 0.5); float giro = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));',
-  '  float lar = clamp((z - 0.2) * 0.05, 0.006, 0.16);',
-  '  if (max(q.x, q.y) > 0.5 + lar) return 0.0;',
-  '  float sa = 0.0, sz = 0.0;',
-  '  for (int i = 0; i < 8; i++){ float a = float(i) * 2.399963 + giro; vec4 t = textureLod(tSag, uv + vec2(cos(a), sin(a)) * lar * sqrt((float(i) + 0.5) / 8.0), 0.0);',
-  '    if (t.a > 0.3 && t.r / t.a < z + 0.02){ sa += t.a; sz += t.r; } }',
-  '  if (sa < 0.01) return 0.0;',
-  '  float pen = clamp((z - sz / sa) * 0.05, 0.004, 0.16), som = 0.0;',
-  '  for (int i = 0; i < 16; i++){ float a = float(i) * 2.399963 + giro; vec4 t = textureLod(tSag, uv + vec2(cos(a), sin(a)) * pen * sqrt((float(i) + 0.5) / 16.0), 0.0);',
-  '    som += t.a * step(t.r, (z + 0.02) * max(t.a, 0.001)); }',
-  '  return som / 16.0;',
-  '}',
+  GLSL_SAGOMA,
   '#endif',
   '#ifdef TERRENO',
   'TERRENO_FUNZIONI',   // qui mondi/terreno.js mette le sue funzioni (pendenza, cielo, foschia)
@@ -2639,7 +2642,7 @@ function apiGioco(){
     THREE: THREE, gsap: gsap, scene: scene, cielo: cielo, stelle: stelle, camera: camera, renderer: renderer, canvas: canvas,
     CAM: CAM, FX: FX, MONDI: MONDI, MONDI_ID: MONDI_ID, SEZIONI: SEZIONI, NEMESI: NEMESI, ICONE: ICONE, COL_MONDI: COL_MONDI,
     R0: R0, SOLE: SOLE, SOLE_COL: SOLE_COL, VERDE: VERDE, T: T, MOBILE: MOBILE, RIDOTTO: RIDOTTO, SUOLO: SUOLO,
-    VULCANI: VULCANI, ALTO_VULC: ALTO_VULC, BOCCHE: BOCCHE, attivitaBocca: attivitaBocca, bologna: bolognaW, su: GIOCO.su, lin: lin,
+    SAGOMA: GLSL_SAGOMA, VULCANI: VULCANI, ALTO_VULC: ALTO_VULC, BOCCHE: BOCCHE, attivitaBocca: attivitaBocca, bologna: bolognaW, su: GIOCO.su, lin: lin,
     tempo: function(){ return tempo; },
     schermo: function(){ return { W: W, H: H, DPR: DPR }; },
     proietta: proietta, posaCentro: posaCentro, modoGioco: modoGioco, pannelli: pannelli, fuocoPannello: fuocoPannello,
@@ -2659,8 +2662,8 @@ function caricaGioco(){
   if (GIOCO.carica) return GIOCO.carica;
   function script(src){ return new Promise(function(res, rej){
     var s = document.createElement('script'); s.src = src; s.async = true; s.onload = res; s.onerror = function(){ rej(new Error(src + ' non si carica')); }; document.head.appendChild(s); }); }
-  /* il terreno vero (4.97, solo computer): se manca il gioco parte lo stesso, con i mondi lisci */
-  GIOCO.carica = Promise.all([script('mondi/gioco.js?v=21'), SUOLO ? script('mondi/terreno.js?v=1').catch(function(){}) : null]).then(function(){
+  /* il terreno vero (4.97) e i luoghi da scoprire (4.99), solo sul computer: se mancano il gioco parte lo stesso, con i mondi lisci */
+  GIOCO.carica = Promise.all([script('mondi/gioco.js?v=22'), SUOLO ? script('mondi/terreno.js?v=2').catch(function(){}) : null, SUOLO ? script('mondi/luoghi.js?v=1').catch(function(){}) : null]).then(function(){
     GIOCO.ctrl = window.GiocoNemesi(apiGioco()); return GIOCO.ctrl.pronto;
   }).then(function(){ return GIOCO.ctrl; });
   GIOCO.carica.catch(function(e){ GIOCO.carica = null; GIOCO.ctrl = null; try { console.warn('Game Mode: ' + (e && e.message)); } catch (er){} });

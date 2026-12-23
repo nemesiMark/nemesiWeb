@@ -1305,3 +1305,15 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 
 ### 4.98 — 23/12/2026
 - **Area riservata, menu laterale coperto** (segnalato da Mark): in «Testi e foto» la barra delle pagine («Home») passava sopra il menu aperto e ne tagliava le voci. Ora il menu aperto sta sopra la barra. La correzione vale anche per il menu a comparsa su tablet.
+
+### 4.99 — 23/12/2026
+- **Game Mode, il canyon di Portfolio** (scelta di Mark: i primi luoghi da scoprire). Solo sul computer:
+  - un **canyon** scavato nel mondo, con pareti a gradini e strati di roccia rossi, ocra e crema;
+  - **quattro monumenti**, uno per ogni lavoro: la macchinetta da tatuaggio di Rain Ink Tattoo, l'album con le fedi di Olimp, il mech di Metal Gear, il jet nell'anello di Radente. Ognuno ha una parte che si muove e una stele con foto, nome e testo del Portfolio;
+  - dallo spazio quattro **fasci di luce** indicano dove scendere;
+  - avvicinandosi il monumento si accende e conta come scoperto («Olimp · 2 di 4»). Il gioco ricorda quelli scoperti. Con **E** si apre il sito del lavoro in una scheda nuova.
+- I monumenti fanno ombra, fermano il laser e non si attraversano. Su Portfolio le pareti ripide non si salgono a piedi. Nel canyon la camera si avvicina al pilota per non entrare nelle pareti.
+- Se il laser rompe Portfolio i monumenti spariscono, poi tornano con il mondo.
+- Misure su MacBook Air M1, 1440×900 a doppia densità, qualità bloccata al massimo, davanti ai monumenti: 66-74 fps.
+- Provata in Chrome senza finestra: urti a piedi e in volo, pareti, azione E, laser, rottura del mondo, frammenti di Portfolio, movimento ridotto, uscita dal gioco, pagina iniziale su computer e telefono. Console pulita.
+- `mondi.js?v=37`, `gioco.js?v=22`, `terreno.js?v=2`, `luoghi.js?v=1` (nuovo).

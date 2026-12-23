@@ -22,13 +22,28 @@ function ss(a, b, x){ var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 
    velo = quanto copre le stelle allo zenit, neb = quanto è fitta la foschia, forza = quanto copre al massimo */
 var DATI = {
   centro:    { tipo: 0, W: 2048, z: [0.008, 0.013, 0.009], o: [0.060, 0.085, 0.048], t: [0.30, 0.28, 0.10], velo: 0.10, neb: 2.2, forza: 0.72, roc: { a: [0.050, 0.053, 0.055], b: [0.145, 0.150, 0.152], alta: 0.72, spig: 0.7, luc: 0.10 } },
-  portfolio: { tipo: 1, W: 1024, z: [0.20, 0.095, 0.052], o: [0.52, 0.29, 0.155], t: [0.90, 0.30, 0.10], velo: 0.74, neb: 4.6, forza: 0.92, roc: { a: [0.085, 0.028, 0.014], b: [0.215, 0.085, 0.040], alta: 0.55, spig: 0.8, luc: 0.05 } },
+  portfolio: { tipo: 1, W: 2048, z: [0.20, 0.095, 0.052], o: [0.52, 0.29, 0.155], t: [0.90, 0.30, 0.10], velo: 0.74, neb: 4.6, forza: 0.92, roc: { a: [0.085, 0.028, 0.014], b: [0.215, 0.085, 0.040], alta: 0.55, spig: 0.8, luc: 0.05 } },
   studio:    { tipo: 2, W: 1024, z: [0.026, 0.092, 0.33], o: [0.17, 0.32, 0.58], t: [1.00, 0.40, 0.14], velo: 0.84, neb: 4.2, forza: 0.92, roc: { a: [0.085, 0.080, 0.070], b: [0.25, 0.235, 0.205], alta: 0.68, spig: 0.75, luc: 0.08 } },
   tool:      { tipo: 3, W: 1024, z: [0.004, 0.007, 0.006], o: [0.022, 0.034, 0.026], t: [0.16, 0.18, 0.09], velo: 0.05, neb: 1.4, forza: 0.55, roc: { a: [0.008, 0.009, 0.011], b: [0.030, 0.034, 0.038], alta: 1.35, spig: 1.0, luc: 0.9 } },
   contatti:  { tipo: 4, W: 1024, z: [0.022, 0.085, 0.150], o: [0.19, 0.33, 0.41], t: [0.80, 0.42, 0.38], velo: 0.50, neb: 3.6, forza: 0.88, roc: { a: [0.16, 0.38, 0.50], b: [0.56, 0.74, 0.82], alta: 1.15, spig: 1.0, luc: 0.6 } },
   area:      { tipo: 5, W: 1024, z: [0.040, 0.012, 0.007], o: [0.19, 0.055, 0.017], t: [0.60, 0.16, 0.035], velo: 0.66, neb: 4.6, forza: 0.85, roc: { a: [0.018, 0.014, 0.013], b: [0.075, 0.058, 0.050], alta: 0.80, spig: 0.95, luc: 0.12 } },
   bio:       { tipo: 6, W: 1024, z: [0.030, 0.018, 0.12], o: [0.15, 0.095, 0.30], t: [0.70, 0.22, 0.40], velo: 0.58, neb: 4.0, forza: 0.88, roc: { a: [0.060, 0.035, 0.16], b: [0.26, 0.17, 0.42], alta: 0.95, spig: 0.15, luc: 0.35 } }
 };
+
+/* Portfolio (dalla 4.99): il canyon dei lavori. Un percorso curvo scavato in un altopiano, con quattro slarghi: in ognuno sta il monumento di
+   un lavoro (mondi/luoghi.js). VIA = punti del percorso [avanti, di lato, mezza larghezza] intorno al centro del canyon; POSTI = gli slarghi.
+   La latitudine è quella del sole: qui il sole non scende mai sotto l'orizzonte */
+var CANYON = (function(){
+  var la = 0.80, lo = 0.9, C = new V3(Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo)), E = new V3(-Math.sin(lo), 0, Math.cos(lo)), N = new V3().crossVectors(E, C);
+  var VIA = [[-0.40, -0.030, 0.036], [-0.33, 0.004, 0.030], [-0.255, 0.035, 0.060], [-0.170, 0.000, 0.027], [-0.085, -0.042, 0.060], [0, 0, 0.026], [0.085, 0.042, 0.062], [0.170, 0.000, 0.027], [0.255, -0.035, 0.060], [0.33, -0.004, 0.030], [0.40, 0.030, 0.036]], POSTI = [2, 4, 6, 8];
+  function dir(x, y){ var a = x / 0.5, b = y / 0.5; return new V3().addScaledVector(C, Math.cos(a) * Math.cos(b)).addScaledVector(E, Math.sin(a) * Math.cos(b)).addScaledVector(N, Math.sin(b)); }
+  function cr(a, b, c, d, t){ return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); }
+  var punti = [], n = VIA.length - 1;
+  for (var i = 0; i <= 32; i++){ var u = i / 32 * n, k = Math.min(n - 1, Math.floor(u)), t = u - k, a = VIA[Math.max(0, k - 1)], b = VIA[k], c = VIA[k + 1], d = VIA[Math.min(n, k + 2)], q = dir(cr(a[0], b[0], c[0], d[0], t), cr(a[1], b[1], c[1], d[1], t));
+    punti.push(new THREE.Vector4(q.x, q.y, q.z, cr(a[2], b[2], c[2], d[2], t))); }
+  /* per ogni posto: direzione e verso da cui si arriva seguendo il canyon dall'inizio */
+  return { punti: punti, centro: C, posti: POSTI.map(function(k){ var p = VIA[k], q = VIA[k - 1], n = dir(p[0], p[1]), da = dir(q[0], q[1]).sub(n); return { n: n, da: da.addScaledVector(n, -da.dot(n)).normalize() }; }) };
+})();
 
 /* ════════════════════════════ GLSL comune ════════════════════════════ */
 /* direzione ↔ coordinate della mappa: la stessa convenzione della sfera di Three (u = 0 verso -X, v = 0 al polo sud) */
@@ -77,7 +92,7 @@ var GLSL_CIELO = [
    esce: r = altezza (unità della scena, da 0 in su), g = quante rocce (0..1), b = maschera (lava: dove è incandescente; Studio e Bio: mare) */
 var VS_QUADRO = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 var FS_COTTURA = [
-  'varying vec2 vUv; uniform int uTipo; uniform float uR; uniform sampler2D tL; uniform sampler2D tM; uniform vec4 uPiani[16];',
+  'varying vec2 vUv; uniform int uTipo; uniform float uR; uniform sampler2D tL; uniform sampler2D tM; uniform vec4 uPiani[16]; uniform vec4 uVia[33];',
   'uniform vec4 uBocche[6]; uniform vec4 uConi[6];',
   'uvec3 pcg(uvec3 v){ v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }',
   'vec3 caso(ivec3 i){ return vec3(pcg(uvec3(i + 20000)) >> 8u) / 16777216.0; }',
@@ -117,6 +132,14 @@ var FS_COTTURA = [
   '    float duna = t < 0.72 ? smoothstep(0.0, 0.72, t) : 1.0 - smoothstep(0.72, 1.0, t); float forte = smoothstep(-0.30, 0.25, fb(P * 6.0 + 9.0, 2));',
   '    h = 0.016 + 0.034 * lar + 0.0125 * duna * (0.25 + 0.75 * forte) + 0.0012 * fb(P * 40.0, 2);',
   '    float mesa = smoothstep(0.24, 0.30, fb(P * 5.3 + 21.0, 4)); h += mesa * (0.020 + 0.004 * fb(P * 22.0, 3)); g = 0.05 + 0.55 * mesa * (1.0 - 0.6 * smoothstep(0.30, 0.40, fb(P * 5.3 + 21.0, 4))) + 0.12 * smoothstep(0.1, 0.4, fb(P * 14.0, 2));',
+  /* il canyon (dalla 4.99): dc = distanza dal bordo del fondo (negativa dentro), s = dove si è lungo il percorso, libero = 0 alle due bocche */
+  '    float dc = 9.0, s = 0.0; for (int i = 0; i < 32; i++){ vec3 a = uVia[i].xyz * uR, ba = uVia[i + 1].xyz * uR - a, pa = P - a; float k = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0), d = length(pa - ba * k) - mix(uVia[i].w, uVia[i + 1].w, k); if (d < dc){ dc = d; s = (float(i) + k) / 32.0; } }',
+  '    if (dc < 0.24){ float libero = smoothstep(0.0, 0.14, s) * smoothstep(1.0, 0.86, s), dm = dc + (0.024 * fb(P * 13.0 + 5.0, 3) + 0.010 * fb(P * 46.0 + 2.0, 3)) * mix(0.3, 1.0, via) - 0.016 * smoothstep(0.55, 0.85, cresta(P * 12.0 + 8.0, 3)) * via;',
+  '      float q = clamp(dm / 0.031, 0.0, 1.0) * 3.0, f = fract(q), pr = (floor(q) + mix(f * 0.26, 1.0, smoothstep(0.40, 0.84, f))) / 3.0;',   // parete a tre gradini: cengia, strapiombo, cengia
+  '      float fondo = 0.0045 + (0.0030 * fb(P * 24.0 + 3.0, 3) + 0.0055 * smoothstep(-0.022, 0.0, dm)) * via, cima = 0.053 + 0.020 * fb(P * 7.0 + 13.0, 3) + 0.005 * duna;',
+  '      cima = mix(h, cima, smoothstep(0.17, 0.06, dc)); h = mix(h, mix(fondo, cima, pr), libero);',
+  '      float piedi = smoothstep(-0.024, -0.004, dm) * (1.0 - smoothstep(-0.002, 0.004, dm)), cresta1 = smoothstep(0.034, 0.042, dm);',
+  '      g = mix(g, (0.05 + 0.60 * piedi) * (1.0 - smoothstep(0.0, 0.004, dm)) + 0.22 * cresta1, libero * smoothstep(0.12, 0.05, dc)) * via; m = libero * smoothstep(0.06, 0.03, dc); }',
   '  } else if (uTipo == 2){',   // Studio: la Terra, montagne lontane dalle coste, mare piatto
   '    float ma = textureLod(tM, vUv, 1.0).r, mb = textureLod(tM, vUv, 3.2).r; float costa = smoothstep(0.62, 0.05, mb), terra = 1.0 - smoothstep(0.35, 0.65, ma);',
   '    float zona = smoothstep(-0.12, 0.30, fb(P * 4.2 + 5.0, 3)), mon = cresta(P * 8.5, 6);',
@@ -160,13 +183,14 @@ function cuoci(){
   var vuota = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); vuota.needsUpdate = true;
   var la = api.MONDI.area.mat.uniforms, piani = []; for (var i = 0; i < 16; i++) piani.push(new THREE.Vector4());
   var mc = new THREE.ShaderMaterial({ vertexShader: VS_QUADRO, fragmentShader: FS_COTTURA, depthTest: false, depthWrite: false,
-    uniforms: { uTipo: U(0), uR: U(1), tL: U(vuota), tM: U(vuota), uPiani: U(piani), uBocche: la.uBocche, uConi: la.uConi } });
+    uniforms: { uTipo: U(0), uR: U(1), tL: U(vuota), tM: U(vuota), uPiani: U(piani), uVia: U(CANYON.punti), uBocche: la.uBocche, uConi: la.uConi } });
   var mp = new THREE.ShaderMaterial({ vertexShader: VS_QUADRO, fragmentShader: FS_PENDENZE, depthTest: false, depthWrite: false, uniforms: { tAlt: U(null), uR: U(1) } });
   CORPI.forEach(function(c){
     var D = DATI[c.id], W = D.W, H = W / 2, u = c.mat.uniforms;
     var rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
     piani.forEach(function(p){ p.set(0, 0, 0, 0); });
     if (c.id === 'studio'){ var b = api.MONDI.studio.bologna; piani[0].set(b.x, b.y, b.z, 0.10); }
+    if (c.id === 'portfolio') CANYON.posti.forEach(function(o, i){ piani[i].set(o.n.x, o.n.y, o.n.z, 0.050); });
     if (c.id === 'contatti') api.BOCCHE.slice(0, 16).forEach(function(b, i){ tv.fromArray(b).normalize(); piani[i].set(tv.x, tv.y, tv.z, 0.09); });
     mc.uniforms.uTipo.value = D.tipo; mc.uniforms.uR.value = c.r; mc.uniforms.tL.value = u.tLuce.value || vuota; mc.uniforms.tM.value = u.tMare.value || vuota; mc.uniformsNeedUpdate = true;
     q.material = mc; R.setRenderTarget(rt); R.render(sc, cam);
@@ -209,7 +233,8 @@ var geo = (function(){
 /* uniformi comuni a tutti i mondi: ce n'è uno solo attivo per volta */
 var u = { tAlt: U(null), tPend: U(null), uTh: U(0), uTf: U(0), uTg: U(1), uGc: U(new V3(0, 1, 0)), uGx: U(new V3(1, 0, 0)), uGy: U(new V3(0, 0, 1)), uGs: U(new THREE.Vector2()), uSoleL: U(new V3()),
   uSu: U(new V3(0, 1, 0)), uCz: U(new V3()), uCo: U(new V3()), uCt: U(new V3()), uNeb: U(new THREE.Vector4()),
-  tRoO: U(null), uRoO: U(new THREE.Vector4()), uRoX: U(new V3()), uRoY: U(new V3()) };
+  tRoO: U(null), uRoO: U(new THREE.Vector4()), uRoX: U(new V3()), uRoY: U(new V3()),
+  tMoO: U(null), uMoO: U([0, 1, 2, 3].map(function(){ return new THREE.Vector4(); })), uMoN: U(0), uMoX: U(new V3()), uMoY: U(new V3()) };
 var VS_TERRENO = [
   'uniform float uTh; uniform float uDetR; uniform vec3 uGc; uniform vec3 uGx; uniform vec3 uGy; uniform vec2 uGs; uniform vec3 uSoleL;',
   '#ifdef ALTO', 'uniform sampler2D tAlto; uniform float uAlto;', '#endif',
@@ -239,12 +264,24 @@ var GLSL_ARIA = [
 /* ombra delle rocce sul suolo e sulle altre rocce: la profondità vista dal sole intorno al pilota (creaRocce) */
 var GLSL_OMBRA_ROCCE = [
   'uniform highp sampler2D tRoO; uniform vec4 uRoO; uniform vec3 uRoX; uniform vec3 uRoY;',
-  'float ombraRocce(vec3 p, float bordo){ if (uRoO.w <= 0.0) return 1.0; vec3 r = (p - uRoO.xyz) / uRoO.w; vec3 q = vec3(dot(r, uRoX), dot(r, uRoY), -dot(r, uSole)) + 0.5; vec2 lim = abs(q.xy - 0.5); float f = smoothstep(0.5, 0.42, max(lim.x, lim.y)); if (f <= 0.0) return 1.0;',
+  'float ombraSassi(vec3 p, float bordo){ if (uRoO.w <= 0.0) return 1.0; vec3 r = (p - uRoO.xyz) / uRoO.w; vec3 q = vec3(dot(r, uRoX), dot(r, uRoY), -dot(r, uSole)) + 0.5; vec2 lim = abs(q.xy - 0.5); float f = smoothstep(0.5, 0.42, max(lim.x, lim.y)); if (f <= 0.0) return 1.0;',
   '  float giro = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), s = 0.0;',
   /* prima quattro letture larghe: se sono tutte uguali il punto è tutto al sole o tutto in ombra, e le altre sei non servono */
   '  for (int i = 0; i < 4; i++){ float a = float(i) * 1.570796 + giro; s += step(q.z - bordo, textureLod(tRoO, q.xy + vec2(cos(a), sin(a)) * (i < 2 ? 0.0021 : 0.0014), 0.0).r); }',
   '  if (s > 0.5 && s < 3.5){ for (int i = 0; i < 6; i++){ float a = float(i) * 2.399963 + giro + 0.6; s += step(q.z - bordo, textureLod(tRoO, q.xy + vec2(cos(a), sin(a)) * 0.0020 * sqrt((float(i) + 0.5) / 6.0), 0.0).r); } s *= 0.4; }',
-  '  return mix(1.0, s * 0.25, f); }'
+  '  return mix(1.0, s * 0.25, f); }',
+  /* ombra dei monumenti (mondi/luoghi.js): quattro riquadri in una mappa sola; uMoO = centro e lato, uMoN = quanti (0 = nessuno, si esce subito).
+     Vicino al monumento il bordo è netto, lontano si allarga come col sole vero */
+  'uniform highp sampler2D tMoO; uniform vec4 uMoO[4]; uniform float uMoN; uniform vec3 uMoX; uniform vec3 uMoY;',
+  'float ombraLuoghi(vec3 p, float bordo){ if (uMoN < 0.5) return 1.0;',
+  '  for (int i = 0; i < 4; i++){ if (float(i) >= uMoN) break; vec3 r = (p - uMoO[i].xyz) / uMoO[i].w; vec2 q = vec2(dot(r, uMoX), dot(r, uMoY)) + 0.5; if (max(abs(q.x - 0.5), abs(q.y - 0.5)) > 0.485) continue;',
+  '    float zv = 0.5 - dot(r, uSole), z = min(zv, 0.9999) - bordo / uMoO[i].w; if (z < 0.0) return 1.0; vec2 o = vec2(float(i % 2), float(i / 2)); float giro = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), n = 0.0, m = 0.0;',
+  '    for (int k = 0; k < 5; k++){ float a = float(k) * 2.399963 + giro, d = textureLod(tMoO, (o + q + vec2(cos(a), sin(a)) * 0.0065 * sqrt((float(k) + 0.5) / 5.0)) * 0.5, 0.0).r; if (d < z){ n += 1.0; m += d; } }',
+  '    if (n < 0.5) return 1.0; float la = clamp((zv - m / n) * 0.022, 0.0010, 0.012), s = 0.0;',
+  '    for (int k = 0; k < 10; k++){ float a = float(k) * 2.399963 + giro + 0.7; s += step(z, textureLod(tMoO, (o + q + vec2(cos(a), sin(a)) * la * sqrt((float(k) + 0.5) / 10.0)) * 0.5, 0.0).r); }',
+  '    return s * 0.1; }',
+  '  return 1.0; }',
+  'float ombraRocce(vec3 p, float bordo){ float s = ombraSassi(p, bordo); return s > 0.0 ? s * ombraLuoghi(p, 0.0003) : 0.0; }'
 ].join('\n');
 /* pezzo che entra nello shader dei mondi (FS_PIANETA, blocco TERRENO): coordinate, pendenza, foschia */
 var FS_BLOCCO = [
@@ -270,7 +307,10 @@ var FS_BLOCCO = [
   '  float g = dot(a, vec3(0.3, 0.59, 0.11)); a = mix(a, g * vec3(1.10, 0.98, 0.86), r * 0.7 * uTh);',
   '  a = mix(a, vec3(0.80, 0.86, 0.94), smoothstep(0.030, 0.042, vAltT) * (1.0 - r * 0.8) * uTh);',
   '#elif defined(GAS)',
-  '  float s = sin(vAltT * 2100.0) * 0.5 + sin(vAltT * 5300.0 + 1.0) * 0.3; a *= 1.0 + s * 0.45 * r * uTh; a = mix(a, a * vec3(1.12, 0.80, 0.66), r * uTh);',
+  /* strati: l'altezza (un po' mossa) si legge nel rumore come in un carotaggio; bande larghe rosso cupo, ocra e crema, con righe fini dentro */
+  '  float h = vAltT + (texture(tGrana, vLo * 2.1).a - 0.5) * 0.007 + (texture(tGrana, vLo * 9.0).a - 0.5) * 0.0016; float s1 = texture(tGrana, vec3(h * 21.0, 0.37, 0.71)).a, s2 = texture(tGrana, vec3(h * 83.0, 0.13, 0.52)).a, s3 = texture(tGrana, vec3(h * 260.0, 0.81, 0.23)).a;',
+  '  vec3 st = mix(vec3(0.200, 0.052, 0.026), vec3(0.480, 0.200, 0.078), smoothstep(0.34, 0.62, s1 * 0.65 + s2 * 0.35)); st = mix(st, vec3(0.700, 0.490, 0.310), smoothstep(0.585, 0.640, s2 * 0.7 + s1 * 0.3)); st *= 0.70 + 0.60 * s3;',
+  '  a = mix(a, st * clamp(dot(a, vec3(0.3, 0.59, 0.11)) * 5.0, 0.6, 1.35), r * 0.88 * uTh);',
   '#elif defined(GHIACCIO)',
   '  a = mix(a, a * vec3(0.62, 0.86, 1.0), r * 0.7 * uTh);',
   '#elif !defined(OSSIDIANA)',
@@ -484,7 +524,7 @@ function disegna(c, F, cam, suolo, vista, sole, pil){
   /* il guscio dell'atmosfera visto dallo spazio lascia il posto al cielo visto da sotto */
   if (M.atmo) M.atmo.material.uniforms.uF.value *= 1 - vista;
 }
-return { cuoci: function(){ uC.tGrana.value = gi.GRANA; cuoci(); CORPI.forEach(crea); creaRocce(); }, sasso: sasso, spingi: spingi, rocceMesh: gruppoR, altezza: altezza, rocce: function(c, x, y, z){ return leggi(c, c.terr.roc, x, y, z); }, maschera: function(c, x, y, z){ return leggi(c, c.terr.mas, x, y, z); },
+return { canyon: CANYON, glsl: { alt: GLSL_ALT, cielo: GLSL_CIELO, aria: GLSL_ARIA, ombra: GLSL_OMBRA_ROCCE }, cuoci: function(){ uC.tGrana.value = gi.GRANA; cuoci(); CORPI.forEach(crea); creaRocce(); }, sasso: sasso, spingi: spingi, rocceMesh: gruppoR, altezza: altezza, rocce: function(c, x, y, z){ return leggi(c, c.terr.roc, x, y, z); }, maschera: function(c, x, y, z){ return leggi(c, c.terr.mas, x, y, z); },
   fattore: function(alt){ return 1 - ss(QUOTA_BASSA, QUOTA_ALTA, alt); }, disegna: disegna, spegni: spegni, mesh: mesh, cupola: cupola, u: u, attivo: function(){ return attivo; } };
 };
 })();

@@ -58,6 +58,7 @@ var CHIAVE = 'nemesiweb-gioco';
 var SALVA = (function(){ try { return JSON.parse(localStorage.getItem(CHIAVE)) || {}; } catch (e){ return {}; } })();
 if (!Array.isArray(SALVA.f)) SALVA.f = [];
 if (SALVA.audio === undefined) SALVA.audio = true;
+if (!Array.isArray(SALVA.l)) SALVA.l = [];   // monumenti già scoperti (4.99)
 function salva(){ try { localStorage.setItem(CHIAVE, JSON.stringify(SALVA)); } catch (e){} }
 
 /* ════════════════════════════ i mondi come corpi del gioco ════════════════════════════ */
@@ -95,8 +96,9 @@ LAVA.alto = function(nWorld){ return altoLavaLocale(nLoc.copy(nWorld).applyQuate
 /* terreno vero (dalla 4.97, mondi/terreno.js, solo computer): c.F = quanto rilievo ha adesso il mondo (0 = sfera), c.qInv = dalla scena al mondo.
    Solo il mondo più vicino ha il terreno. tk: dopo una rottura del laser il rilievo rispunta piano */
 var TERR = api.SUOLO && window.TerrenoNemesi ? window.TerrenoNemesi(api, { CORPI: CORPI, get GRANA(){ return GRANA; }, cono: function(n){ return altoLavaLocale(n); } }) : null, nT0 = new V3(), nT1 = new V3(), nT2 = new V3(), nT3 = new V3();
+var LUOGHI = null;   // monumenti da scoprire (4.99, mondi/luoghi.js): per ora i quattro lavori nel canyon di Portfolio
 CORPI.forEach(function(c){ c.F = 0; c.tk = 1; c.qInv = new Q4(); });
-function suoloDi(c, n, largo){ var h = c.r + (c.alto ? c.alto(n) : 0); if (c.F > 0){ nLoc.copy(n).applyQuaternion(c.qInv); h += TERR.altezza(c, nLoc.x, nLoc.y, nLoc.z) * c.F; if (c.F > 0.6) h += TERR.sasso(c, nLoc.x, nLoc.y, nLoc.z, largo) * ss(0.6, 0.95, c.F); } return h; }   // largo: per la camera (vedi sasso)
+function suoloDi(c, n, largo){ var h = c.r + (c.alto ? c.alto(n) : 0); if (c.F > 0){ nLoc.copy(n).applyQuaternion(c.qInv); h += TERR.altezza(c, nLoc.x, nLoc.y, nLoc.z) * c.F; if (c.F > 0.6) h += TERR.sasso(c, nLoc.x, nLoc.y, nLoc.z, largo) * ss(0.6, 0.95, c.F); if (LUOGHI && c === LUOGHI.corpo) h += LUOGHI.pedana(nLoc.x, nLoc.y, nLoc.z); } return h; }   // largo: per la camera (vedi sasso)
 /* normale del suolo nella direzione n (dal centro del mondo) e pendenza andando verso dir (1 = 45 gradi in salita) */
 function normaleSuolo(c, n, out){
   if (!(c.F > 0) && !c.alto) return out.copy(n);
@@ -110,6 +112,12 @@ function pendenza(c, n, dir){
   if (!(c.F > 0) && !c.alto) return 0;
   nT0.copy(n); nT1.copy(dir).addScaledVector(nT0, -dir.dot(nT0)); if (nT1.lengthSq() < 1e-8) return 0; nT1.normalize(); var e = 0.0028, k = e / c.r;
   return (suoloDi(c, nT3.copy(nT0).addScaledVector(nT1, k).normalize()) - suoloDi(c, nT3.copy(nT0).addScaledVector(nT1, -k).normalize())) / (2 * e);
+}
+/* quanto è ripido il rilievo sotto n (senza rocce né gradini) e da che parte sale: serve a non camminare sulle pareti dei canyon (4.99) */
+function ripido(c, n, su){
+  if (!(c.F > 0.6)) return 0; nT0.copy(n); nT1.set(0, 1, 0); if (Math.abs(n.y) > 0.9) nT1.set(1, 0, 0); nT1.cross(nT0).normalize(); nT2.crossVectors(nT0, nT1); var e = 0.0024, k = e / c.r;
+  function h(v, s){ nLoc.copy(nT0).addScaledVector(v, s).normalize().applyQuaternion(c.qInv); return TERR.altezza(c, nLoc.x, nLoc.y, nLoc.z) * c.F; }
+  var a = (h(nT1, k) - h(nT1, -k)) / (2 * e), b = (h(nT2, k) - h(nT2, -k)) / (2 * e), l = Math.hypot(a, b); if (l > 1e-6) su.copy(nT1).multiplyScalar(a / l).addScaledVector(nT2, b / l); return l;
 }
 /* quanto sole arriva al punto p, con le colline davanti (lo stesso calcolo degli shader del terreno) */
 function soleSuolo(c, p){
@@ -821,6 +829,9 @@ function fisica(dt){
     var vc = V_CAMMINA * (1 + tk * (CORSA - 1)) * (1 - 0.8 * eroeK) * (carica >= 0 ? 0.5 : 1) * K;
     if (muove && terraC) vc *= clamp(1 - pendenza(terraC, terraN, dir) * 0.8, 0.3, 1.12);   // in salita si va più piano
     tmp5.copy(dir).addScaledVector(terraN, -dir.dot(terraN)).multiplyScalar(vc);
+    /* contro una parete non si sale: si scivola di lato; se ci si finisce sopra si torna giù (4.99) */
+    var rip = LUOGHI && terraC === LUOGHI.corpo ? ripido(terraC, terraN, tmp3) : 0;   // solo su Portfolio: sugli altri mondi i pendii si salgono
+    if (rip > 1.15){ var salgo = tmp5.dot(tmp3); if (salgo > 0) tmp5.addScaledVector(tmp3, -salgo * ss(1.15, 1.6, rip)); tmp5.addScaledVector(tmp3, -V_CAMMINA * K * 1.6 * ss(1.6, 2.6, rip)); }
     tmp.lerp(tmp5, smorza(muove ? 6 : 10, dt));
     VEL.copy(tmp);
     if (k.iy > 0 && carica < 0) avviaCarica();
@@ -1000,6 +1011,17 @@ function evita(des, T, dT){
     }
   }
 }
+/* i monumenti non si attraversano: tre palle lungo il corpo; a terra si viene spinti solo di lato */
+var luVia = new V3(), luPun = new V3();
+function fuoriDaiLuoghi(aTerra){
+  var tocca = false;
+  for (var i = 0; i < 3; i++){
+    var s = LUOGHI.spinta(luPun.copy(P).addScaledVector(SU, HP * (i * 0.32 - 0.22)), HP * 0.21, luVia); if (!s) continue;
+    if (aTerra){ var v = luVia.dot(SU); if (Math.abs(v) > 0.93) continue; luVia.addScaledVector(SU, -v).normalize(); }
+    P.addScaledVector(luVia, Math.min(s, HP * 0.3)); var con = VEL.dot(luVia); if (con < 0) VEL.addScaledVector(luVia, -con); tocca = true;
+  }
+  return tocca;
+}
 function collisioni(){
   var era = terra; terra = false;
   var piede = mix(PIEDI, PIEDI * 0.32, voloK);
@@ -1007,6 +1029,7 @@ function collisioni(){
     var c = CORPI[i]; if (c.rotto) continue;   // il mondo in pezzi (laser) non ha suolo finché non si ricompone
     tmp.copy(P).sub(c.c); var dist = tmp.length();
     if (dist > c.r * 1.4 + 0.3 || dist < 1e-6) continue;
+    if (LUOGHI && c === LUOGHI.corpo && LUOGHI.attivi() && fuoriDaiLuoghi(era)){ tmp.copy(P).sub(c.c); dist = tmp.length(); }
     tmp.multiplyScalar(1 / dist);
     /* contro un masso: il pilota gli scivola intorno invece di salirci (atterrando dall'alto ci si sta sopra) */
     if (c.F > 0.6 && dist - c.r < 0.2){
@@ -1485,6 +1508,21 @@ function propulsori(dt){
 }
 
 /* ════════════════════════════ camera ════════════════════════════ */
+/* quanta strada libera c'è dietro al pilota, da 0,3 a 1: suolo e monumenti lungo la linea testa-camera */
+var camK = 1, luCam = new V3(), luDir = new V3();
+function spazioCamera(c, da, look, dist){
+  var libero = 1, mon = LUOGHI.presso(da, dist), i, t, l;
+  for (i = 2; i <= 10; i++){
+    t = i / 10; luCam.copy(da).addScaledVector(look, -dist * t); luDir.copy(luCam).sub(c.c); l = luDir.length(); luDir.multiplyScalar(1 / l);
+    nLoc.copy(luDir).applyQuaternion(c.qInv); var su = l - c.r - TERR.altezza(c, nLoc.x, nLoc.y, nLoc.z) * c.F;
+    if (su < 0.008 * K){ libero = t - 0.13; break; }
+  }
+  /* monumento: si avanza lungo la linea di quanto è lontana la forma più vicina, così non si salta neanche un'asta sottile */
+  if (mon) for (i = 0, t = 0.3; i < 24 && t < libero; i++){
+    var s = LUOGHI.distanza(mon, luCam.copy(da).addScaledVector(look, -dist * t), 0.02); if (s < 0.0022){ libero = t - 0.04; break; } t += Math.max(s * 0.9, 0.0008) / dist;
+  }
+  return Math.max(0.3, libero);
+}
 function posaCamera(out){
   /* in volo la camera sale un poco: si vede la schiena del pilota, non solo le suole */
   var pc = clamp(PITCH - 0.32 * voloK + AUTO_PITCH * autoK, -1.4, 0.8);
@@ -1492,7 +1530,9 @@ function posaCamera(out){
   if (ORBITA) look.applyAxisAngle(SU, ORBITA);   // solo per le prove: la camera gira intorno al pilota senza cambiare i comandi
   var dist = DIST * K * (1 + 0.12 * turboK + 0.12 * voloK) * (1 + AUTO_DIST * autoK);
   out.tgt.copy(P).addScaledVector(SU, HP * 0.42);
-  out.pos.copy(out.tgt).addScaledVector(look, -dist);
+  /* nel canyon e vicino ai monumenti la camera si avvicina al pilota invece di passare dentro le pareti (4.99) */
+  if (LUOGHI && LUOGHI.attivi()) camK = Math.min(camK, spazioCamera(LUOGHI.corpo, out.tgt, look, dist)); else camK = 1;
+  out.pos.copy(out.tgt).addScaledVector(look, -dist * camK);
   /* volo automatico: la camera resta dietro e sopra, ma guarda un punto davanti, dove va il pilota */
   if (autoK > 1e-3) out.tgt.addScaledVector(AVANTI, AUTO_AVANTI * K * autoK);
   for (var i = 0; i < CORPI.length; i++){
@@ -1533,10 +1573,12 @@ function telecamera(dt){
   var vA = VEL.length();
   autoK += ((AUTO.volo && !AUTO.volo.giu && vA > 0.15 * K ? 1 : 0) - autoK) * smorza(1.8, dt);   // in discesa torna la visuale normale, per vedere dove atterra
   if (vA > 0.05 * K){ tmp5.copy(VEL).multiplyScalar(1 / vA); if (AVANTI.lengthSq() < 1e-6) AVANTI.copy(tmp5); else AVANTI.lerp(tmp5, smorza(3, dt)).normalize(); }
-  posaCamera(POSA);
+  camK += (1 - camK) * smorza(1.8, dt); posaCamera(POSA);
   if (!camPronta){ CAMP.copy(POSA.pos); CAMT.copy(POSA.tgt); camPronta = true; }
   var vk = VEL.length() / K;
   CAMP.lerp(POSA.pos, smorza(13 + vk * 5, dt)); CAMT.lerp(POSA.tgt, smorza(24 + vk * 6, dt));   // più veloce si va, più stretta la segue
+  /* inseguendo il pilota la camera può toccare un monumento: viene spinta fuori (4.99) */
+  if (LUOGHI && LUOGHI.attivi()) for (var gi = 0; gi < 2; gi++){ var fu = LUOGHI.spinta(CAMP, 0.0022, luDir); if (!fu) break; CAMP.addScaledVector(luDir, fu); }
   CU.copy(SU);
   CAM.pos.copy(CAMP); CAM.tgt.copy(CAMT); CAM.ox = 0; CAM.oy = OY;
   var v = vk;
@@ -1571,6 +1613,7 @@ function superficie(){
   var vis = 1;
   CORPI.forEach(function(b){ tmp.copy(b.c).sub(P); var t = tmp.dot(SOLE); if (t <= 0) return; var cl = tmp.addScaledVector(SOLE, -t).length(); vis = Math.min(vis, ss(b.r * 0.96, b.r * 1.05, cl)); });
   vis = Math.min(vis, soleSuolo(c, tmp3.copy(P).addScaledVector(SU, HP * 0.3)));
+  if (LUOGHI && c === LUOGHI.corpo) vis = Math.min(vis, LUOGHI.sole(tmp3.copy(P).addScaledVector(SU, HP * 0.3)));
   uPil.uSoleVis.value += (vis - uPil.uSoleVis.value) * 0.25;
   /* luce rimandata dal mondo vicino */
   uPil.uRimb.value.set(c.c.x, c.c.y, c.c.z, 0.11 * (1 - ss(0.0, c.r * 1.6, vc.alt)));
@@ -1722,6 +1765,15 @@ function interazioni(dt){
         if (!visto.scotta){ visto.scotta = 1; messaggio('Il suolo scotta', PER_ID.area.hex); } }
     } else caldo = 0;
   }
+  /* monumenti dei lavori, nel canyon di Portfolio: avvicinandosi si accendono; la prima volta contano come scoperti */
+  if (LUOGHI) LUOGHI.lista.forEach(function(o){
+    var qui = o.dist < (o.qui ? 0.095 : 0.080); if (qui === !!o.qui) return; o.qui = qui; if (!qui) return;
+    suono('luogo', o.i);
+    if (o.vista) return; o.vista = true; SALVA.l.push(o.lavoro.slot); salva();
+    var n = LUOGHI.lista.filter(function(x){ return x.vista; }).length, tot = LUOGHI.lista.length;
+    messaggio(o.nome + ' · ' + n + ' di ' + tot, o.hex, 3600); scintille(tmp.copy(o.w).addScaledVector(o.su, 0.02), o.col, RIDOTTO ? 12 : 60, 0.25, 1.1, 0.004);
+    if (n === tot) setTimeout(function(){ if (stato === 'gioco'){ messaggio('Tutti i lavori scoperti', o.hex, 3600); suono('mondo'); } }, 3800);
+  });
   /* Bologna, sulla Terra */
   if (P.distanceTo(api.bologna) < 0.075 && !visto.bologna){ visto.bologna = 1; messaggio('Bologna: qui c’è lo studio', '#CDFD67'); suono('bip'); }
   if (P.distanceTo(api.bologna) > 0.25) visto.bologna = 0;
@@ -1737,6 +1789,7 @@ function brace(p, n){
 var azione = null;
 function cercaAzione(){
   var best = null, ba = 1e9;
+  if (LUOGHI && LUOGHI.attivi()){ LUOGHI.lista.forEach(function(o){ if (o.lavoro.url && o.dist < 0.066 && o.dist < ba){ ba = o.dist; best = o.azione || (o.azione = { id: o.lavoro.slot, nome: o.nome, luogo: o }); } }); if (best) return best; }
   CORPI.forEach(function(c){ var a = P.distanceTo(c.c) - c.r, lim = c.id === 'centro' ? 0.5 : c.r * 1.05 + 0.1; if (a < lim && a < ba){ ba = a; best = c; } });
   return best;
 }
@@ -1744,6 +1797,7 @@ function testoAzione(c){ return c.id === 'centro' ? 'Accendi Nemesi' : c.id === 
 function interagisci(){
   if (stato !== 'gioco' || pannello || !azione) return;
   var c = azione;
+  if (c.luogo){ rilascia(); suono('apri'); window.open(c.luogo.lavoro.url, '_blank', 'noopener'); return; }   // il sito del lavoro, in una scheda nuova
   if (c.id === 'centro'){ api.impulso(tmp.copy(P).sub(NEMESI.g.position)); suono('onda'); return; }
   if (c.id === 'area'){ esciVerso('area'); return; }
   apriPannello(c.id);
@@ -1912,6 +1966,9 @@ var hud = (function(){
     s.innerHTML = '<i></i><b>' + c.nome + '</b><span class="pt"><span></span><span></span><span></span></span>';
     segniEl.appendChild(s); return { el: s, c: c, pt: s.querySelectorAll('.pt span'), x: -1, y: -1, fuori: null, su: null };
   });
+  /* segni dei monumenti: si vedono solo vicino al loro mondo (4.99) */
+  function segniLuoghi(lista){ lista.forEach(function(o){ var s = document.createElement('div'); s.className = 'gm-segno'; s.style.setProperty('--c', o.hex); s.appendChild(document.createElement('i')); var b = document.createElement('b'); b.textContent = o.nome; s.appendChild(b);
+    segniEl.appendChild(s); segni.push({ el: s, c: { c: o.cima, r: 0, id: o.lavoro.slot }, l: o, pt: [], x: -1, y: -1, fuori: null, su: null }); }); }
   var laserEl = q('.gm-laser'), ultimoLaser = null, ultimoSpara = null;
   var miniT = null, ultimoDove = '', ultimoE = -1, ultimoAz = null, nomeT = null, nomeIc = null, ultimaMira = '';
   return {
@@ -1929,7 +1986,7 @@ var hud = (function(){
     },
     conta: function(){
       var n = presiTutti(); frB.textContent = n; fr.classList.remove('pop'); void fr.offsetWidth; fr.classList.add('pop');
-      segni.forEach(function(s){ var k = presiDi(s.c); s.pt.forEach(function(p, i){ p.classList.toggle('on', i < k); }); });
+      segni.forEach(function(s){ if (s.l) return; var k = presiDi(s.c); s.pt.forEach(function(p, i){ p.classList.toggle('on', i < k); }); });
       rico.classList.toggle('su', n >= NF);
     },
     ricomincia: function(on){ rico.classList.toggle('su', on); },
@@ -1969,7 +2026,8 @@ var hud = (function(){
         tmp.copy(c.c).applyMatrix4(camera.matrixWorldInverse);
         var dist = tmp.length(), dietro = tmp.z > 0, rpx = c.r * fpx / Math.max(dist, 0.01);
         var sc = api.proietta(c.c, {}), x = sc.x, y = sc.y - rpx - 22, fuori = false, ang = 0;
-        if (vis && (rpx > H * 0.3 || P.distanceTo(c.c) - c.r < c.r * 0.9)) vis = false;   // ci si è sopra: il nome è già in alto a sinistra
+        if (sg.l) vis = vis && LUOGHI.attivi() && vc.alt < 0.35 && sg.l.dist > 0.085;
+        else if (vis && (rpx > H * 0.3 || P.distanceTo(c.c) - c.r < c.r * 0.9)) vis = false;   // ci si è sopra: il nome è già in alto a sinistra
         if (dietro || x < m || x > W - m || y < top || y > H - bot){
           fuori = true;
           var dx = tmp.x, dy = -tmp.y; if (dietro && Math.abs(dx) + Math.abs(dy) < 1e-3) dy = 1;
@@ -1992,6 +2050,7 @@ var hud = (function(){
       });
       if (nomeIc){ var sp = api.proietta(nomeIc.o.position, {}); nomeEl.style.transform = 'translate3d(' + (sp.x - nomeEl.offsetWidth / 2).toFixed(1) + 'px,' + (sp.y - 46).toFixed(1) + 'px,0)'; }
     },
+    luoghi: segniLuoghi,
     segniVia: function(){ segni.forEach(function(sg){ sg.su = false; sg.el.classList.remove('su'); }); }
   };
 })();
@@ -2192,6 +2251,7 @@ function suono(n, x){
     case 'decollo': soffio(0.5, 200, 1400, 0.1); nota(90, 0.35, 'sine', 0.12, 0, 160); break;
     case 'carica': soffio(0.2, 260, 1500, 0.07); nota(120, 0.18, 'sine', 0.05, 0, 220); break;
     case 'passo': nota(70 + (x || 0) * 30, 0.09, 'sine', 0.045 + (x || 0) * 0.05, 0, 46); soffio(0.06, 1500, 500, 0.01 + (x || 0) * 0.02, 'bandpass'); break;
+    case 'luogo': [[196, 293.66, 440], [261.63, 392, 587.33], [110, 164.81, 233.08], [329.63, 493.88, 739.99]][x % 4].forEach(function(f, i){ nota(f, 1.9, i ? 'sine' : 'triangle', 0.09 - i * 0.02, i * 0.13); }); soffio(1.0, 200, 1600, 0.05); break;
     case 'onda': nota(220, 1.4, 'sine', 0.15, 0, 440); soffio(1.4, 200, 2400, 0.06); break;
     case 'bip': nota(988, 0.15, 'sine', 0.1); nota(1318.5, 0.25, 'sine', 0.1, 0.12); break;
     case 'apri': nota(660, 0.16, 'sine', 0.08); nota(990, 0.2, 'sine', 0.07, 0.07); break;
@@ -2566,6 +2626,7 @@ function punta(){
     var c = CORPI[i]; if (c.rotto) continue;
     if (protetto(c)){
       var ts = toccaSuolo(c, o, d, oltre * 0.6, c.r * 2 + 0.6);
+      if (LUOGHI && c === LUOGHI.corpo){ var tl = LUOGHI.raggio(o, d, oltre * 0.6, ts > 0 ? ts : c.r * 2 + 0.6); if (tl > 0) ts = tl; }
       if (ts > 0 && ts < bt){ best = c; bt = ts; }
       continue;
     }
@@ -2940,7 +3001,7 @@ function avvia(){
   tlEntrata.to(FX, { flash: 0, duration: 0.6, ease: 'power2.in' }, 0.62);
   return true;
 }
-function viaTerreno(){ if (TERR){ TERR.spegni(); CORPI.forEach(function(c){ c.F = 0; }); } }
+function viaTerreno(){ if (LUOGHI) LUOGHI.spegni(); if (TERR){ TERR.spegni(); CORPI.forEach(function(c){ c.F = 0; }); } }
 function azzeraMovimenti(){
   GAMBE.validi = false; ATT.A = 0; ATT.eroe = false; ATT.t = 9; carica = -1; stacco = -1; caricaK = 0; ikW = 0; eroeK = 0; raggiungi = 0;
   accS.set(0, 0, 0); velPrima.copy(VEL).multiplyScalar(1 / K); omH = 0; PASSO.fermo = true; PASSO.gk = 0; PASSO.c = 0; ONDA.c = null;
@@ -3011,6 +3072,7 @@ function passo(dt){
   aggiornaParticelle(dt);
   aggiornaFrammenti(dt);
   if (stato === 'gioco') interazioni(dt);
+  if (LUOGHI) LUOGHI.aggiorna(dt, LUOGHI.corpo.F * ss(0, 1, LUOGHI.corpo.tk), P, P.distanceTo(LUOGHI.corpo.c) - LUOGHI.corpo.r);
   superficie(); disegnaTerreno();
   aggiornaFumo(dt, vicino().alt < 0.7 ? vicino().c : null);
   suoniContinui();
@@ -3030,6 +3092,10 @@ var pronto = (MOBILE ? scarica(PILOTA_LEGGERO) : scarica(PILOTA_PC).catch(functi
     costruisci(leggiModello(buf));
     /* sul computer i pezzi dei mondi per il laser (4.41): si fanno qui, una volta, insieme agli shader */
     if (TERR) try { TERR.cuoci(); } catch (e){ TERR = null; try { console.warn('Terreno: ' + e.message); } catch (er){} }
+    if (TERR && window.LuoghiNemesi) try {
+      LUOGHI = window.LuoghiNemesi(api, { TERR: TERR, corpo: PER_ID.portfolio, GRANA: GRANA });
+      if (LUOGHI){ LUOGHI.crea(); LUOGHI.lista.forEach(function(o){ o.vista = SALVA.l.indexOf(o.lavoro.slot) >= 0; }); hud.luoghi(LUOGHI.lista); }
+    } catch (e){ LUOGHI = null; try { console.warn('Luoghi: ' + e.message); } catch (er){} }
     if (LASER) try { CORPI.forEach(creaRottura); } catch (e){ LASER = false; try { console.warn('Laser: ' + e.message); } catch (er){} }
     /* compila gli shader prima di mostrarli (niente scatto alla prima accensione) */
     PIL.root.visible = true; particelle.visible = true; cristalli.visible = true; colonne.visible = true;
@@ -3037,10 +3103,12 @@ var pronto = (MOBILE ? scarica(PILOTA_LEGGERO) : scarica(PILOTA_PC).catch(functi
     var fr = CORPI.filter(function(c){ return c.fr; });
     fr.forEach(function(c){ c.fr.mesh.visible = c.fr.nuc.visible = c.fr.onda.visible = true; }); if (LASER){ raggio.visible = true; scheggeL.visible = true; lampi.visible = true; }
     fumo.visible = true; if (TERR){ TERR.cupola.visible = TERR.rocceMesh.visible = true; if (!TERR.rocceMesh.parent) scene.add(TERR.rocceMesh); CORPI.forEach(function(c){ TERR.mesh[c.id].visible = true; }); }
+    if (LUOGHI) LUOGHI.tuttoVisibile(true);
     try { api.renderer.compile(scene, camera); if (SUOLO){ PIL.root.updateMatrixWorld(true); ombraPilota(NEMESI.mat.uniforms, 1); NEMESI.mat.uniforms.uSagF.value = 0; api.renderer.initTexture(GRANA); api.renderer.initTexture(CELLE); } } catch (e){}
     if (SUOLO) CORPI.forEach(function(c){ coloreSuolo(c, ALTO, colP); });
     fr.forEach(function(c){ c.fr.mesh.visible = c.fr.nuc.visible = c.fr.onda.visible = false; }); raggio.visible = false; scheggeL.visible = false; lampi.visible = false;
     if (TERR){ TERR.cupola.visible = TERR.rocceMesh.visible = false; CORPI.forEach(function(c){ TERR.mesh[c.id].visible = false; }); }
+    if (LUOGHI) LUOGHI.tuttoVisibile(false);
     mostraPilota(false);
   });
 
@@ -3050,7 +3118,7 @@ window.__gioco = {
     corpo: corpo && corpo.id, vicino: vicino().c.id, quota: +vicino().alt.toFixed(3), energia: +energia.toFixed(2), frammenti: presiTutti() + '/' + NF, azione: azione && azione.id }; },
   /* porta il pilota vicino a un mondo (quota sopra la superficie), con la camera dietro */
   scala: function(){ return +K.toFixed(4); },
-  terreno: function(){ return TERR; },
+  terreno: function(){ return TERR; }, luoghi: function(){ return LUOGHI; },
   linea: function(){ var c = corpo, r = [], a = CAM.pos.clone(), b = P.clone().addScaledVector(SU, HP * 0.42); for (var i = 0; i <= 10; i++){ var v = a.clone().lerp(b, i / 10).sub(c.c), l = v.length(); r.push(+(l - suoloDi(c, v.multiplyScalar(1 / l))).toFixed(4)); } return { d: +a.distanceTo(b).toFixed(4), r: r }; },
   /* quanto un punto sta sopra il suolo vero del mondo id (rilievo, coni e rocce; vale per il mondo vicino al pilota) */
   sopra: function(id, p){ var c = PER_ID[id], v = new V3().fromArray(p).sub(c.c), l = v.length(); return +(l - suoloDi(c, v.multiplyScalar(1 / l))).toFixed(5); },
@@ -3066,6 +3134,8 @@ window.__gioco = {
   tasto: function(nome, v){ IN[nome] = v ? 1 : 0; return true; },
   /* velocità lungo l'alto locale (negativa = giù), per provare atterraggi */
   spingi: function(v, avanti){ VEL.copy(SU).multiplyScalar(v * K).addScaledVector(H, (avanti || 0) * K); terra = false; sospeso = 0; return true; },
+  /* gira pilota e camera verso una direzione della scena */
+  verso: function(d){ CF.fromArray(d).addScaledVector(SU, -CF.dot(SU)).normalize(); H.copy(CF); Hprima.copy(H); camPronta = false; return true; },
   /* mette il pilota in un punto preciso (con una velocità), per provare anelli, icone, geyser e vulcani */
   punto: function(p, v){ P.fromArray(p); aggiornaK(true); preparaTerreno(9); VEL.fromArray(v || [0, 0, 0]).multiplyScalar(K); terra = false; sospeso = 0; camPronta = false; azzeraMovimenti(); return true; },
   /* piedi: punto piantato e punto vero della suola (per controllare che non scivolino) */
@@ -3110,6 +3180,7 @@ window.__gioco = {
   /* 4.43: stato del colpo in corso (punta che corre, mondo preso, aiuto alla mira) e distanza del mondo nel mirino */
   laser: function(){ var c = punta(); return { t: +LZ.t.toFixed(2), k: +LZ.k.toFixed(2), fronte: +LZ.fronte.toFixed(2), lungo: +LZ.lungo.toFixed(2), arrivato: LZ.arrivato,
     mira: c ? c.id : null, aiuto: LZ.aiuto, dist: c ? +LZ.mira.distanceTo(P).toFixed(2) : null, colpo: LZ.colpo ? LZ.colpo.id : null, lampi: lampi.visible }; },
+  camera: function(){ return camera.position.clone(); },
   cam: function(){ return { cf: CF.toArray().map(function(x){ return +x.toFixed(3); }), pitch: +PITCH.toFixed(3) }; }
 };
 

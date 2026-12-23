@@ -5,7 +5,7 @@ Portfolio di Nemesi Web, lo studio di Mark: **una pagina sola che non scorre, i 
 - Apertura: entrata della camera. Il video dell'apertura è spento (`VIDEO = false` in `js/avvio.js`), ma i file restano in `video/`; per riaccenderlo: `VIDEO = true` e di nuovo `<script src="js/apertura.js">` in fondo a `index.html`.
 - Mondi: al centro Nemesi, collegato da linee al neon a Bio, Portfolio (due siti e due giochi), Studio (Terra con Bologna e Google Maps), Tool (icone 3D), Contatti (modulo via Resend) e Area riservata (pianeta di lava → `area-riservata.html`). Nomi in 3D di marmo bianco, da Blender.
 - Comandi: clic su mondo, nome o barra → la camera vola e si apre il pannello; «Indietro», Esc o il logo riportano al centro; la «manina» gira il blocco.
-- **Game Mode** (`mondi/gioco.js`, switch «Game», solo sul computer): un androide femminile bianco originale (mai Iron Man; da `mondi/blender/androide*.py`, fiamme rosse) vola, atterra, cammina e raccoglie 21 frammenti. Scendendo il pilota si riduce di 7 volte e i mondi hanno il terreno vero (`mondi/terreno.js`). Switch «Manuale / Auto» per il volo automatico. F o clic spara il laser: il mondo colpito si frantuma e si ricompone.
+- **Game Mode** (`mondi/gioco.js`, switch «Game», solo sul computer): un androide femminile bianco originale (mai Iron Man; da `mondi/blender/androide*.py`, fiamme rosse) vola, atterra, cammina e raccoglie 21 frammenti. Scendendo il pilota si riduce di 7 volte e i mondi hanno il terreno vero (`mondi/terreno.js`). Su Portfolio c'è un canyon con un monumento per ogni lavoro (`mondi/luoghi.js`). Switch «Manuale / Auto» per il volo automatico. F o clic spara il laser: il mondo colpito si frantuma e si ricompone.
 - Accento `#CDFD67` (le variabili si chiamano ancora `--arancio*`).
 
 **Prima di toccare i mondi, l'apertura, il gioco o il logo leggi `NOTE-TECNICHE.md`.**
@@ -30,7 +30,7 @@ Da `file://` le texture non si caricano. Node in `~/.local/lib/node/bin`, puppet
 - Senza WebGL o dentro un riquadro la pagina è ferma, sezioni una sotto l'altra.
 
 ## Struttura essenziale
-- `index.html` (barra, pannelli, CSS), `mondi/` (`mondi.js`, `gioco.js`, `terreno.js` (rilievo, rocce e cieli del Game Mode), `tex/`, `nomi.bin`, `pilota-pc.bin` (il pilota del Game Mode), `pilota.bin` (leggero, solo di riserva dalla 4.54), `blender/` con gli script per rifarli).
+- `index.html` (barra, pannelli, CSS), `mondi/` (`mondi.js`, `gioco.js`, `terreno.js` (rilievo, rocce e cieli del Game Mode), `luoghi.js` (monumenti da scoprire nel Game Mode), `tex/`, `nomi.bin`, `pilota-pc.bin` (il pilota del Game Mode), `pilota.bin` (leggero, solo di riserva dalla 4.54), `blender/` con gli script per rifarli).
 - `area-riservata.html` + `js/area-riservata.js` (sito), `js/area-personale.js` (Anime, Preferiti, Info con note, progetti, accessi e API token, Tool, Comandi; dati solo su Supabase), `js/area-effetti.js` (tema «spazio»).
 - Testi e foto con `data-testo`/`data-slot`: la fonte vera è la tabella `contenuti` di Supabase, che la build di Vercel riscrive in `data/testi.json` e `data/immagini.json` prima di `scripts/genera_contenuti.py`. Mai cambiarli solo nell'HTML o solo nei JSON: dall'area, oppure su Supabase (con l'ok di Mark) e negli stessi JSON di `data/`.
 - `images/logo/`: **mai modificare i PNG del logo**; icone con sfondo trasparente. `images/lavori/` (1600×900), `images/anteprima.jpg` (`?v=7`).
@@ -48,7 +48,7 @@ Da `file://` le texture non si caricano. Node in `~/.local/lib/node/bin`, puppet
 ## In sospeso
 - **Lava**: pianeta dell'area riservata molto più realistico.
 - **Pianeti**: rifare la grafica, ora sembrano palle.
-- **Luoghi da scoprire nel Game Mode**: Mark vuole pianeti da esplorare. Scala e terreno sono fatti (4.97); i luoghi da mettere sui mondi si scelgono con Mark.
+- **Luoghi da scoprire nel Game Mode**: Mark vuole pianeti da esplorare. Portfolio è fatto (4.99: canyon e quattro monumenti). I luoghi di Studio, Tool, Contatti, Bio e Area riservata si scelgono con Mark.
 - **Interazione**: al clic su un mondo serve più di un pannello, con un effetto forte al primo sguardo.
 - **Sicurezza**: la CSP è in sola osservazione dal 07/12/2026 (4.05). Da fine dicembre 2026: leggere nei log di Vercel le segnalazioni «csp» e, se pulite, passare da `Content-Security-Policy-Report-Only` a `Content-Security-Policy`. HSTS sui sottodomini sconsigliato (Aruba).
 - **Da far provare a Mark**: elenco in `NOTE-TECNICHE.md`, sezione «Da far provare a Mark».
