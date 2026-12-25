@@ -178,15 +178,16 @@ var FS_PENDENZE = [
   '}'
 ].join('\n');
 
+/* 5.00: a passi, un mondo per volta («uno»), così la pagina resta viva; «forme» sono i due disegni da dare prima a api.preparaShader() */
 function cuoci(){
-  var q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), sc = new THREE.Scene(), cam = new THREE.Camera(), prima = R.getRenderTarget(); q.frustumCulled = false; sc.add(q);
+  var q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), sc = new THREE.Scene(), cam = new THREE.Camera(); q.frustumCulled = false; sc.add(q);
   var vuota = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); vuota.needsUpdate = true;
   var la = api.MONDI.area.mat.uniforms, piani = []; for (var i = 0; i < 16; i++) piani.push(new THREE.Vector4());
   var mc = new THREE.ShaderMaterial({ vertexShader: VS_QUADRO, fragmentShader: FS_COTTURA, depthTest: false, depthWrite: false,
     uniforms: { uTipo: U(0), uR: U(1), tL: U(vuota), tM: U(vuota), uPiani: U(piani), uVia: U(CANYON.punti), uBocche: la.uBocche, uConi: la.uConi } });
   var mp = new THREE.ShaderMaterial({ vertexShader: VS_QUADRO, fragmentShader: FS_PENDENZE, depthTest: false, depthWrite: false, uniforms: { tAlt: U(null), uR: U(1) } });
-  CORPI.forEach(function(c){
-    var D = DATI[c.id], W = D.W, H = W / 2, u = c.mat.uniforms;
+  return { forme: [new THREE.Mesh(q.geometry, mc), new THREE.Mesh(q.geometry, mp)], uno: function(c){
+    var D = DATI[c.id], W = D.W, H = W / 2, u = c.mat.uniforms, prima = R.getRenderTarget();
     var rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
     piani.forEach(function(p){ p.set(0, 0, 0, 0); });
     if (c.id === 'studio'){ var b = api.MONDI.studio.bologna; piani[0].set(b.x, b.y, b.z, 0.10); }
@@ -200,9 +201,8 @@ function cuoci(){
     var rp = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
       wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, anisotropy: Math.min(8, R.capabilities.getMaxAnisotropy()), depthBuffer: false, generateMipmaps: true });
     mp.uniforms.tAlt.value = rt.texture; mp.uniforms.uR.value = c.r; mp.uniformsNeedUpdate = true; q.material = mp; R.setRenderTarget(rp); R.render(sc, cam);
-    c.terr = { W: W, H: H, alt: alt, roc: roc, mas: mas, max: mx, tAlt: rt.texture, tPend: rp.texture, D: D };
-  });
-  R.setRenderTarget(prima); mc.dispose(); mp.dispose(); q.geometry.dispose();
+    c.terr = { W: W, H: H, alt: alt, roc: roc, mas: mas, max: mx, tAlt: rt.texture, tPend: rp.texture, D: D }; R.setRenderTarget(prima);
+  }, fine: function(){ mc.dispose(); mp.dispose(); q.geometry.dispose(); } };
 }
 
 /* ════════════════════════════ lettura in JavaScript ════════════════════════════ */
@@ -419,7 +419,7 @@ var FS_ROCCE = [
   '  if (uPil.w > 0.001){ vec3 dl = (uPil.xyz - vPw) / uK; float d2 = dot(dl, dl); col += uPilCol * uPil.w / (1.0 + d2 * 900.0) * (1.0 - smoothstep(0.012, 0.09, d2)) * (0.3 + 0.7 * max(dot(N, dl * inversesqrt(d2 + 1e-8)), 0.0)) * (0.1 + alb * 2.6); }',
   '  gl_FragColor = vec4(foschiaT(col, vPw), 1.0); }'
 ].join('\n');
-var uR = Object.assign({ uSole: U(SOLE), uSoleCol: U(api.SOLE_COL), uDetR: U(1), uPl: U(new V3()), uSpig: U(1), uRa: U(new V3()), uRb: U(new V3()), uLuc: U(0), tGrana: U(null), uCentro: U(null), uPil: U(new THREE.Vector4()), uPilCol: U(new V3()), uK: U(1) }, u);
+var uR = Object.assign({ uSole: U(SOLE), uSoleCol: U(api.SOLE_COL), uDetR: U(1), uPl: U(new V3()), uSpig: U(1), uRa: U(new V3()), uRb: U(new V3()), uLuc: U(0), tGrana: U(null), uCentro: U(new V3()), uPil: U(new THREE.Vector4()), uPilCol: U(new V3()), uK: U(1) }, u);
 var gruppoR = new THREE.Group(); gruppoR.visible = false;
 function creaRocce(){
   uR.tGrana.value = gi.GRANA;
@@ -524,7 +524,10 @@ function disegna(c, F, cam, suolo, vista, sole, pil){
   /* il guscio dell'atmosfera visto dallo spazio lascia il posto al cielo visto da sotto */
   if (M.atmo) M.atmo.material.uniforms.uF.value *= 1 - vista;
 }
-return { canyon: CANYON, glsl: { alt: GLSL_ALT, cielo: GLSL_CIELO, aria: GLSL_ARIA, ombra: GLSL_OMBRA_ROCCE }, cuoci: function(){ uC.tGrana.value = gi.GRANA; cuoci(); CORPI.forEach(crea); creaRocce(); }, sasso: sasso, spingi: spingi, rocceMesh: gruppoR, altezza: altezza, rocce: function(c, x, y, z){ return leggi(c, c.terr.roc, x, y, z); }, maschera: function(c, x, y, z){ return leggi(c, c.terr.mas, x, y, z); },
+return { canyon: CANYON, glsl: { alt: GLSL_ALT, cielo: GLSL_CIELO, aria: GLSL_ARIA, ombra: GLSL_OMBRA_ROCCE }, cuoci: function(){
+    uC.tGrana.value = gi.GRANA; var k = cuoci();
+    return { forme: k.forme, passi: CORPI.map(function(c){ return function(){ k.uno(c); crea(c); }; }).concat(function(){ k.fine(); creaRocce(); }) };
+  }, sasso: sasso, spingi: spingi, rocceMesh: gruppoR, altezza: altezza, rocce: function(c, x, y, z){ return leggi(c, c.terr.roc, x, y, z); }, maschera: function(c, x, y, z){ return leggi(c, c.terr.mas, x, y, z); },
   fattore: function(alt){ return 1 - ss(QUOTA_BASSA, QUOTA_ALTA, alt); }, disegna: disegna, spegni: spegni, mesh: mesh, cupola: cupola, u: u, attivo: function(){ return attivo; } };
 };
 })();

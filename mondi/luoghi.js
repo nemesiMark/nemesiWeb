@@ -361,10 +361,10 @@ var FS_MON = [
   /* la sabbia del deserto si posa dove guarda in su e in basso, vicino al suolo */
   '  float pos = smoothstep(0.62, 0.98, dot(Ng, su)) * smoothstep(0.40, 0.62, w + 0.10 * (1.0 - ao)) * 0.72 + smoothstep(1.9, 0.0, vL.y) * smoothstep(0.42, 0.66, w) * 0.5; pos = clamp(pos * polv, 0.0, 0.9);',
   '  alb = mix(alb, uSabbia * (0.8 + 0.4 * c.a), pos); me *= 1.0 - pos; ru = clamp(mix(ru * (0.82 + 0.36 * w), 0.95, pos), 0.045, 1.0);',
-  '  float ndlG = dot(su, uSole), nl = dot(N, uSole), nv = max(dot(N, V), 0.02), giorno = smoothstep(-0.06, 0.06, ndlG);',
+  '  float ndlG = dot(su, uSole), nl = dot(N, uSole), nv = clamp(dot(N, V), 0.02, 1.0), giorno = smoothstep(-0.06, 0.06, ndlG);',
   '  float luce = nl > 0.0 && dot(Ng, uSole) > -0.05 ? vOmbT * giorno * ombraRocce(vPw + Ng * 0.00022, 0.0014) : 0.0; nl = max(nl, 0.0); if (uSagF > 0.001 && luce > 0.0) luce *= 1.0 - uSagF * ombraSagoma(vPw);',
   '  vec3 F0 = mix(vec3(0.04), alb, me), H = normalize(V + uSole); float al = ru * ru, a2 = al * al, nh = max(dot(N, H), 0.0), dd = nh * nh * (a2 - 1.0) + 1.0, k = (ru + 1.0) * (ru + 1.0) * 0.125;',
-  '  vec3 Fs = F0 + (1.0 - F0) * pow(1.0 - max(dot(V, H), 0.0), 5.0); float sp = min(a2 / (dd * dd), 60.0) / (4.0 * (nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));',
+  '  vec3 Fs = F0 + (1.0 - F0) * pow(1.0 - clamp(dot(V, H), 0.0, 1.0), 5.0); float sp = min(a2 / (dd * dd), 60.0) / (4.0 * (nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));',
   '  vec3 dif = alb * (1.0 - me), sole = uSoleCol * luce * nl, col = (dif + Fs * sp) * sole;',
   '  vec3 terra = uSabbia * uSoleCol * (0.10 + 0.55 * max(ndlG, 0.0)) * giorno * 0.42;',   // luce che rimbalza dal fondo del canyon
   '  col += dif * (luceCielo(N, su, ndlG) + terra * (0.55 - 0.45 * dot(N, su))) * ao;',
@@ -388,7 +388,7 @@ gruppo.visible = false;
 var VS_ALONE = 'varying vec2 vQ; void main(){ vQ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 var FS_ALONE = 'uniform vec3 uTinta; uniform float uAcc; varying vec2 vQ; void main(){ float r = length(vQ); if (r < 3.86) discard; float a = exp(-(r - 3.86) * 0.95) * smoothstep(8.6, 6.0, r) * (0.05 + 0.30 * uAcc); gl_FragColor = vec4(uTinta * vec3(0.55, 0.36, 0.30) * a, 1.0); }';
 var VS_FASCIO = 'uniform vec3 uB; uniform vec3 uS; uniform float uLun; varying vec2 vQ; void main(){ vec3 lato = normalize(cross(uS, normalize(cameraPosition - uB)) + 1e-6); vec3 pw = uB + uS * (position.y * uLun) + lato * (position.x * 0.010 * clamp(distance(cameraPosition, uB) / 0.25, 0.45, 4.0) * (1.0 + 1.6 * position.y)); vQ = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(pw, 1.0); }';
-var FS_FASCIO = 'uniform vec3 uTinta; uniform float uFz; varying vec2 vQ; void main(){ float a = pow(1.0 - vQ.y, 1.7) * exp(-vQ.x * vQ.x * 4.0) * smoothstep(0.0, 0.03, vQ.y); gl_FragColor = vec4(uTinta * a * uFz, 1.0); }';
+var FS_FASCIO = 'uniform vec3 uTinta; uniform float uFz; varying vec2 vQ; void main(){ float a = pow(max(1.0 - vQ.y, 0.0), 1.7) * exp(-vQ.x * vQ.x * 4.0) * smoothstep(0.0, 0.03, vQ.y); gl_FragColor = vec4(uTinta * a * uFz, 1.0); }';
 function crea(){
   var lavori = leggiLavori(), posti = TERR.canyon.posti, uT = TERR.u, comuni = Object.assign({ uSole: U(SOLE), uSoleCol: U(api.SOLE_COL), uDetR: U(C.r), tGrana: U(gi.GRANA), uCentro: U(C.c), uPil: C.mat.uniforms.uPil, uPilCol: C.mat.uniforms.uPilCol, uK: C.mat.uniforms.uK || U(1), uTempo: U(0), uSabbia: U(sabbia) }, uT);
   ['tSag', 'uSagO', 'uSagX', 'uSagY', 'uSagZ', 'uSagF', 'uOmb', 'uOmbF'].forEach(function(k){ comuni[k] = C.mat.uniforms[k]; });
@@ -408,7 +408,8 @@ function crea(){
     /* riferimento del posto: y = alto locale, z = verso chi arriva */
     var y = posto.n.clone(), z = posto.da.clone(), x = new V3().crossVectors(y, z).normalize(); z.crossVectors(x, y);
     g.quaternion.setFromRotationMatrix(new M4().makeBasis(x, y, z)); mesh.frustumCulled = alone.frustumCulled = false;
-    LISTA.push({ i: i, lavoro: l, nome: l.nome, hex: D.hex, col: tinta, g: g, mesh: mesh, u: u, fascio: fascio, uF: uF, forme: O.forme, n: y, x: x, y: y, z: z, pos: new V3(), w: new V3(), su: new V3(), cima: new V3(), acc: 0.0, vista: false, dist: 9, fase: i * 1.7, alt: TERR.altezza(C, y.x, y.y, y.z), foto: false });
+    LISTA.push({ i: i, lavoro: l, nome: l.nome, hex: D.hex, col: tinta, g: g, mesh: mesh, u: u, fascio: fascio, uF: uF, forme: O.forme, n: y, x: x, y: y, z: z, pos: new V3(), w: new V3(), su: new V3(), cima: new V3(), acc: 0.0, vista: false, dist: 9, fase: i * 1.7, tempo: i * 1.7, passo: 1, gF: griglia(mesh.geometry, false), gM: griglia(mesh.geometry, true), posti: null, alt: TERR.altezza(C, y.x, y.y, y.z), foto: false });
+    LISTA[i].posti = comodi(LISTA[i].gF);
   });
   matO = new THREE.ShaderMaterial({ defines: { OMBRA: '' }, uniforms: { uParte: U(new M4()) }, vertexShader: VS_MON, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }', side: THREE.DoubleSide });
   rtO = new THREE.WebGLRenderTarget(N_OMB * 2, N_OMB * 2, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: false });
@@ -446,9 +447,9 @@ function mette(F){
     o.g.updateWorldMatrix(true, true); o.u.uGira.value.extractRotation(o.g.matrixWorld); o.cima.copy(o.w).addScaledVector(o.su, 0.098);
   });
 }
-/* il pezzo mobile di ognuno: ago e barra, pagina, occhio, morse dell'anello */
+/* il pezzo mobile di ognuno: ago e barra, pagina, occhio, morse dell'anello. 5.00: quando il pilota è in cima rallenta e si ferma (o.passo) */
 function muove(o, t){
-  var m = o.u.uParte.value, k = o.lavoro.slot, a = o.acc;
+  var m = o.u.uParte.value, k = o.lavoro.slot, a = o.acc * o.passo;
   if (k === 'lavoro-rainink'){ var v = RIDOTTO ? 0 : Math.sin(t * 71) * 0.035 * a; m.makeTranslation(v * 0.16, v, 0); }
   else if (k === 'lavoro-olimp'){ var f = (t * 0.16) % 1, e = RIDOTTO ? 0 : ss(0.30, 0.78, f); o.giro = e; var ang = 0.06 + e * (PI - 1.36); mR.makeTranslation(0, 0, -1.32); mT.makeRotationY(-ang); m.copy(mR).multiply(mT); mR.makeTranslation(0, 0, 1.32); m.multiply(mR); }
   else if (k === 'lavoro-metalgear') m.makeTranslation(Math.sin(t * (RIDOTTO ? 0.2 : 0.8)) * 0.56, 0, 0);
@@ -482,7 +483,8 @@ function aggiorna(dt, F, P, quota){
   var si = on && cresce > 0.01 && F > 0.02;
   if (si !== attivi){ attivi = si; gruppo.visible = si; if (si) fresche = 1; else uT.uMoN.value = 0; }
   if (!attivi) return;
-  crea.u.uTempo.value = tempo; LISTA.forEach(function(o){ if (!o.foto) tela(o); o.u.uAcc.value = o.acc * (RIDOTTO ? 0.7 : 0.93 + 0.07 * Math.sin(tempo * 2.3 + o.fase)); muove(o, tempo + o.fase); });
+  crea.u.uTempo.value = tempo; LISTA.forEach(function(o){ if (!o.foto) tela(o); o.u.uAcc.value = o.acc * (RIDOTTO ? 0.7 : 0.93 + 0.07 * Math.sin(tempo * 2.3 + o.fase));
+    o.passo += ((io.ferma === o ? 0 : 1) - o.passo) * (1 - Math.exp(-dt * 3.5)); if (o.passo < 0.004) o.passo = 0; o.tempo += dt * o.passo; muove(o, o.tempo); });
   if (F > 0.6){ ombre(); uT.uMoN.value = LISTA.length; } else { uT.uMoN.value = 0; fresche = 1; }
 }
 function spegni(){ attivi = false; gruppo.visible = false; TERR.u.uMoN.value = 0; LISTA.forEach(function(o){ o.fascio.visible = false; o.acc = 0; }); }
@@ -507,6 +509,79 @@ function pedana(x, y, z){
     return UN * cresce * 0.1 * (ss(RB + 0.64, RB + 0.56, d) + ss(RB + 0.34, RB + 0.26, d) + ss(RB + 0.04, RB - 0.04, d)); }
   return 0;
 }
+/* ── cime (5.00): dove si può stare in piedi sopra un monumento. I triangoli veri rivolti in su stanno in una griglia vista dall'alto, così si sta sulla
+   superficie che si vede; le forme degli urti sono più semplici e più grosse. Il pezzo mobile può girare: i suoi triangoli si provano tutti, nel suo riferimento */
+var CELLA = 0.25, LATO_G = 40, MEZZO_G = LATO_G * CELLA / 2, mP = new M4(), mPi = new M4(), pC = new V3(), pS = new V3(), nC = new V3(), nS = new V3(), suM = new V3();
+function griglia(geo, mobile){
+  var p = geo.attributes.position.array, n = geo.attributes.normal.array, t = geo.attributes.aT.array, ix = geo.index.array, celle = [], T = [];
+  function cella(v){ return clamp(Math.floor((v + MEZZO_G) / CELLA), 0, LATO_G - 1); }
+  for (var i = 0; i < ix.length; i += 3){
+    var a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3; if ((t[a + 2] > 0.5) !== mobile || Math.max(p[a + 1], p[b + 1], p[c + 1]) < 0.35) continue;
+    var ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+    var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); if (l < 1e-8) continue;
+    if (nx * (n[a] + n[b] + n[c]) + ny * (n[a + 1] + n[b + 1] + n[c + 1]) + nz * (n[a + 2] + n[b + 2] + n[c + 2]) < 0) l = -l;
+    if (!mobile && ny / l < 0.5) continue;
+    var k = T.length; T.push(p[a], p[a + 1], p[a + 2], p[b], p[b + 1], p[b + 2], p[c], p[c + 1], p[c + 2], nx / l, ny / l, nz / l);
+    if (mobile) continue;
+    var i0 = cella(Math.min(p[a], p[b], p[c])), i1 = cella(Math.max(p[a], p[b], p[c])), j0 = cella(Math.min(p[a + 2], p[b + 2], p[c + 2])), j1 = cella(Math.max(p[a + 2], p[b + 2], p[c + 2]));
+    for (var j = j0; j <= j1; j++) for (var h = i0; h <= i1; h++) (celle[j * LATO_G + h] || (celle[j * LATO_G + h] = [])).push(k);
+  }
+  return T.length ? { T: new Float32Array(T), celle: celle } : null;
+}
+/* quanto è sotto il punto p (lungo -su) il triangolo più vicino rivolto verso su; -1 = niente. l = quali triangoli provare (senza: tutti); normale in out */
+function sottoP(T, l, p, su, out){
+  var best = 1e9, kb = -1, n = l ? l.length : T.length / 12;
+  for (var q = 0; q < n; q++){
+    var k = l ? l[q] : q * 12, d = T[k + 9] * su.x + T[k + 10] * su.y + T[k + 11] * su.z; if (d < 0.5) continue;
+    var t = (T[k + 9] * (p.x - T[k]) + T[k + 10] * (p.y - T[k + 1]) + T[k + 11] * (p.z - T[k + 2])) / d; if (t < 0 || t >= best) continue;
+    var x = p.x - su.x * t, y = p.y - su.y * t, z = p.z - su.z * t, dentro = true;
+    for (var e = 0; e < 3 && dentro; e++){
+      var a = k + e * 3, b = k + ((e + 1) % 3) * 3, c = k + ((e + 2) % 3) * 3, ex = T[b] - T[a], ey = T[b + 1] - T[a + 1], ez = T[b + 2] - T[a + 2], wx = x - T[a], wy = y - T[a + 1], wz = z - T[a + 2], cx = T[c] - T[a], cy = T[c + 1] - T[a + 1], cz = T[c + 2] - T[a + 2];
+      var px = ey * wz - ez * wy, py = ez * wx - ex * wz, pz = ex * wy - ey * wx; if (px * (ey * cz - ez * cy) + py * (ez * cx - ex * cz) + pz * (ex * cy - ey * cx) < -1e-9) dentro = false;
+    }
+    if (dentro){ best = t; kb = k; }
+  }
+  if (kb >= 0) out.set(T[kb + 9], T[kb + 10], T[kb + 11]); return kb < 0 ? -1 : best;
+}
+/* distanza (scena) dei piedi p dalla cima che hanno sotto: negativa se la cima è più in alto (al massimo di salto), null = niente. largo = raggio dell'appoggio:
+   il corpo resta su finché ha qualcosa sotto entro quel raggio. In out la normale; in io.sotto il monumento */
+function cima(p, out, salto, largo){
+  io.sotto = null; var o = presso(p, 0.022); if (!o) return null;
+  var s = UN * cresce, alto = salto / s, R0 = (largo || 0) / s, best = 1e9; locale(o, p, pC); pC.y += alto; if (pC.y < 0.35) return null;
+  if (o.gM){ mP.copy(o.u.uParte.value); mPi.copy(mP).invert(); suM.set(0, 1, 0).transformDirection(mPi); }
+  for (var i = 0; i < (R0 ? 7 : 1); i++){
+    pS.copy(pC); if (i){ pS.x += Math.cos(i * PI / 3) * R0; pS.z += Math.sin(i * PI / 3) * R0; }
+    var gi2 = Math.floor((pS.x + MEZZO_G) / CELLA), gj = Math.floor((pS.z + MEZZO_G) / CELLA), l = gi2 >= 0 && gj >= 0 && gi2 < LATO_G && gj < LATO_G ? o.gF.celle[gj * LATO_G + gi2] : null;
+    var t = l ? sottoP(o.gF.T, l, pS, C_SU, nS) : -1; if (t >= 0 && t < best - (i ? 0.02 : 0)){ best = t; nC.copy(nS); }
+    if (o.gM && !i){ t = sottoP(o.gM.T, null, pS.applyMatrix4(mPi), suM, nS); if (t >= 0 && t < best){ best = t; nC.copy(nS).transformDirection(mP); } }
+  }
+  if (best > 1e8) return null;
+  out.set(0, 0, 0).addScaledVector(o.x, nC.x).addScaledVector(o.y, nC.y).addScaledVector(o.z, nC.z).applyQuaternion(q0); io.sotto = o; return (best - alto) * s;
+}
+var C_SU = new V3(0, 1, 0);
+/* i punti comodi delle cime: piani, larghi più dei piedi, senza niente che sporge intorno. Chi ci scende sopra senza toccare i tasti di direzione ci viene portato piano */
+function comodi(G){
+  var N = 76, q = 0.12, h = new Float32Array(N * N).fill(-1), nx = new Float32Array(N * N), nz = new Float32Array(N * N), l = [], scelti = [], i, j, di, dj, p = new V3(), n = new V3();
+  for (j = 0; j < N; j++) for (i = 0; i < N; i++){
+    p.set((i - N / 2) * q, 9.9, (j - N / 2) * q); var ce = G.celle[Math.floor((p.z + MEZZO_G) / CELLA) * LATO_G + Math.floor((p.x + MEZZO_G) / CELLA)], t = ce ? sottoP(G.T, ce, p, C_SU, n) : -1;
+    if (t >= 0 && n.y > 0.8){ var k = j * N + i; h[k] = 9.9 - t; nx[k] = n.x / n.y; nz[k] = n.z / n.y; }
+  }
+  for (j = 3; j < N - 3; j++) for (i = 3; i < N - 3; i++){
+    var a = h[j * N + i], w = 0, sporge = 0; if (a < 2) continue;
+    for (dj = -3; dj <= 3; dj++) for (di = -3; di <= 3; di++){ if (di * di + dj * dj > 10) continue; var b = h[(j + dj) * N + i + di] - a + (nx[j * N + i] * di + nz[j * N + i] * dj) * q; if (Math.abs(b) < 0.07) w++; else if (b > 0.2) sporge++; }
+    if (w > 6 && sporge < 5) l.push({ v: w - sporge * 2 + a * 0.4 - Math.hypot(nx[j * N + i], nz[j * N + i]) * 8, x: (i - N / 2) * q, y: a, z: (j - N / 2) * q });
+  }
+  l.sort(function(a, b){ return b.v - a.v; });
+  for (i = 0; i < l.length && scelti.length < 48; i++) if (!scelti.some(function(s){ return Math.hypot(s.x - l[i].x, s.y - l[i].y, s.z - l[i].z) < 0.42; })) scelti.push(l[i]);
+  return scelti;
+}
+/* il punto comodo più vicino sotto i piedi p: in out lo spostamento (scena) per arrivarci sopra. Restituisce quanto tira (0 = niente) */
+function posto(p, out){
+  var o = presso(p, 0.03); if (!o) return 0; locale(o, p, pC); var m = null, dm = 1.5;
+  for (var i = 0; i < o.posti.length; i++){ var s = o.posti[i], giu = pC.y - s.y, d = Math.hypot(s.x - pC.x, s.z - pC.z); if (giu > -0.1 && giu < 4 && d < dm){ dm = d; m = s; } }
+  if (!m) return 0; out.set(0, 0, 0).addScaledVector(o.x, m.x - pC.x).addScaledVector(o.z, m.z - pC.z).applyQuaternion(q0).multiplyScalar(UN * cresce);
+  return ss(1.5, 1, dm) * ss(4, 2.4, pC.y - m.y);
+}
 /* primo punto di un raggio (o, d) contro i monumenti fra t0 e t1; -1 = niente */
 var pR = new V3();
 function raggio(o, d, t0, t1){
@@ -518,7 +593,9 @@ function raggio(o, d, t0, t1){
 /* sole sul punto p con i monumenti davanti (0..1) */
 function sole(p){ if (!attivi) return 1; var o = presso(p, 0.12); if (!o) return 1; var t = 0.0012, v = 1; for (var k = 0; k < 26 && t < 0.16; k++){ var s = distanza(o, pR.copy(p).addScaledVector(SOLE, t), 0.02); v = Math.min(v, s / (t * 0.05 + 0.0002)); if (v <= 0) return 0; t += Math.max(s * 0.9, 0.0006); } return clamp(v, 0, 1); }
 
-return { corpo: C, crea: crea, lista: LISTA, gruppo: gruppo, aggiorna: aggiorna, spegni: spegni, spinta: spinta, pedana: pedana, raggio: raggio, sole: sole, distanza: distanza, presso: presso, attivi: function(){ return attivi; },
-  tuttoVisibile: function(si){ gruppo.visible = si; LISTA.forEach(function(o){ o.fascio.visible = si; }); } };
+/* sotto = il monumento trovato dall'ultima cima(); ferma = il monumento su cui sta il pilota (lo dice gioco.js) */
+var io = { corpo: C, crea: crea, lista: LISTA, gruppo: gruppo, aggiorna: aggiorna, spegni: spegni, spinta: spinta, pedana: pedana, raggio: raggio, sole: sole, distanza: distanza, presso: presso, cima: cima, posto: posto, sotto: null, ferma: null, attivi: function(){ return attivi; },
+  radici: function(){ return [gruppo].concat(LISTA.map(function(o){ return o.fascio; })); } };
+return io;
 };
 })();

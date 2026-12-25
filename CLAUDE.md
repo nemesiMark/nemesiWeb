@@ -30,7 +30,7 @@ Da `file://` le texture non si caricano. Node in `~/.local/lib/node/bin`, puppet
 - Senza WebGL o dentro un riquadro la pagina è ferma, sezioni una sotto l'altra.
 
 ## Struttura essenziale
-- `index.html` (barra, pannelli, CSS), `mondi/` (`mondi.js`, `gioco.js`, `terreno.js` (rilievo, rocce e cieli del Game Mode), `luoghi.js` (monumenti da scoprire nel Game Mode), `tex/`, `nomi.bin`, `pilota-pc.bin` (il pilota del Game Mode), `pilota.bin` (leggero, solo di riserva dalla 4.54), `blender/` con gli script per rifarli).
+- `index.html` (barra, pannelli, CSS), `mondi/` (`mondi.js`, `gioco.js`, `terreno.js` (rilievo, rocce e cieli del Game Mode), `luoghi.js` (monumenti da scoprire nel Game Mode), `suoni.js` (suoni del Game Mode, calcolati nel browser: nessun file audio), `tex/`, `nomi.bin`, `pilota-pc.bin` (il pilota del Game Mode), `pilota.bin` (leggero, solo di riserva dalla 4.54), `blender/` con gli script per rifarli).
 - `area-riservata.html` + `js/area-riservata.js` (sito), `js/area-personale.js` (Anime, Preferiti, Info con note, progetti, accessi e API token, Tool, Comandi; dati solo su Supabase), `js/area-effetti.js` (tema «spazio»).
 - Testi e foto con `data-testo`/`data-slot`: la fonte vera è la tabella `contenuti` di Supabase, che la build di Vercel riscrive in `data/testi.json` e `data/immagini.json` prima di `scripts/genera_contenuti.py`. Mai cambiarli solo nell'HTML o solo nei JSON: dall'area, oppure su Supabase (con l'ok di Mark) e negli stessi JSON di `data/`.
 - `images/logo/`: **mai modificare i PNG del logo**; icone con sfondo trasparente. `images/lavori/` (1600×900), `images/anteprima.jpg` (`?v=7`).

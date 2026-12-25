@@ -32,7 +32,7 @@ var A_ARIA = 1.25, A_SPAZIO = 1.5;     // accelerazione con le direzioni: vicino
 var A_SU = 1.05, A_GIU = 0.95;         // propulsori: in su (oltre la gravità), in giù
 var V_ARIA = 0.55, V_SPAZIO = 1.6, V_CAMMINA = 0.054, V_SU = 0.8, TURBO = 2.3;   // 4.51: camminata umana, circa 1,4 m/s (prima 0,075: passo da marcia)
 var CORSA = 2.9;                       // a terra il turbo è la corsa: velocità della camminata × CORSA (dalla 3.92; 4.51: 2,9, corsa di circa 4 m/s)
-var CARICA = 0.22;                     // decollo: secondi piegato sulle gambe, propulsori accesi, prima di staccarsi (dalla 3.92; 4.51: 0,22, prima 0,13)
+var CARICA = 0.2, SPINTA = 0.15, GIU_CARICA = 0.25;                     // decollo: secondi piegato sulle gambe, propulsori accesi, prima di staccarsi (dalla 3.92; 5.00: 0,2 per piegarsi e 0,15 per distendere le gambe coi piedi a terra; il bacino scende di 0,25 m)
 var EROE = 0.78;                       // atterraggio: oltre questa velocità d'urto atterra su un ginocchio col pugno a terra (dalla 3.92)
 var GIRO = 2.1, GIRO_TERRA = 2.6;      // A D (frecce, leva): quanto si gira, in radianti al secondo (dalla 3.91)
 var PRESA = 3.2;                       // in volo, quanto si frena lo scivolare di lato quando si va in una direzione (dalla 3.91)
@@ -309,20 +309,20 @@ var FS_PIL = [
   '  float h = 0.0;',
   '  if (uScanOn > 0.5){ h = dot(vPw - uScanO, uScanU); if (h > uScanH) discard; }',
   '  vec3 N = normalize(vN); vec3 V = normalize(cameraPosition - vPw);',
-  '  float met = vPbr.x, emi = vPbr.z, tipo = vPbr.w;',
+  '  float met = clamp(vPbr.x, 0.0, 1.0), emi = max(vPbr.z, 0.0), tipo = vPbr.w;',
   /* riflessi più larghi dove la normale cambia in fretta sullo schermo (piastre piccole, bordi): niente puntini che sfarfallano */
   '  vec3 dn = fwidth(N); float largo = min(0.35, dot(dn, dn) * 1.5);',
   '  float ruv = clamp(sqrt(vPbr.y * vPbr.y + largo), 0.05, 1.0);',
-  '  float ao = vAo, cav = mix(1.0, ao, 0.6);',
+  '  float ao = clamp(vAo, 0.0, 1.0), cav = mix(1.0, ao, 0.6);',
   '  float coat = tipo > 2.5 ? 1.0 : 0.0, rc = clamp(sqrt(0.0196 + largo), 0.14, 1.0);',
-  '  vec3 base = vCol;',
+  '  vec3 base = max(vCol, vec3(0.0));',   // sui bordi dei triangoli (MSAA) i valori escono di poco dai limiti: sempre riportati dentro
   '  vec3 F0 = mix(vec3(0.04), base, met);',
-  '  float ndv = max(dot(N, V), 0.001);',
+  '  float ndv = clamp(dot(N, V), 0.001, 1.0);',
   '  float Fc = coat * (0.04 + 0.96 * pow(1.0 - ndv, 5.0));',
   '  vec3 col = vec3(0.0);',
   '  float ndl = max(dot(N, uSole), 0.0);',
   '  if (ndl > 0.0 && uSoleVis > 0.001){',
-  '    vec3 Hh = normalize(uSole + V); float ndh = max(dot(N, Hh), 0.0); float hv = pow(1.0 - max(dot(Hh, V), 0.0), 5.0);',
+  '    vec3 Hh = normalize(uSole + V); float ndh = max(dot(N, Hh), 0.0); float hv = pow(1.0 - clamp(dot(Hh, V), 0.0, 1.0), 5.0);',
   '    vec3 F = F0 + (1.0 - F0) * hv;',
   '    vec3 L = uSoleCol * ndl * uSoleVis * cav;',
   '    col += (base * (1.0 - met) * (1.0 - F) + ggx(ndh, ruv * ruv) * vis(ndl, ndv, ruv) * F * 0.785) * L;',
@@ -341,7 +341,7 @@ var FS_PIL = [
   '  }',
   '  col += vec3(0.32, 0.4, 0.55) * pow(1.0 - ndv, 3.0) * 0.26 * ao;',
   '  float em = emi * (tipo > 1.5 && tipo < 2.5 ? (0.06 + uSpinta * 1.25) : 1.0);',
-  '  col += vCol * em * (1.0 + uLampo * 1.5);',
+  '  col += base * em * (1.0 + uLampo * 1.5);',
   /* visiera: vetro fumé con il riflesso del cielo tinto oro e azzurro (oro dove la si guarda di sbieco, azzurro di fronte) */
   '  if (tipo > 0.5 && tipo < 1.5){',
   '    vec3 tinta = mix(vec3(1.0, 0.8, 0.45), vec3(0.62, 0.86, 1.0), smoothstep(0.2, 0.85, ndv));',
@@ -349,7 +349,7 @@ var FS_PIL = [
   '  }',
   '  col *= uLuce;',
   '  if (uScanOn > 0.5) col += uVerde * 7.0 * exp(-pow((uScanH - h) / (0.0022 * uK), 2.0));',
-  '  gl_FragColor = vec4(col, 1.0);',
+  '  gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);',
   '}'
 ].join('\n');
 var LUCI = [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()];
@@ -435,6 +435,7 @@ function costruisci(mod){
     CATENE.L = catena(per, 'bacino', 'coscia.L', 'gamba.L', 'piede.L', new V3(1, 0, 0));
     CATENE.R = catena(per, 'bacino', 'coscia.R', 'gamba.R', 'piede.R', new V3(1, 0, 0));
     CATENE.bR = catena(per, 'busto', 'braccio.R', 'avambraccio.R', 'mano.R', new V3(-1, 0, 0));
+    CATENE.bL = catena(per, 'busto', 'braccio.L', 'avambraccio.L', 'mano.L', new V3(-1, 0, 0));
   }
   mod.punti.forEach(function(pt){
     var nodo = new THREE.Object3D(); nodo.position.fromArray(pt.p);
@@ -537,7 +538,8 @@ geoF.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1
 var fP = new THREE.InstancedBufferAttribute(new Float32Array(NFU * 4), 4), fC = new THREE.InstancedBufferAttribute(new Float32Array(NFU * 4), 4), fD = new THREE.InstancedBufferAttribute(new Float32Array(NFU * 2), 2);
 [fP, fC, fD].forEach(function(a){ a.setUsage(THREE.DynamicDrawUsage); });
 geoF.setAttribute('aP', fP); geoF.setAttribute('aC', fC); geoF.setAttribute('aD', fD); geoF.instanceCount = 0;
-var uFumo = { tGrana: U(GRANA), uSole: U(SOLE), uSoleCol: U(api.SOLE_COL), uSoleVis: U(1), uAmb: U(new V3(0.05, 0.055, 0.065)), uSuolo: U(new THREE.Vector4(0, 0, 0, -1)), uFuoco: U(FUOCO), uGetto: U(new THREE.Vector4()), uK: uK };
+var uFumo = { tGrana: U(GRANA), uSole: U(SOLE), uSoleCol: U(api.SOLE_COL), uSoleVis: U(1), uAmb: U(new V3(0.05, 0.055, 0.065)), uSuolo: U(new THREE.Vector4(0, 0, 0, -1)), uFuoco: U(FUOCO), uGetto: U(new THREE.Vector4()), uK: uK,
+  uBrace: U(new THREE.Vector4()), uBraceCol: U(new V3()), uBraceR: U(1) };   // 5.00: il nucleo del mondo rotto illumina la polvere (uBraceR = 1 / raggio²)
 var fumo = new THREE.Mesh(geoF, new THREE.ShaderMaterial({
   defines: DEF_GRANA, uniforms: uFumo,
   vertexShader: [
@@ -549,7 +551,7 @@ var fumo = new THREE.Mesh(geoF, new THREE.ShaderMaterial({
   ].join('\n'),
   fragmentShader: [
     GLSL_GRANA,
-    'uniform vec3 uSole; uniform vec3 uSoleCol; uniform float uSoleVis; uniform vec3 uAmb; uniform vec4 uSuolo; uniform vec3 uFuoco; uniform vec4 uGetto; uniform float uK;',
+    'uniform vec3 uSole; uniform vec3 uSoleCol; uniform float uSoleVis; uniform vec3 uAmb; uniform vec4 uSuolo; uniform vec3 uFuoco; uniform vec4 uGetto; uniform float uK; uniform vec4 uBrace; uniform vec3 uBraceCol; uniform float uBraceR;',
     'varying vec2 vQ; varying vec4 vC; varying vec3 vPw; varying vec3 vX; varying vec3 vY; varying vec3 vD;',
     'void main(){',
     '  float r2 = dot(vQ, vQ); if (r2 > 1.0) discard;',
@@ -565,6 +567,7 @@ var fumo = new THREE.Mesh(geoF, new THREE.ShaderMaterial({
     '  float contro = pow(max(dot(-V, uSole), 0.0), 6.0) * (1.0 - den) * 1.6;',   // controluce: il bordo sottile si accende
     '  vec3 dg = uGetto.xyz - vPw; float g2 = dot(dg, dg);',
     '  vec3 luce = uSoleCol * uSoleVis * (l * 1.15 + contro) + uAmb + uFuoco * uGetto.w * (0.45 + 0.55 * max(dot(N, dg * inversesqrt(g2 + 1e-8)), 0.0)) / (1.0 + g2 * 1800.0 / (uK * uK));',
+    '  if (uBrace.w > 0.0){ vec3 db = uBrace.xyz - vPw; float b2 = dot(db, db); luce += uBraceCol * uBrace.w * (0.35 + 0.65 * max(dot(N, db * inversesqrt(b2 + 1e-8)), 0.0)) / (0.3 + b2 * uBraceR); }',
     '  gl_FragColor = vec4(vC.rgb * luce * a, a);',
     '}'
   ].join('\n'),
@@ -661,7 +664,8 @@ function quotaFrammenti(){
     f.loc.copy(f.su).multiplyScalar(c.r + (c === LAVA ? altoLavaLocale(nT0) : 0) + TERR.altezza(c, nT0.x, nT0.y, nT0.z) + (c.id === 'centro' ? 0.10 : 0.05)); });
 }
 var NF = FRAMMENTI.length;
-/* cristalli (ottaedri allungati) e colonne di luce sopra di loro, per trovarli da lontano */
+/* cristalli (ottaedri allungati) e colonne di luce sopra di loro, per trovarli da lontano. Sul bordo di un triangolo le coordinate passano
+   appena oltre 1: senza max() la potenza di un numero negativo dava una palla bianca in cima alla colonna (corretto nella 5.00) */
 var geoCr = new THREE.InstancedBufferGeometry().copy(new THREE.OctahedronGeometry(1, 0));
 var crP = new THREE.InstancedBufferAttribute(new Float32Array(NF * 3), 3), crU = new THREE.InstancedBufferAttribute(new Float32Array(NF * 3), 3),
   crC = new THREE.InstancedBufferAttribute(new Float32Array(NF * 3), 3), crK = new THREE.InstancedBufferAttribute(new Float32Array(NF * 4), 4);
@@ -688,7 +692,7 @@ var cristalli = new THREE.Mesh(geoCr, new THREE.ShaderMaterial({
   fragmentShader: [
     'uniform vec3 uSole; varying vec3 vN; varying vec3 vC; varying float vF; varying vec3 vPw;',
     'void main(){ vec3 N = normalize(vN); vec3 V = normalize(cameraPosition - vPw);',
-    '  float f = pow(1.0 - abs(dot(N, V)), 2.0); float l = 0.35 + 0.65 * max(dot(N, uSole), 0.0);',
+    '  float f = pow(max(1.0 - abs(dot(N, V)), 0.0), 2.0); float l = 0.35 + 0.65 * max(dot(N, uSole), 0.0);',
     '  vec3 c = vC * (0.55 + 1.3 * l) + vC * f * 2.4 + vec3(1.0) * vF * 4.0;',
     '  gl_FragColor = vec4(c, 1.0); }'].join('\n')
 }));
@@ -699,12 +703,12 @@ geoCo.setAttribute('aP', crP); geoCo.setAttribute('aU', crU); geoCo.setAttribute
 var colonne = new THREE.Mesh(geoCo, new THREE.ShaderMaterial({
   uniforms: { uLen: U(0.32), uLarg: U(0.009), uK: uK },
   vertexShader: [
-    'uniform float uLen; uniform float uLarg; uniform float uK; attribute vec3 aP; attribute vec3 aU; attribute vec3 aC; attribute vec4 aK; varying vec2 vQ; varying vec3 vC; varying float vA;',
+    'uniform float uLen; uniform float uLarg; uniform float uK; attribute vec3 aP; attribute vec3 aU; attribute vec3 aC; attribute vec4 aK; varying vec2 vQ; varying vec3 vC; varying float vA; varying vec3 vPw;',
     'void main(){ vec3 lato = normalize(cross(aU, normalize(cameraPosition - aP)) + 1e-6);',
     '  vec3 pw = aP + aU * (position.y * uLen) + lato * (position.x * uLarg * clamp(distance(cameraPosition, aP) / 0.6, uK, 1.0) * (1.0 + position.y * 0.6));',
-    '  vQ = position.xy; vC = aC; vA = aK.z; gl_Position = projectionMatrix * viewMatrix * vec4(pw, 1.0);',
+    '  vQ = position.xy; vC = aC; vA = aK.z; vPw = pw; gl_Position = projectionMatrix * viewMatrix * vec4(pw, 1.0);',
     '  if (aK.z < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }'].join('\n'),
-  fragmentShader: 'varying vec2 vQ; varying vec3 vC; varying float vA; void main(){ float a = pow(1.0 - vQ.y, 2.2) * exp(-vQ.x * vQ.x * 3.5) * vA; gl_FragColor = vec4(vC * a * 0.55, 1.0); }',
+  fragmentShader: 'uniform float uK; varying vec2 vQ; varying vec3 vC; varying float vA; varying vec3 vPw; void main(){ float o = max(1.0 - vQ.x * vQ.x, 0.0), a = pow(max(1.0 - vQ.y, 0.0), 2.2) * o * o * o * vA * smoothstep(0.03 * uK, 0.3 * uK, distance(cameraPosition, vPw)); gl_FragColor = vec4(vC * a * 0.55, 1.0); }',
   blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide
 }));
 colonne.frustumCulled = false; colonne.renderOrder = 6; colonne.visible = false; scene.add(colonne);
@@ -736,6 +740,13 @@ var cool = {}, visto = {}, tlEntrata = null, tlUscita = null, ultimoPulv = 0;
 /* movimenti (dalla 3.92): carica e stacco del decollo (secondi, -1 = no), peso della cinematica inversa delle gambe, atterraggio forte,
    gambe che si allungano verso il suolo, accelerazione e rotazione del verso (per gambe e braccia in ritardo e per i passetti) */
 var giuTerr = 0, carica = -1, stacco = -1, caricaK = 0, ikW = 0, eroeK = 0, raggiungi = 0, accS = new V3(), velPrima = new V3(), Hprima = new V3(0, 0, -1), omH = 0;
+/* 5.00: girV = velocità con cui gira il corpo; tCont = secondi al contatto col suolo; slitta = frenata coi piedi a terra; giuC = bacino sceso nella carica;
+   avP = quanto si va avanti rispetto al verso (1 avanti, -1 indietro); suMon = monumento su cui si sta; gradino = salto del suolo da smaltire; quotaV = quanto in fretta sale o scende il suolo sotto di lui; MV = molle */
+var girV = 0, girLato = 0, tCont = 9, slitta = 0, giuC = 0, avP = 1, suMon = null, dirV = new V3(), vuole = false, slitP = 0, gradino = 0, quotaS = 0, quotaV = 0, gradV = 0, omB = new V3();
+function molla(){ return { x: 0, v: 0 }; }
+var MV = { volo: molla(), sosp: molla(), sal: molla(), mira: molla(), tuf: molla(), roll: molla(), ax: molla(), ay: molla(), br: molla(), sp: molla() };
+/* inseguimento che parte e si ferma piano, senza rimbalzi (w = prontezza) */
+function segui(s, meta, w, dt){ var d = s.x - meta, q = (s.v + w * d) * dt, e = Math.exp(-w * dt); s.v = (s.v - w * q) * e; s.x = meta + (d + q) * e; return s.x; }
 var ONDA = { c: null, p: new V3(), t: 0, dur: 0.5, F: 0, R: 0.1 };   // onda di luce sul suolo (decollo, atterraggio)
 /* volo automatico (dalla 4.04): on = modalità scelta con lo switch «Manuale / Auto» (resta salvata), mira = il mondo che il pilota
    guarda dritto (si accende), volo = viaggio in corso verso un mondo (decolla, vola evitando gli altri mondi, atterra da solo) */
@@ -789,6 +800,21 @@ function vicino(){
   return { c: best, alt: ba };
 }
 
+/* 5.00: davanti a un masso alto si piega di lato prima di toccarlo: camminando o correndo lo si aggira, invece di sbatterci contro */
+var scA = new V3(), scB = new V3(), scC = new V3(), scLato = 1, scAng = 0;
+function schiva(dir, dt){
+  var meta = 0, v = Math.max(VEL.length(), 0.6 * V_CAMMINA * K);
+  if (terraC && terraC.F > 0.6 && !suMon && dir.lengthSq() > 1e-4) for (var j = 1; j < 4 && !meta; j++){
+    scA.copy(dir).addScaledVector(SU, -dir.dot(SU)).normalize();
+    scB.copy(P).addScaledVector(scA, v * j * 0.14).sub(terraC.c).normalize().applyQuaternion(terraC.qInv); scC.copy(scB);
+    if (!TERR.spingi(terraC, scB, 0, 1)) continue;
+    scB.sub(scC).applyQuaternion(tmpQ.copy(terraC.qInv).invert()); scC.crossVectors(SU, scA);
+    var la = scB.dot(scC); if (Math.abs(la) > 0.12 * scB.length()) scLato = la > 0 ? 1 : -1;
+    meta = scLato * (1.6 - 0.35 * j);
+  }
+  scAng += (meta - scAng) * smorza(meta ? 11 : 5, dt);
+  if (Math.abs(scAng) > 0.01) dir.applyAxisAngle(SU, scAng);
+}
 function fisica(dt){
   /* volo automatico: Spazio (o il tasto dei propulsori) con un mondo nel mirino parte; S, C, giù o la leva indietro lo annullano */
   var spazio = IN.su || IN.tSu ? 1 : 0;
@@ -822,22 +848,28 @@ function fisica(dt){
   turboK += (tk - turboK) * smorza(tk ? 5 : 3, dt);
   if (AUTO.volo) energia = Math.min(1, energia + dt * 0.1);
   else energia = tk ? Math.max(0, energia - dt * (terra ? 0.08 : 0.2)) : Math.min(1, energia + dt * (terra ? 0.2 : 0.1));   // a terra la corsa consuma meno (dalla 3.92)
+  if (terra && muove) schiva(dir, dt); else scAng = 0;
+  dirV.copy(dir); vuole = muove;
   if (terra){
-    /* a terra si cammina (col turbo si corre); Spazio: si piega sulle gambe con i propulsori accesi (CARICA), poi stacca da terra */
+    /* a terra si cammina (col turbo si corre); Spazio: si piega sulle gambe con i propulsori accesi, le distende spingendo coi piedi, poi stacca da terra */
     var vn = VEL.dot(terraN);
     tmp.copy(VEL).addScaledVector(terraN, -vn);
-    var vc = V_CAMMINA * (1 + tk * (CORSA - 1)) * (1 - 0.8 * eroeK) * (carica >= 0 ? 0.5 : 1) * K;
-    if (muove && terraC) vc *= clamp(1 - pendenza(terraC, terraN, dir) * 0.8, 0.3, 1.12);   // in salita si va più piano
+    var vc = V_CAMMINA * (1 + tk * (CORSA - 1)) * (1 - 0.8 * eroeK) * (carica >= 0 ? 0.35 : 1) * K;
+    /* 5.00: chi si gira rallenta e poi riparte; mirando, di lato e all'indietro si va più piano */
+    if (muove){ var frn = dir.dot(H) / clamp(dl, 0.05, 1); vc *= LZ.t >= 0 ? mix(0.45, 0.85, ss(-0.2, 0.9, frn)) : mix(0.22, 1, ss(-0.35, 0.75, frn)); }
+    if (muove && terraC && !suMon) vc *= clamp(1 - pendenza(terraC, terraN, dir) * 0.8, 0.3, 1.12);   // in salita si va più piano
     tmp5.copy(dir).addScaledVector(terraN, -dir.dot(terraN)).multiplyScalar(vc);
     /* contro una parete non si sale: si scivola di lato; se ci si finisce sopra si torna giù (4.99) */
-    var rip = LUOGHI && terraC === LUOGHI.corpo ? ripido(terraC, terraN, tmp3) : 0;   // solo su Portfolio: sugli altri mondi i pendii si salgono
+    var rip = LUOGHI && terraC === LUOGHI.corpo && !suMon ? ripido(terraC, terraN, tmp3) : 0;   // solo su Portfolio: sugli altri mondi i pendii si salgono
     if (rip > 1.15){ var salgo = tmp5.dot(tmp3); if (salgo > 0) tmp5.addScaledVector(tmp3, -salgo * ss(1.15, 1.6, rip)); tmp5.addScaledVector(tmp3, -V_CAMMINA * K * 1.6 * ss(1.6, 2.6, rip)); }
-    tmp.lerp(tmp5, smorza(muove ? 6 : 10, dt));
+    /* 5.00: si parte, si gira e si frena con una spinta umana (al massimo circa 25 m/s²): arrivando veloci si striscia invece di fermarsi di colpo */
+    tmp2.copy(tmp5).sub(tmp); var dV = tmp2.length();
+    if (dV > 1e-9) tmp.addScaledVector(tmp2, Math.min(smorza(muove ? (tk ? 4.2 : 6) : 8, dt), 1.05 * K * dt / dV));
     VEL.copy(tmp);
     if (k.iy > 0 && carica < 0) avviaCarica();
     if (carica >= 0){
       carica += dt;
-      if (carica >= CARICA){ carica = -1; VEL.addScaledVector(terraN, 0.5 * K); terra = false; stacca(); }
+      if (carica >= CARICA + SPINTA){ carica = -1; VEL.addScaledVector(terraN, 0.14 * K); terra = false; stacca(); suMon = null; }
     }
   } else if (AUTO.volo){
     pilotaAuto(dt);
@@ -846,11 +878,12 @@ function fisica(dt){
     if (sospeso > 0) acc.set(0, 0, 0);
     if (k.iy > 0) acc.addScaledVector(gVec, -0.95 * K).addScaledVector(SU, A_SU * K);   // la spinta vince la gravità
     if (k.iy < 0) acc.addScaledVector(SU, -A_GIU * K);
+    if (stacco >= 0 && stacco < 0.28) acc.addScaledVector(SU, (k.iy > 0 ? 0.45 : 1.7) * K);   // 5.00: la spinta del decollo cresce, non parte di colpo
     /* 4.51: atterraggio morbido. Vicino al suolo, scendendo veloci senza premere giù, gli stivali frenano come un razzo che atterra:
        la discesa ammessa cala con l'altezza. Premendo giù (C) si arriva forte, anche in ginocchio */
     if (k.iy === 0 && wP > 0.5 && corpo && !corpo.rotto){
       tmp.copy(P).sub(corpo.c); var dC = tmp.length() || 1; tmp.multiplyScalar(1 / dC);
-      var hS = (dC - suoloDi(corpo, tmp) - PIEDI) / K, vS = VEL.dot(SU) / K, vOk = -(0.1 + Math.max(0, hS) * 1.5);
+      var hS = (dC - sostegno(corpo, tmp, dC - PIEDI, 0.3 * HP) - PIEDI) / K, vS = VEL.dot(SU) / K, vOk = -(0.1 + Math.max(0, hS) * 1.5);
       if (hS < 0.3 && vS < vOk){ FRENO = clamp01((vOk - vS) * 5); acc.addScaledVector(SU, 3.4 * FRENO * K); }
       /* dalla 4.97 il mondo è grande: andando avanti il corpo disteso plana (la gravità pesa poco), e davanti a una collina si sale quanto basta */
       if (muove){
@@ -878,6 +911,11 @@ function fisica(dt){
     var lh = hv.length(); if (lh > vmaxH) hv.multiplyScalar(mix(1, vmaxH / lh, smorza(5, dt)));
     var vmaxV = mix(V_SPAZIO * 0.85, V_SU, wP) * (1 + tk * 0.9) * K;
     vv = clamp(vv, -mix(1.0, 2.4, clamp01((K - KMIN) / (1 - KMIN + 1e-6))) * K, vmaxV);   // più il pilota è piccolo, più la discesa dura
+    /* 5.00: scendendo su un monumento senza toccare i tasti di direzione, il pilota si porta piano sopra il punto più comodo della cima */
+    if (LUOGHI && !muove && k.iy <= 0 && corpo === LUOGHI.corpo && LUOGHI.attivi()){
+      var tira = LUOGHI.posto(tmp5.copy(P).addScaledVector(SU, -PIEDI), postoV);
+      if (tira > 0){ postoV.addScaledVector(SU, -postoV.dot(SU)).multiplyScalar(2.6); var lpo = postoV.length(); if (lpo > 0.45 * K) postoV.multiplyScalar(0.45 * K / lpo); hv.addScaledVector(postoV.sub(hv), tira * smorza(4, dt)); }
+    }
     VEL.copy(hv).addScaledVector(SU, vv);
     if (sospeso > 0) sospeso -= dt;
   }
@@ -894,7 +932,7 @@ function fisica(dt){
       VEL.applyQuaternion(tmpQ2); H.applyQuaternion(tmpQ2); CF.applyQuaternion(tmpQ2); QB.premultiply(tmpQ2);
     }
   }
-  collisioni();
+  collisioni(dt);
   if (AUTO.volo){
     AUTO.volo.t += dt;
     if (terra && carica < 0 && AUTO.volo.t > 0.3) fineAuto(terraC);
@@ -1013,39 +1051,65 @@ function evita(des, T, dT){
 }
 /* i monumenti non si attraversano: tre palle lungo il corpo; a terra si viene spinti solo di lato */
 var luVia = new V3(), luPun = new V3();
-function fuoriDaiLuoghi(aTerra){
+/* 5.00: dove si può stare in piedi nella direzione n: il suolo del mondo o la cima di un monumento (mondi/luoghi.js). quota = distanza dei piedi dal centro
+   del mondo; salto = quanto la cima può stare più in alto dei piedi. Dopo: soM = il monumento trovato (o null), soN = la normale della cima */
+var soP = new V3(), soN = new V3(), soC = new V3(), postoV = new V3(), soM = null;
+function sostegno(c, n, quota, salto, punto){   // punto: sotto un punto solo (un piede); senza, sotto tutto il corpo
+  var h = suoloDi(c, n); soM = null;
+  if (LUOGHI && LUOGHI.cima && c === LUOGHI.corpo && quota > h + 0.002 && LUOGHI.attivi()){
+    var g = LUOGHI.cima(soP.copy(c.c).addScaledVector(n, quota), soN, salto, punto ? 0 : 0.1 * HP);
+    if (g !== null && quota - g > h && soN.dot(n) > 0.68){ h = quota - g; soM = LUOGHI.sotto; }
+  }
+  return h;
+}
+/* cima: 0 = nessuna cima sotto i piedi, 1 = c'è, 2 = c'è ed è alta. Lì decide la superficie vera: le forme degli urti sono più grosse e facevano scivolare via */
+function fuoriDaiLuoghi(aTerra, cima){
   var tocca = false;
   for (var i = 0; i < 3; i++){
     var s = LUOGHI.spinta(luPun.copy(P).addScaledVector(SU, HP * (i * 0.32 - 0.22)), HP * 0.21, luVia); if (!s) continue;
-    if (aTerra){ var v = luVia.dot(SU); if (Math.abs(v) > 0.93) continue; luVia.addScaledVector(SU, -v).normalize(); }
+    var v = luVia.dot(SU); if (cima && v > 0.35 || cima === 2 && i === 0) continue;
+    if (aTerra){ if (Math.abs(v) > 0.93) continue; luVia.addScaledVector(SU, -v).normalize(); }
     P.addScaledVector(luVia, Math.min(s, HP * 0.3)); var con = VEL.dot(luVia); if (con < 0) VEL.addScaledVector(luVia, -con); tocca = true;
   }
   return tocca;
 }
-function collisioni(){
-  var era = terra; terra = false;
+function collisioni(dt){
+  var era = terra, eraMon = suMon; terra = false; suMon = null; if (LUOGHI) LUOGHI.ferma = null;
   var piede = mix(PIEDI, PIEDI * 0.32, voloK);
   for (var i = 0; i < CORPI.length; i++){
     var c = CORPI[i]; if (c.rotto) continue;   // il mondo in pezzi (laser) non ha suolo finché non si ricompone
     tmp.copy(P).sub(c.c); var dist = tmp.length();
     if (dist > c.r * 1.4 + 0.3 || dist < 1e-6) continue;
-    if (LUOGHI && c === LUOGHI.corpo && LUOGHI.attivi() && fuoriDaiLuoghi(era)){ tmp.copy(P).sub(c.c); dist = tmp.length(); }
     tmp.multiplyScalar(1 / dist);
+    var salto = era ? 0.3 * HP : Math.max(0.15 * HP, -VEL.dot(tmp) * dt * 1.5);   // 5.00: scendendo veloci la cima di un monumento non si attraversa
+    if (LUOGHI && c === LUOGHI.corpo && LUOGHI.attivi()){
+      var hq = dist - piede - sostegno(c, tmp, dist - piede, salto), qc = soM && hq < 0.6 * HP ? (dist - piede - suoloDi(c, tmp) > 0.5 * HP ? 2 : 1) : 0;
+      if (soM && hq < 1.5 * HP) LUOGHI.ferma = soM;   // il pezzo mobile si ferma prima che il pilota lo tocchi
+      if (fuoriDaiLuoghi(era, qc)){ tmp.copy(P).sub(c.c); dist = tmp.length(); tmp.multiplyScalar(1 / dist); }
+    }
     /* contro un masso: il pilota gli scivola intorno invece di salirci (atterrando dall'alto ci si sta sopra) */
-    if (c.F > 0.6 && dist - c.r < 0.2){
+    if (c.F > 0.6 && dist - c.r < 0.2 && !eraMon){
       nT0.copy(tmp).applyQuaternion(c.qInv); var liscio = c.r + (c.alto ? c.alto(tmp) : 0) + TERR.altezza(c, nT0.x, nT0.y, nT0.z) * c.F;
       if (TERR.spingi(c, nT0, dist - piede - liscio, 0.0008)){ nT0.applyQuaternion(tmpQ.copy(c.qInv).invert()); nT1.copy(nT0).sub(tmp); var lsp = nT1.length(); if (lsp > 1e-9){ nT1.multiplyScalar(1 / lsp); var con = VEL.dot(nT1); if (con < 0) VEL.addScaledVector(nT1, -con); } tmp.copy(nT0); P.copy(c.c).addScaledVector(tmp, dist); }
     }
-    var n = tmp, suolo = suoloDi(c, n), pen = suolo + piede - dist;
+    var n = tmp, suolo = sostegno(c, n, dist - piede, salto), mon = soM, pen = suolo + piede - dist;
     /* già a terra: in discesa i piedi restano sul suolo anche se scende sotto di loro */
     if (pen > (era ? -0.3 * HP : -0.0015 * K)){
       var urto = 0, vn;
-      if (!era){ var nt = normaleSuolo(c, n, tmp3); urto = Math.max(0, -VEL.dot(nt)); VEL.addScaledVector(nt, urto); }   // urto contro la pendenza vera: di striscio si scivola lungo la collina
+      if (!era){ var nt = mon ? tmp3.copy(soN) : normaleSuolo(c, n, tmp3); urto = Math.max(0, -VEL.dot(nt)); VEL.addScaledVector(nt, urto); }   // urto contro la pendenza vera: di striscio si scivola lungo la collina
       vn = VEL.dot(n); if (vn < 0) VEL.addScaledVector(n, -vn);
       /* resta a terra se non si spinge in su (o durante la carica del decollo); appena staccati, la spinta verso l'alto non si annulla */
       var giu = (comandi().iy <= 0 && vn <= 0.05 * K) || carica >= 0;
       if (giu || era){
-        if (giu){ terra = true; terraC = c; terraN.copy(n); P.copy(c.c).addScaledVector(n, suolo + piede); }
+        if (giu){
+          /* 5.00: un gradino si sale con le gambe, il corpo non salta. Su una discesa regolare invece il corpo segue il suolo: conta solo lo scarto da quello che ci si aspetta */
+          if (era && quotaS){
+            var dq = (suolo - quotaS) / S, inat = dq - quotaV * dt;
+            if (Math.abs(inat) > 0.02 + dt) gradino = clamp(gradino - inat, -0.35, 1.6);
+            quotaV += (clamp(dq / Math.max(dt, 1e-4), -6, 6) - quotaV) * smorza(14, dt);
+          } else quotaV = 0;
+          quotaS = suolo; terra = true; terraC = c; suMon = mon; terraN.copy(n); P.copy(c.c).addScaledVector(n, suolo + piede);
+        }
         else if (pen > 0) P.addScaledVector(n, pen);
       } else if (pen > 0) P.addScaledVector(n, pen);
       if (!era && terra) atterrato(c, n, urto / K);
@@ -1071,23 +1135,23 @@ function avviaCarica(){ carica = 0; suono('carica'); }
 function stacca(){
   stacco = 0; suono('decollo');
   var c = terraC || vicino().c;
-  if (c){ tmp4.copy(P).addScaledVector(terraN, -PIEDI); aSuolo(c, tmp4, tmp4); onda(c, tmp4, 0.55, 0.075 * K); polvere(c, terraN, tmp4, 26, 0.5); }
+  if (c){ tmp4.copy(P).addScaledVector(terraN, -PIEDI); aSuolo(c, tmp4, tmp4); if (!suMon) onda(c, tmp4, 0.55, 0.075 * K); polvere(c, terraN, tmp4, suMon ? 8 : 26, 0.5); }
 }
 /* atterraggio: il bacino scende e risale (più forte l'urto, più giù); oltre EROE su un ginocchio col pugno a terra */
 function atterrato(c, n, v){
   var eroe = v > EROE && stato === 'gioco';
   ATT.t = 0; ATT.eroe = eroe;
   ATT.A = eroe ? 0.5 : clamp(0.03 + v * 0.24, 0.035, 0.3);
-  ATT.tp = eroe ? 0.1 : 0.06 + ATT.A * 0.25; ATT.hold = eroe ? 0.6 : 0.02; ATT.tr = eroe ? 0.85 : 0.22 + ATT.A * 1.3;
+  ATT.tp = eroe ? 0.17 : 0.08 + ATT.A * 0.35; ATT.hold = eroe ? 0.6 : 0.02; ATT.tr = eroe ? 0.85 : 0.22 + ATT.A * 1.3;
   piantaPiedi(c, n, eroe);
   if (v > 0.26) impatto(v, c, n, eroe);
   else if (PIL.root.visible && stato === 'gioco') suono('passo', 0.4);
 }
 function impatto(v, c, n, eroe){
   if (!RIDOTTO) FX.scossa = Math.min(eroe ? 0.006 : 0.004, 0.0012 + v * 0.002);
-  tmp4.copy(c.c).addScaledVector(n, suoloDi(c, n) + 0.002 * K);
-  polvere(c, n, tmp4, Math.round((eroe ? 30 : 14) + v * 26), v);
-  onda(c, tmp4, Math.min(eroe ? 0.75 : 1.3, 0.35 + v * 0.7), (eroe ? 0.13 : 0.06 + v * 0.06) * K);
+  tmp4.copy(c.c).addScaledVector(n, (suMon ? P.distanceTo(c.c) - PIEDI : suoloDi(c, n)) + 0.002 * K);
+  polvere(c, n, tmp4, Math.round(((eroe ? 30 : 14) + v * 26) * (suMon ? 0.35 : 1)), v);
+  if (!suMon) onda(c, tmp4, Math.min(eroe ? 0.75 : 1.3, 0.35 + v * 0.7), (eroe ? 0.13 : 0.06 + v * 0.06) * K);
   suono('impatto', Math.min(1, v));
 }
 /* polvere che si allarga a corona sul suolo (dalla 4.96 sbuffi veri, del colore del suolo); sulla lava anche qualche brace */
@@ -1119,30 +1183,60 @@ function onda(c, p, F, R){ ONDA.c = c; ONDA.p.copy(p); ONDA.t = 0; ONDA.F = RIDO
 
 /* ════════════════════════════ orientamento e posa ════════════════════════════ */
 function orienta(dt){
-  var hv = tmp.copy(VEL).addScaledVector(SU, -VEL.dot(SU)), lh = hv.length();
-  virata = 0;
-  if (lh > 0.03 * K && stato === 'gioco'){
-    hv.multiplyScalar(1 / lh);
-    var a = Math.atan2(tmp2.crossVectors(H, hv).dot(SU), H.dot(hv)), giro = a * smorza(terra ? 8 : 6, dt) * (1 - eroeK);
-    H.applyAxisAngle(SU, giro); virata = giro / Math.max(dt, 1e-3);
-  }
+  var hv = tmp.copy(VEL).addScaledVector(SU, -VEL.dot(SU)), lh = hv.length(), mira = stato === 'gioco' && LZ.t >= 0, verso = null, a = 0;
+  var mirK = segui(MV.mira, mira ? 1 : 0, mira ? 17 : 7, dt), inAlto = 1 - terraK;
+  /* 5.00: mirando si guarda il bersaglio, a terra ci si volta dove si vuole andare, in volo dove si sta andando. Il giro ha velocità e accelerazione
+     massime (prima partiva di scatto) e, per tornare indietro, sceglie un lato e lo tiene */
+  if (mira) verso = tmp5.copy(LZ.mira).sub(P);
+  else if (stato === 'gioco' && terra && vuole && !pannello) verso = tmp5.copy(dirV);
+  else if (stato === 'gioco' && lh > 0.03 * K) verso = tmp5.copy(hv);
+  if (verso){ verso.addScaledVector(SU, -verso.dot(SU)); if (verso.lengthSq() < 1e-10) verso = null; else verso.normalize(); }
+  var vd = 0, vM = terra ? 7 : 4.5, aM = (terra ? 45 : 22) * (mira ? 1.6 : 1);
+  if (verso){
+    a = Math.atan2(tmp2.crossVectors(H, verso).dot(SU), H.dot(verso));
+    if (Math.abs(a) > 2.5){ if (!girLato) girLato = a < 0 ? -1 : 1; if (a * girLato < 0) a += girLato * 2 * Math.PI; } else girLato = 0;
+    vd = (a < 0 ? -1 : 1) * Math.min(vM, Math.abs(a) * (terra ? 9 : 6), Math.sqrt(1.4 * aM * Math.abs(a)));
+  } else girLato = 0;
+  LZ.storto = mira ? Math.abs(a) : 0;   // quanto manca per guardare il bersaglio: il colpo aspetta
+  girV += clamp(vd * (1 - eroeK) - girV, -aM * dt, aM * dt);
+  H.applyAxisAngle(SU, girV * dt); virata = girV - giroK * (terra ? GIRO_TERRA : GIRO);   // con A e D il giro lo fa fisica()
   H.addScaledVector(SU, -H.dot(SU)); if (H.lengthSq() < 1e-8) H.copy(CF); H.normalize();
-  var v = VEL.length() / K;
-  var vt = terra || stato !== 'gioco' || AUTO.volo && AUTO.volo.giu ? 0 : ss(0.2, 0.62, v);   // in discesa del volo automatico resta in piedi
-  voloK += (vt - voloK) * smorza(vt > voloK ? 2.6 : 3.4, dt);
+  if (Math.abs(virata) > 1e-5) QB.premultiply(tmpQ.setFromAxisAngle(SU, virata * dt));   // il corpo gira insieme al verso; la molla qui sotto smorza solo le inclinazioni
+  /* fra quanti secondi si tocca il suolo (9 = non si scende): il corpo si raddrizza e le gambe cercano terra in tempo */
+  tCont = 9;
+  if (!terra && stato === 'gioco' && corpo && !corpo.rotto && wP > 0.3){
+    tmp3.copy(P).sub(corpo.c); var dK = tmp3.length() || 1, sce = -VEL.dot(tmp3.multiplyScalar(1 / dK));
+    if (sce > 0.03 * K) tCont = Math.max(0, dK - PIEDI - sostegno(corpo, tmp3, dK - PIEDI, 0.3 * HP)) / sce;
+  }
+  var v = VEL.length() / K, giuP = comandi().iy < 0, plana = vuole && !giuP;
+  var vt = terra || stato !== 'gioco' || AUTO.volo && AUTO.volo.giu ? 0 : ss(0.2, 0.62, v) * ss(plana ? 0.12 : 0.3, plana ? 0.5 : 0.95, tCont);   // in discesa del volo automatico resta in piedi
+  voloK = clamp01(segui(MV.volo, vt, vt > MV.volo.x ? 5.2 : tCont < 1 ? 13 : 7, dt));
+  /* chi cade senza premere niente resta coi piedi verso il suolo: a testa in giù va solo chi si tuffa o avanza */
+  var tuffo = clamp01(segui(MV.tuf, vuole || giuP || AUTO.volo ? 1 : 0, 6, dt));
   axX.crossVectors(SU, H);
   mB.makeBasis(axX, SU, H); QT.setFromRotationMatrix(mB);
-  /* in volo il corpo si stende verso dove va (in su resta dritto, in picchiata va a testa in giù) */
+  /* in volo il corpo si stende verso dove va (in su resta dritto, in picchiata va a testa in giù); all'indietro si inclina soltanto (prima, mirando
+     all'indietro, si capovolgeva). Da sospeso si inclina dalla parte in cui accelera e all'indietro quando frena */
+  var ang = 0, lat = 0;
   if (voloK > 0.001 && v > 0.02){
-    tmp3.copy(VEL).normalize();
-    var ang = Math.min(Math.atan2(Math.max(0, tmp3.dot(H)), tmp3.dot(SU)) * 0.86, Math.PI * 0.8) * voloK;
-    tmpQ.setFromAxisAngle(axX, ang); QT.premultiply(tmpQ);
+    tmp3.copy(VEL).multiplyScalar(1 / (v * K)); var vF = tmp3.dot(H);
+    ang = mix(-0.4 * Math.max(0, -vF), Math.min(Math.atan2(Math.max(0, vF), tmp3.dot(SU)) * 0.86, Math.PI * 0.8) * tuffo, ss(-0.25, 0.1, vF)) * (1 - 0.4 * mirK) * voloK;
+    lat = 0.4 * tmp3.dot(axX) * voloK;
   }
-  /* nelle curve si piega verso l'interno */
-  var roll = clamp(virata * 0.28, -0.75, 0.75) * voloK;
-  rollK += (roll - rollK) * smorza(4, dt);
-  if (Math.abs(rollK) > 1e-4){ tmp4.set(0, 1, 0).applyQuaternion(QT); tmpQ.setFromAxisAngle(tmp4, rollK); QT.premultiply(tmpQ); }
-  QB.slerp(QT, smorza(10, dt));
+  ang += clamp(accS.dot(H) * 0.16, -0.28, 0.22) * inAlto * (1 - voloK); lat += clamp(accS.dot(axX) * 0.16, -0.22, 0.22) * inAlto * (1 - voloK);
+  if (Math.abs(ang) > 1e-4) QT.premultiply(tmpQ.setFromAxisAngle(axX, ang));
+  if (Math.abs(lat) > 1e-4) QT.premultiply(tmpQ.setFromAxisAngle(H, -lat));
+  /* nelle curve si piega verso l'interno (5.00: seguendo la velocità si piegava verso l'esterno, con A e D quasi niente) */
+  rollK = segui(MV.roll, clamp(-virata * 0.34, -0.8, 0.8) * voloK, 8, dt);
+  if (Math.abs(rollK) > 1e-4){ tmp4.set(0, 1, 0).applyQuaternion(QT); QT.premultiply(tmpQ.setFromAxisAngle(tmp4, rollK)); }
+  /* il corpo segue con una molla: parte e si ferma piano */
+  tmpQ.copy(QT).invert().premultiply(QB); if (tmpQ.w < 0) tmpQ.set(-tmpQ.x, -tmpQ.y, -tmpQ.z, -tmpQ.w);
+  var sB = Math.sqrt(Math.max(0, 1 - tmpQ.w * tmpQ.w)), aB = 2 * Math.acos(Math.min(1, tmpQ.w)), wB = terra ? 30 : 15, eB = Math.exp(-wB * dt);
+  tmp3.set(tmpQ.x, tmpQ.y, tmpQ.z).multiplyScalar(sB > 1e-6 ? aB / sB : 2);
+  tmp4.copy(omB).addScaledVector(tmp3, wB).multiplyScalar(dt);
+  omB.addScaledVector(tmp4, -wB).multiplyScalar(eB); var oM = terra ? 12 : 6.4; if (omB.lengthSq() > oM * oM) omB.setLength(oM);
+  tmp3.add(tmp4).multiplyScalar(eB); var aN = tmp3.length();
+  QB.copy(QT); if (aN > 1e-6) QB.premultiply(tmpQ.setFromAxisAngle(tmp3.multiplyScalar(1 / aN), aN)); QB.normalize();
 }
 /* ════════════════════════════ pose, passi e cinematica inversa (dalla 3.92) ════════════════════════════
    In aria le pose (riposo, sospeso, volo, caduta) si mescolano e si muovono con l'accelerazione: gambe e braccia restano indietro
@@ -1161,7 +1255,8 @@ function orienta(dt){
 var POSE = {
   riposo:  { busto: [0.03, 0, 0], testa: [-0.04, 0, 0], braccio: [0.04, 0, 0.12], avambraccio: [-0.22, 0, 0], mano: [0, 0, 0.12], coscia: [-0.03, 0, 0.03], gamba: [0.06, 0, 0], piede: [0, 0, 0] },
   sospeso: { busto: [0.06, 0, 0], testa: [-0.08, 0, 0], braccio: [0.08, 0, 0.42], avambraccio: [-0.2, 0, 0], mano: [0, 0, 1.38], coscia: [-0.2, 0, 0.06], gamba: [0.42, 0, 0], piede: [0.42, 0, 0] },
-  volo:    { busto: [-0.04, 0, 0], testa: [-0.95, 0, 0], braccio: [0.28, 0, 0.15], avambraccio: [-0.04, 0, 0], mano: [0, 0, 1.42], coscia: [0.04, 0, 0.03], gamba: [0.1, 0, 0], piede: [0.68, 0, 0] },
+  volo:    { busto: [-0.16, 0, 0], testa: [-0.95, 0, 0], braccio: [0.28, 0, 0.15], avambraccio: [-0.04, 0, 0], mano: [0, 0, 1.42], coscia: [0.04, 0, 0.03], gamba: [0.1, 0, 0], piede: [0.68, 0, 0] },
+  salita:  { busto: [-0.05, 0, 0], testa: [-0.25, 0, 0], braccio: [0.3, 0, 0.32], avambraccio: [-0.3, 0, 0], mano: [0, 0, 1.3], coscia: [-0.12, 0, 0.04], gamba: [0.28, 0, 0], piede: [0.6, 0, 0] },   // 5.00: in piedi, sale veloce
   caduta:  { busto: [0.1, 0, 0], testa: [-0.3, 0, 0], braccio: [-0.25, 0, 0.9], avambraccio: [-0.6, 0, 0], mano: [0, 0, 0.6], coscia: [-0.5, 0, 0.1], gamba: [0.85, 0, 0], piede: [0.25, 0, 0] }
 };
 var GIUNTI = ['busto', 'testa', 'braccio', 'avambraccio', 'mano', 'coscia', 'gamba', 'piede'];
@@ -1216,46 +1311,89 @@ function ik2(C, t, polo, q1, q2, morbido){
   return vera;
 }
 
-/* il suolo: punto della superficie del mondo c sotto (o sopra) il punto p */
-function aSuolo(c, p, out){ tmp5.copy(p).sub(c.c); var l = tmp5.length() || 1; tmp5.multiplyScalar(1 / l); return out.copy(c.c).addScaledVector(tmp5, suoloDi(c, tmp5)); }
-/* dove sta un piede da fermo (gG = suolo sotto il bacino, gL = sinistra): sotto l'anca, la punta un poco in fuori */
-function postoPiede(g, out){ return out.copy(gG).addScaledVector(gL, LARGO * g.s * S); }
-function versoPiede(g, n, out){ return out.copy(H).applyAxisAngle(n, g.s * 0.09); }
-/* mette i piedi a terra (atterraggio): sotto le anche, un poco avanti se si arriva di corsa; nell'atterraggio forte uno avanti e uno dietro */
+/* il suolo: punto della superficie del mondo c sotto (o sopra) il punto p. In cima a un monumento (5.00) il piede sta sulla cima; dove sotto non c'è niente
+   torna verso il centro del corpo */
+function aSuolo(c, p, out){
+  tmp5.copy(p).sub(c.c); var l = tmp5.length() || 1; tmp5.multiplyScalar(1 / l);
+  if (suMon && LUOGHI && c === LUOGHI.corpo){
+    soC.copy(P).sub(c.c); var q0 = soC.length() - PIEDI, h = q0; soC.normalize();
+    for (var i = 0; i < 4; i++){ h = sostegno(c, tmp5, q0, 0.3 * HP, true); if (h > q0 - 0.18 * HP) break; h = q0; if (i < 3) tmp5.lerp(soC, 0.4).normalize(); }
+    return out.copy(c.c).addScaledVector(tmp5, h);
+  }
+  return out.copy(c.c).addScaledVector(tmp5, suoloDi(c, tmp5));
+}
+/* dove sta un piede da fermo (gG = suolo sotto il bacino, gL = sinistra): sotto l'anca, la punta un poco in fuori. Mirando da fermi (5.00) il sinistro va
+   avanti e il destro indietro, girato in fuori, per reggere il colpo */
+function postura(){ return MV.mira.x * (1 - PASSO.gk) * terraK * (1 - eroeK); }
+function postoPiede(g, out){ var st = postura(); return out.copy(gG).addScaledVector(gL, (LARGO + 0.02 * st) * g.s * S).addScaledVector(H, (g.s > 0 ? 0.15 : -0.14) * st * S); }
+function versoPiede(g, n, out){ return out.copy(H).applyAxisAngle(n, g.s * 0.09 - (g.s < 0 ? 0.42 * postura() : 0)); }
+/* dove arriva un piede toccando terra: un poco avanti lungo la velocità gV; più veloci della corsa, uno davanti all'altro per frenare */
+function piedeArrivo(g, out){ var vm = gV.length() / S; postoPiede(g, out); if (vm > 0.05) out.addScaledVector(gV, (Math.min(0.12, vm * 0.04) + (g.s > 0 ? 0.26 : -0.1) * clamp01((vm - 4.5) / 1.6)) / vm); return out; }
+/* mette i piedi a terra (atterraggio); nell'atterraggio forte uno avanti e uno dietro */
 function piantaPiedi(c, n, eroe){
   gG.copy(P).addScaledVector(n, -PIEDI); aSuolo(c, gG, gG); gL.crossVectors(n, H).normalize();
   gV.copy(VEL).addScaledVector(n, -VEL.dot(n));
-  var avanti = Math.min(0.12, gV.length() / S * 0.04);
-  if (gV.lengthSq() > 1e-12) gV.normalize();
   GAMBE.forEach(function(g){
-    postoPiede(g, gT).addScaledVector(gV, avanti * S);
+    piedeArrivo(g, gT);
     if (eroe) gT.addScaledVector(H, (g.s > 0 ? 0.2 : -0.31) * S).addScaledVector(gL, g.s * 0.025 * S);
     aSuolo(c, gT, g.anc); versoPiede(g, n, g.dir);
-    g.giu = true; g.u = 1; g.pitch = 0; g.pos.copy(g.anc); g.fdir.copy(g.dir);
+    g.giu = true; g.u = 1; g.pitch = 0.3 * raggiungi; g.pos.copy(g.anc); g.fdir.copy(g.dir);
   });
-  GAMBE.validi = true; PASSO.fermo = true;
+  GAMBE.validi = true; PASSO.fermo = true; PASSO.nuovo = true;
 }
 
 /* passi: in movimento il ritmo (fase) dice quando alzare un piede; il passo dura quanto deve e finisce dove il piede servirà quando
    appoggia (dove sarà il bacino, avanti di mezzo appoggio, girato come sarà girato il corpo). Da fermi un piede fuori posto fa un passo
    per tornare sotto l'anca (uno alla volta). */
+/* 5.00, corsa: la gamba che va avanti segue gli angoli della corsa vera: dopo lo stacco il tallone sale verso il bacino, il ginocchio passa davanti piegato
+   e la gamba si distende (prima il piede restava basso e indietro). Ogni riga: quanto del passo è fatto, coscia in avanti, ginocchio piegato, punta in giù (gradi) */
+var CORSA_A = [[0, -22, 22, 5], [0.13, -24, 54, 14], [0.28, -5, 90, 16], [0.42, 16, 104, 12], [0.56, 34, 90, 8], [0.7, 45, 58, 4], [0.85, 41, 25, 0], [1, 30, 16, 4]];
+function curvaCorsa(u, i){
+  var j = 0; while (j < CORSA_A.length - 2 && u > CORSA_A[j + 1][0]) j++;
+  var a = CORSA_A[j], b = CORSA_A[j + 1], q = CORSA_A[j - 1] || a, z = CORSA_A[j + 2] || b, h = b[0] - a[0], x = (u - a[0]) / h, x2 = x * x, x3 = x2 * x;
+  return (2 * x3 - 3 * x2 + 1) * a[i] + (x3 - 2 * x2 + x) * (b[i] - q[i]) / (b[0] - q[0]) * h + (3 * x2 - 2 * x3) * b[i] + (x3 - x2) * (z[i] - a[i]) / (z[0] - a[0]) * h;
+}
+/* la caviglia rispetto al bacino in quel momento del passo di corsa: x = avanti, y = sopra il suolo (metri del modello), z = inclinazione del piede */
+var ALT_ANCA = 0.89, CORSA_FINE = null, gFw = new V3(), gLat = new V3();
+function passoCorsa(u, out){
+  var g = Math.PI / 180, h = curvaCorsa(u, 1) * g, k = curvaCorsa(u, 2) * g, a = CATENE.L.l1, b = CATENE.L.l2;
+  return out.set(a * Math.sin(h) + b * Math.sin(h - k), ALT_ANCA - a * Math.cos(h) - b * Math.cos(h - k), k - h + curvaCorsa(u, 3) * g);
+}
+/* la caviglia di un piede appoggiato in pos: il piede ruota intorno alla punta (tallone su) o al tallone (punta su) */
+function caviglia(pos, fd, su, pitch, out){
+  vB.crossVectors(su, fd); vC.copy(pos).addScaledVector(fd, (pitch > 0 ? PUNTA : -TALLONE) * S);
+  return out.copy(pos).addScaledVector(su, ALT_CAV * S).sub(vC).applyAxisAngle(vB, pitch).add(vC);
+}
 function passi(dt, c, n){
   gG.copy(P).addScaledVector(n, -PIEDI); aSuolo(c, gG, gG);
   gL.crossVectors(n, H).normalize();
   gV.copy(VEL).addScaledVector(n, -VEL.dot(n));
   var vm = gV.length() / S;
   PASSO.vm = vm;
+  vm = PASSO.vs = PASSO.fermo ? vm : PASSO.vs + (vm - PASSO.vs) * smorza(18, dt);
   var om = omH, veff = Math.max(vm, Math.abs(om) * 0.24);
-  PASSO.c += (ss(2.3, 3.8, vm) - PASSO.c) * smorza(5, dt);
+  PASSO.c += ((slitta > 0.25 ? 0 : ss(2.3, 3.8, vm)) - PASSO.c) * smorza(9, dt);
   var cr = PASSO.c, f = Math.max(0.85, mix(0.62 + 0.24 * Math.min(vm, 2.4), 1.25 + 0.04 * vm, cr)), beta = mix(0.62, 0.34, cr);
-  if (Math.abs(om) > 0.5 && vm < 0.6) f = Math.max(f, 1.3);
+  f = Math.max(f, Math.min(vm, 4.4) / mix(1.55, 2.9, cr));   // 5.00: niente falcate più lunghe delle gambe
+  if (Math.abs(om) > 0.5) f = Math.max(f, Math.min(2.7, vm < 0.6 ? Math.max(1.3, Math.abs(om) * 0.42) : Math.abs(om) * 0.36));
   PASSO.f = f; PASSO.beta = beta;
-  var L = vm / f, blocco = eroeK > 0.25 || carica >= 0;
+  /* 5.00: arrivando più veloci della corsa si frena strisciando i piedi, poi si riprende a camminare */
+  var sl0 = clamp01((vm - 4.5) / 1.6); slitta = sl0 > slitta ? sl0 : slitta + (sl0 - slitta) * smorza(9, dt);
+  /* direzione e velocità dei passi cambiano senza scatti, anche urtando un sasso */
+  vA.copy(vm > 0.05 ? gV : H); vA.addScaledVector(n, -vA.dot(n)).normalize();
+  if (PASSO.fermo || gFw.dot(vA) < -0.5) gFw.copy(vA); else gFw.lerp(vA, smorza(12, dt)); gFw.addScaledVector(n, -gFw.dot(n)).normalize(); gLat.crossVectors(n, gFw);
+  var corsaK = CATENE.L ? ss(0.12, 0.65, cr) * ss(0.2, 0.75, avP) : 0;
+  var L = vm / f, blocco = eroeK > 0.25 || carica >= 0 || slitta > 0.25;
   GAMBE.forEach(function(g){
-    if (!g.giu){ g.lontano = false; return; }
+    if (!g.giu){ g.lontano = false; g.daTerra = 0; return; }
+    g.daTerra = (g.daTerra || 0) + dt;
+    if (slitta > 0.02){ if (!PASSO.nuovo) g.anc.addScaledVector(gV, dt * Math.min(1, slitta * 2)); aSuolo(c, g.anc, g.anc); if (slitta > 0.3 && Math.random() < 30 * dt) sbuffoPasso(c, g.anc, n, 1); }
     postoPiede(g, gT); versoPiede(g, n, vA);
+    /* il piede a terra non si torce: oltre 0,65 radianti gira sulla punta (5.00) */
+    var dd = Math.atan2(vB.crossVectors(g.dir, vA).dot(n), g.dir.dot(vA)); if (Math.abs(dd) > 0.65) g.dir.applyAxisAngle(n, (dd > 0 ? 1 : -1) * Math.min(Math.abs(dd) - 0.65, 9 * dt));
     g.lontano = g.anc.distanceTo(gT) / S > 0.085 || g.dir.dot(vA) < 0.93;
   });
+  PASSO.nuovo = false;
   var moto = veff > 0.15 && !blocco, f0 = PASSO.fase, df = 0;
   if (moto){
     if (PASSO.fermo){
@@ -1269,43 +1407,58 @@ function passi(dt, c, n){
     df = f * dt;
   } else PASSO.fermo = true;
   PASSO.fase = frac(f0 + df);
-  var thOff = mix(0.58, 0.85, cr) * Math.min(1, vm / 1.2 + 0.15);
+  var thOff = mix(0.58, 0.85, cr) * Math.min(1, vm / 1.2 + 0.15) * (0.35 + 0.65 * Math.max(0, avP));
   GAMBE.forEach(function(g, i){
     var altro = GAMBE[1 - i], stacca = false;
     if (g.giu && !blocco){
-      if (moto){ var p0 = frac(f0 + g.f0), q = p0 + df; stacca = (p0 < beta && q >= beta) || q >= 1 + beta; }
+      /* 5.00: se il ritmo cambia mentre il piede è a terra (dalla camminata alla corsa) si stacca lo stesso, e mai quando è troppo indietro */
+      if (moto){ var p0 = frac(f0 + g.f0), q = p0 + df; stacca = q >= 1 + beta || g.daTerra > 0.09 && (q >= beta && p0 < 0.97 || vm > 0.5 && vA.copy(gG).sub(g.anc).dot(gFw) / S > mix(0.56, 0.7, cr) && altro.giu); }
       else stacca = g.lontano && altro.giu && (!altro.lontano || g.anc.distanceTo(gG) >= altro.anc.distanceTo(gG) || i === 0);
     }
     if (stacca){
       g.giu = false; g.u = 0; g.da.copy(g.anc); g.daDir.copy(g.dir);
-      g.dur = moto ? Math.max(0.17, (1 - beta) / f) : 0.3;
+      if (CATENE.L){ if (!CORSA_FINE) CORSA_FINE = passoCorsa(1, new V3()); if (!g.cav){ g.cav = new V3(); g.scarto = new V3(); }   // scarto = da dove parte davvero la caviglia rispetto alla corsa ideale
+        caviglia(g.anc, g.dir, n, g.pitch, vD).sub(gG).multiplyScalar(1 / S); passoCorsa(0, vA); g.scarto.set(vD.dot(gFw) - vA.x, vD.dot(n) - vA.y, vD.dot(gLat)); }
+      g.p0 = moto ? frac(PASSO.fase + g.f0) : -1;   // 5.00: il volo del piede segue il ritmo del passo, così le gambe restano alternate anche se la velocità cambia
+      g.dur = moto ? Math.max(0.17, (1 - g.p0) / f) : LZ.t >= 0 ? 0.22 : 0.3;
       g.alza = moto ? mix(0.045, 0.14, cr) * clamp(0.35 + L * beta * 1.1, 0.4, 1) : 0.04;
     }
     if (!g.giu){
+      if (moto && g.p0 >= 0) g.dur = Math.max(0.17, (1 - g.p0) / f);
       g.u = Math.min(1, g.u + dt / g.dur);
       var rem = (1 - g.u) * g.dur;
       gHp.copy(H).applyAxisAngle(n, om * rem);
       gT.copy(gG).addScaledVector(gV, rem);
-      if (vm > 0.05) gT.addScaledVector(gV, (L * beta * mix(0.36, 0.44, cr) + 0.02) / vm);
+      if (vm > 0.05) gT.addScaledVector(gV, (L * beta * mix(0.36, 0.38, cr) + 0.02) / vm);
       vA.crossVectors(n, gHp).normalize();
-      gT.addScaledVector(vA, mix(LARGO, LARGO_PASSO, ss(0.1, 0.8, vm)) * g.s * S);
+      var st = postura();
+      gT.addScaledVector(vA, (mix(LARGO, LARGO_PASSO, ss(0.1, 0.8, vm)) + 0.02 * st) * g.s * S).addScaledVector(gHp, (g.s > 0 ? 0.15 : -0.14) * st * S);
       aSuolo(c, gT, g.a);
-      g.aDir.copy(gHp).applyAxisAngle(n, g.s * 0.09);
+      g.aDir.copy(gHp).applyAxisAngle(n, g.s * 0.09 - (g.s < 0 ? 0.42 * st : 0));
       var e = g.u - Math.sin(2 * Math.PI * g.u) / (2 * Math.PI);
       g.pos.lerpVectors(g.da, g.a, e); aSuolo(c, g.pos, g.pos);
       g.pos.addScaledVector(n, g.alza * Math.sin(Math.PI * Math.pow(g.u, 0.78)) * S);   // 4.51: il piede sale subito dopo lo stacco, poi scivola basso in avanti
       g.fdir.copy(g.daDir).lerp(g.aDir, ss(0.05, 0.85, g.u)); g.fdir.addScaledVector(n, -g.fdir.dot(n)).normalize();
-      var pt = thOff * (1 - ss(0.0, 0.5, g.u)) - mix(0.24, 0.06, cr) * Math.min(1, vm) * ss(0.5, 0.85, g.u) * (1 - ss(0.88, 1.0, g.u));
-      g.pitch += (pt - g.pitch) * smorza(30, dt);
+      var pt = thOff * (1 - ss(0.0, 0.5, g.u)) - mix(0.24, 0.06, cr) * Math.min(1, vm) * Math.max(0, avP) * ss(0.5, 0.85, g.u) * (1 - ss(0.88, 1.0, g.u));
+      g.cavK = g.cav ? corsaK : 0;
+      if (g.cavK > 0){
+        passoCorsa(g.u, vD); var s1 = ss(0, 1, g.u), qa = (g.a.distanceTo(c.c) - gG.distanceTo(c.c)) / S;
+        g.cav.copy(gG).addScaledVector(gFw, (vD.x + mix(g.scarto.x, L * beta * 0.38 + 0.02 - CORSA_FINE.x, s1)) * S)
+          .addScaledVector(n, (vD.y + mix(g.scarto.y, ALT_CAV + qa - CORSA_FINE.y, s1)) * S).addScaledVector(gLat, mix(g.scarto.z, LARGO_PASSO * g.s, s1) * S);
+        aSuolo(c, g.cav, vC); var alto = vA.copy(g.cav).sub(vC).dot(n) / S; if (alto < ALT_CAV) g.cav.addScaledVector(n, Math.min(0.28, ALT_CAV - alto) * S);   // il suolo può salire: il piede ci passa sopra
+        pt = mix(pt, vD.z, g.cavK);
+      }
+      g.pitch += (pt - g.pitch) * smorza(mix(30, 55, g.cavK), dt);
       if (g.u >= 1){
-        g.giu = true; g.anc.copy(g.a); g.dir.copy(g.aDir); g.pos.copy(g.anc); g.fdir.copy(g.dir);
+        g.giu = true; g.cavK = 0; g.anc.copy(g.a); g.dir.copy(g.aDir); g.pos.copy(g.anc); g.fdir.copy(g.dir);
         if (PIL.root.visible && stato === 'gioco'){ suono('passo', cr); sbuffoPasso(c, g.anc, n, cr); }
       }
     } else {
       g.pos.copy(g.anc); g.fdir.copy(g.dir);
       var pp = frac(PASSO.fase + g.f0), pt2 = 0;
       if (moto && pp < beta) pt2 = thOff * ss(mix(0.62, 0.42, cr), 1.0, pp / beta);
-      g.pitch += (pt2 - g.pitch) * smorza(moto ? 30 : 10, dt);
+      if (carica >= CARICA) pt2 = 0.7 * ss(0.35, 1, (carica - CARICA) / SPINTA);   // 5.00: spingendo per staccarsi i talloni si alzano
+      g.pitch += (pt2 - g.pitch) * smorza(moto || carica >= 0 ? 30 : 10, dt);
     }
   });
 }
@@ -1315,17 +1468,17 @@ function passi(dt, c, n){
 function gambeIK(c, n, w, cerca){
   var ba = PIL.parti.bacino;
   mI.copy(ba.matrixWorld).invert();
-  if (cerca){ gG.copy(P).addScaledVector(n, -PIEDI); aSuolo(c, gG, gG); gL.crossVectors(n, H).normalize(); }
+  if (cerca){ gG.copy(P).addScaledVector(n, -PIEDI); aSuolo(c, gG, gG); gL.crossVectors(n, H).normalize(); gV.copy(VEL).addScaledVector(n, -VEL.dot(n)); }
   GAMBE.forEach(function(g){
     var C = CATENE[g.lato], pos = vE, fd = vD, pitch;
-    if (cerca){ postoPiede(g, pos); aSuolo(c, pos, pos); versoPiede(g, n, fd); pitch = 0.3; }
+    if (cerca){ piedeArrivo(g, pos); aSuolo(c, pos, pos); versoPiede(g, n, fd); pitch = 0.3; }
     else { pos.copy(g.pos); fd.copy(g.fdir); pitch = g.pitch + (g.s < 0 ? eroeK * 0.62 : 0); }
-    vA.copy(pos).sub(c.c).normalize(); if (c.F > 0){ normaleSuolo(c, vA, vC); vA.lerp(vC, 0.85).normalize(); }   // su (normale del suolo)
+    vA.copy(pos).sub(c.c); var qp = vA.length(); vA.multiplyScalar(1 / qp);
+    if (suMon){ sostegno(c, vA, qp, 0.1 * HP, true); if (soM) vA.lerp(soN, 0.85).normalize(); } else if (c.F > 0){ normaleSuolo(c, vA, vC); vA.lerp(vC, 0.85).normalize(); }   // su (normale del suolo)
     fd.addScaledVector(vA, -fd.dot(vA)).normalize();       // avanti, sul piano
     vB.crossVectors(vA, fd);                               // sinistra del piede
     /* caviglia: il piede ruota intorno alla punta (tallone su) o al tallone (punta su) */
-    vC.copy(pos).addScaledVector(fd, (pitch > 0 ? PUNTA : -TALLONE) * S);
-    tmp.copy(pos).addScaledVector(vA, ALT_CAV * S).sub(vC).applyAxisAngle(vB, pitch).add(vC);
+    caviglia(pos, fd, vA, pitch, tmp); if (!cerca && !g.giu && g.cavK > 0) tmp.lerp(g.cav, g.cavK);
     tmp2.copy(vA).applyAxisAngle(vB, pitch); tmp3.copy(fd).applyAxisAngle(vB, pitch);
     tmp.applyMatrix4(mI); tmp2.transformDirection(mI); tmp3.transformDirection(mI);
     /* il ginocchio va avanti, verso la punta del piede, un poco in fuori */
@@ -1355,11 +1508,13 @@ function pugnoIK(c, n, w){
 
 function posa(dt){
   if (!PIL.pronto) return;
-  var t = orologio, k = comandi(), muove = Math.abs(k.ix) + Math.abs(k.iz) > 0.05;
+  var t = orologio, k = comandi(), muove = Math.abs(k.ix) + Math.abs(k.iz) > 0.05, mirK = MV.mira.x;
   var aTerra = terra || carica >= 0;
   terraK += ((aTerra ? 1 : 0) - terraK) * smorza(aTerra ? 14 : 8, dt);
-  var aria = 1 - terraK, sp = clamp01(spintaK * 1.6);
-  var w = { riposo: terraK, volo: aria * voloK, sospeso: aria * (1 - voloK) * sp, caduta: aria * (1 - voloK) * (1 - sp) };
+  /* pesi delle pose. 5.00: un tocco ai propulsori non cambia più posa di colpo; «salita» = in piedi, sale veloce */
+  var aria = 1 - terraK, sp0 = clamp01(spintaK * 1.6), sospK = clamp01(segui(MV.sosp, sp0, sp0 > MV.sosp.x ? 9 : 3.6, dt));
+  var vTot = VEL.length() / K, sal0 = aTerra ? 0 : ss(0.5, 0.88, VEL.dot(SU) / K / Math.max(vTot, 1e-3)) * ss(0.06, 0.3, vTot), salK = clamp01(segui(MV.sal, sal0, sal0 > MV.sal.x ? 16 : 6, dt));
+  var inP = aria * (1 - salK), w = { riposo: terraK, salita: aria * salK, volo: inP * voloK, sospeso: inP * (1 - voloK) * sospK, caduta: inP * (1 - voloK) * (1 - sospK) };
   GIUNTI.forEach(function(g){ var e = EU[g]; e[0] = e[1] = e[2] = 0; for (var p in w){ var a = POSE[p][g]; e[0] += a[0] * w[p]; e[1] += a[1] * w[p]; e[2] += a[2] * w[p]; } });
   /* accelerazione (gambe e braccia in ritardo) e rotazione del verso (passetti girandosi) */
   if (dt > 1e-5){
@@ -1370,9 +1525,12 @@ function posa(dt){
     omH += (an / dt - omH) * smorza(8, dt); Hprima.copy(H);
   }
   var aZ = accS.dot(H), aX = accS.dot(axX), aY = accS.dot(SU);
+  tmp.copy(VEL).addScaledVector(SU, -VEL.dot(SU)); var lvh = tmp.length();
+  avP += ((lvh > 0.008 * K ? tmp.dot(H) / lvh : 1) - avP) * smorza(8, dt);
   /* atterraggio: il bacino scende (drop, metri del modello) e risale; eroeK = quanto si è nella posa su un ginocchio */
   ATT.t += dt;
   if (ATT.eroe && muove && ATT.t > ATT.tp + 0.18 && ATT.t < ATT.tp + ATT.hold) ATT.t = ATT.tp + ATT.hold;
+  if (!aTerra) ATT.A *= Math.exp(-dt * 12);   // 5.00: chi risalta subito si distende, senza scatto
   var drop = 0, eT = 0;
   if (ATT.A > 0){
     var ta = ATT.t;
@@ -1380,74 +1538,104 @@ function posa(dt){
     else if (ta < ATT.tp + ATT.hold){ drop = ATT.A; eT = 1; }
     else { var ur = (ta - ATT.tp - ATT.hold) / ATT.tr; if (ur >= 1) ATT.A = 0; else { drop = ATT.A * (1 - ss(0, 1, ur)); eT = 1 - ss(0, 0.8, ur); } }
   }
-  if (!aTerra) drop *= 0;
   eroeK = ATT.eroe && aTerra ? eT : 0;
-  /* decollo: carica sulle gambe, poi stacco (i piedi restano a terra mentre le gambe si distendono) */
-  caricaK = carica >= 0 ? ss(0, CARICA, carica) : caricaK * Math.exp(-dt * 14);
+  /* decollo (5.00): si piega, poi distende le gambe spingendo coi piedi a terra (uS); solo allora stacca */
+  if (carica >= 0){ var uS = clamp01((carica - CARICA) / SPINTA); caricaK = ss(0, CARICA, carica) * (1 - ss(0.1, 1, uS)); giuC = GIU_CARICA * (ss(0, CARICA, carica) - uS * uS); }
+  else { caricaK *= Math.exp(-dt * 14); giuC *= Math.exp(-dt * 20); }
   if (stacco >= 0){ stacco += dt; if (stacco > 0.45){ stacco = -1; GAMBE.validi = false; } }
   if (!aTerra && stacco < 0) GAMBE.validi = false;
   /* passi */
   var cT = terra && terraC ? terraC : (corpo || vicino().c), nT = terra && terraC ? terraN : SU;
   if (aTerra && !GAMBE.validi) piantaPiedi(cT, nT, false);
   if (aTerra) passi(dt, cT, nT);
-  else { PASSO.vm = 0; omH *= Math.exp(-dt * 8); }
-  var gk = PASSO.gk += ((aTerra ? ss(0.12, 0.9, PASSO.vm) : 0) - PASSO.gk) * smorza(6, dt);
+  else { PASSO.vm = 0; slitta *= Math.exp(-dt * 8); omH *= Math.exp(-dt * 8); }
+  var gk = PASSO.gk += ((aTerra ? ss(0.12, 0.9, PASSO.vm) * (1 - slitta) : 0) - PASSO.gk) * smorza(6, dt);
+  slitP += (slitta - slitP) * smorza(slitta > slitP ? 13 : 8, dt);   // la posa della frenata entra in un attimo, non di scatto
   var cr = PASSO.c, ph = PASSO.fase, be = PASSO.beta;
-  var mid = 2 * Math.PI * (ph - be / 2), sw = Math.cos(2 * Math.PI * ph);
-  var fermo = terraK * (1 - gk) * (1 - eroeK), turbo = turboK * voloK;
-  /* scendendo vicino al suolo le gambe si allungano verso terra */
+  var mid = 2 * Math.PI * (ph - be / 2), sw = Math.cos(2 * Math.PI * ph) * avP;
+  var fermo = terraK * (1 - gk) * (1 - eroeK), quieto = fermo * (1 - mirK), turbo = turboK * voloK, post = postura();
+  /* scendendo le gambe cercano terra: per altezza e, arrivando veloci, per tempo al contatto */
   var raggT = 0;
   if (!aTerra && stacco < 0 && stato === 'gioco' && cT){
     tmp.copy(P).sub(cT.c); var dc = tmp.length(); tmp.multiplyScalar(1 / dc);
-    var hm = (dc - suoloDi(cT, tmp) - PIEDI) / S, vnn = VEL.dot(tmp) / K;
-    raggT = (1 - ss(0.3, 1.6, hm)) * ss(-0.02, -0.16, vnn) * (1 - voloK) * 0.9;
+    var hm = (dc - sostegno(cT, tmp, dc - PIEDI, 0.3 * HP) - PIEDI) / S, vnn = VEL.dot(tmp) / K;
+    raggT = Math.max((1 - ss(0.3, 1.6, hm)) * ss(-0.02, -0.16, vnn) * 0.9, (1 - ss(0.1, 0.42, tCont)) * 0.95) * (1 - voloK);
   }
-  raggiungi += (raggT - raggiungi) * smorza(8, dt);
+  if (aTerra && raggiungi > ikW) ikW = raggiungi;   // 5.00: al contatto le gambe restano dove sono
+  raggiungi += (raggT - raggiungi) * smorza(12, dt);
   /* sui pendii il bacino scende finché il piede più in basso arriva a terra */
   var gT0 = 0; if (aTerra && cT.F > 0 && GAMBE.validi){ var b0 = P.distanceTo(cT.c) - PIEDI; GAMBE.forEach(function(g){ if (g.giu) gT0 = Math.max(gT0, (b0 - g.anc.distanceTo(cT.c)) / S); }); }
   giuTerr += (Math.min(gT0, 0.3) * 0.9 - giuTerr) * smorza(10, dt);
-  /* il bacino (metri del modello, nel riferimento del pilota) */
-  var bob = gk * mix(0.02, -0.034, cr) * Math.cos(2 * mid);
-  var by = terraK * (-0.008 - 0.012 * gk - 0.045 * cr * gk) + bob - drop - giuTerr - caricaK * 0.15 + aria * 0.022 * Math.sin(t * 2.1) * (1 - voloK) * (1 - raggiungi);
-  var bx = gk * mix(0.024, 0.008, cr) * Math.cos(mid) + fermo * 0.016 * Math.sin(t * 0.43);
-  var byaw = -gk * mix(0.09, 0.12, cr) * sw - eroeK * 0.2;
-  var broll = gk * 0.06 * (1 - cr * 0.55) * Math.cos(mid) + fermo * 0.03 * Math.sin(t * 0.43);
-  var bpitch = 0.05 * cr * gk + eroeK * 0.15 + caricaK * 0.1;
-  /* busto (rispetto al bacino) e testa (resta sull'orizzonte) */
-  var lean = EU.busto[0] + 0.018 * Math.sin(t * 1.9) * (1 - gk) + mix(0.03, 0.16, cr) * gk + Math.min(0.5, drop * 1.3) * (1 - eroeK) + caricaK * 0.2
-    + eroeK * 0.45 + clamp(aZ * 0.05, -0.12, 0.14) * terraK;
-  var tyaw = -byaw * 1.3 + eroeK * 0.25, troll = -broll * 0.8 - eroeK * 0.06;
-  var hp = EU.testa[0] - (bpitch + lean - EU.busto[0]) * 0.7 * terraK - eroeK * 0.12;
-  var hy = 0.22 * Math.sin(t * 0.37) * fermo - (byaw + tyaw) * 0.8;
-  var ba = PIL.parti.bacino, bu = PIL.parti.busto, te = PIL.parti.testa;
-  ba.position.set(bx, by, 0); qEu(ba.quaternion, bpitch, byaw, broll);
+  if (gradino > 0){ gradV = Math.min(gradV + 14 * dt, gradino * 10); gradino = Math.max(0, gradino - gradV * dt); } else { gradV = 0; gradino *= Math.exp(-dt * 10); }   // giù da un salto si cade col proprio peso, poi si ammortizza
+  /* il bacino (metri del modello, nel riferimento del pilota); da fermi il peso passa piano da una gamba all'altra */
+  var pesoL = Math.sin(t * 0.41) + 0.45 * Math.sin(t * 0.73 + 1.3), bob = gk * mix(0.02, -0.034, cr) * Math.cos(2 * mid);
+  var by = terraK * (-0.008 - 0.012 * gk - 0.045 * cr * gk) + bob - drop - giuTerr - giuC + gradino - 0.2 * slitP - post * (0.05 + 0.03 * LZ.rinc)
+    + aria * (0.018 * Math.sin(t * 2.1) + 0.008 * Math.sin(t * 3.7 + 0.8)) * (1 - voloK) * (1 - raggiungi);
+  var bx = gk * mix(0.024, 0.008, cr) * Math.cos(mid) + quieto * 0.018 * pesoL, bz = -0.035 * LZ.rinc * terraK - 0.12 * slitP;
+  var byaw = -gk * mix(0.09, 0.12, cr) * sw - eroeK * 0.2 - post * (0.24 * LZ.arma + 0.05 * LZ.sl);
+  var broll = gk * 0.06 * (1 - cr * 0.55) * Math.cos(mid) + quieto * 0.03 * pesoL;
+  var bpitch = 0.05 * cr * gk + eroeK * 0.15 + caricaK * 0.2 - 0.2 * slitP;
+  /* busto (rispetto al bacino); la testa la muove sguardo() */
+  var lean = EU.busto[0] + 0.02 * Math.sin(t * 1.55) * (1 - gk) + mix(0.03, 0.24, cr) * gk * Math.max(-0.4, avP) + Math.min(0.5, drop * 1.3) * (1 - eroeK) + caricaK * 0.42
+    + eroeK * 0.45 + clamp(aZ * 0.05, -0.12, 0.14) * terraK * (1 - slitP) + 0.16 * slitP + 0.05 * post;
+  var tyaw = -byaw * 1.3 + eroeK * 0.25 + clamp(omH * 0.05, -0.2, 0.2) * terraK, troll = -broll * 0.8 - eroeK * 0.06;
+  var ba = PIL.parti.bacino, bu = PIL.parti.busto;
+  ba.position.set(bx, by, bz); qEu(ba.quaternion, bpitch, byaw, broll);
   if (bu) qEu(bu.quaternion, lean, tyaw, troll);
-  if (te) qEu(te.quaternion, hp, hy, 0);
   /* braccia e gambe (pose; a terra le gambe le rifà la cinematica inversa) */
-  var ampB = gk * mix(0.36, 0.72, cr), swA = Math.cos(2 * Math.PI * (ph - 0.035));   // 4.51: le braccia seguono le gambe con un attimo di ritardo
+  var ampB = gk * mix(0.36, 0.72, cr) * (0.35 + 0.65 * Math.abs(avP)), swA = Math.cos(2 * Math.PI * (ph - 0.035)) * avP / (Math.abs(avP) + 0.12);   // le braccia seguono le gambe con un attimo di ritardo
   var lagB = clamp(aZ * 0.045, -0.35, 0.35) * aria, lagG = clamp(aZ * 0.06, -0.45, 0.45) * aria;
   var latG = clamp(-aX * 0.04, -0.3, 0.3) * aria, suG = clamp(aY * 0.035, 0, 0.35) * aria;
   var lati = { L: 1, R: -1 };
   Object.keys(lati).forEach(function(lato){
-    var s = lati[lato], swing = ampB * swA * s, eL = s > 0 ? eroeK : 0, avB = ampB > 1e-3 ? Math.max(0, -swing) / ampB : 0;
+    var s = lati[lato], sin = s > 0 ? 1 : 0, swing = ampB * swA * s, eL = sin * eroeK, avB = ampB > 1e-3 ? Math.max(0, -swing) / ampB : 0;
+    var vivo = 0.035 * Math.sin(t * 1.13 + s * 1.9) + 0.02 * Math.sin(t * 2.57 + s * 0.7);   // 5.00: i due lati non sono mai uguali né fermi
     function metti(g, ex, ey, ez){ var p = PIL.parti[g + '.' + lato]; if (p) p.rotation.set(ex, ey * s, ez * s); }
-    metti('braccio', mix(EU.braccio[0] + swing - turbo * 0.1 + drop * 0.35 + caricaK * 0.5 + lagB, 0.62, eL), EU.braccio[1],
-      mix(EU.braccio[2] - turbo * 0.09 - 0.07 * gk * avB + 0.03 * Math.sin(t * 1.7) * aria + drop * 0.5 + caricaK * 0.1, 0.55, eL));
-    metti('avambraccio', mix(EU.avambraccio[0] - gk * (mix(0.22, 1.3, cr) + 0.28 * Math.max(0, -swing)) - caricaK * 0.15, -0.35, eL), EU.avambraccio[1], EU.avambraccio[2]);
+    metti('braccio', mix(EU.braccio[0] + swing - turbo * 0.1 + drop * 0.35 + caricaK * 0.9 + lagB + vivo * aria - (sin ? 0.35 : 0.14) * slitP, 0.62, eL), EU.braccio[1],
+      mix(EU.braccio[2] - turbo * 0.09 - 0.07 * gk * avB + vivo * aria + drop * 0.5 + caricaK * 0.1 + 0.55 * slitP, 0.55, eL));
+    metti('avambraccio', mix(EU.avambraccio[0] - gk * (mix(0.22, 1.3, cr) + 0.28 * Math.max(0, -swing)) - caricaK * 0.35 - 0.4 * slitP + vivo * quieto, -0.35, eL), EU.avambraccio[1], EU.avambraccio[2]);
     metti('mano', EU.mano[0], EU.mano[1], mix(EU.mano[2], 1.25, caricaK));
-    metti('coscia', EU.coscia[0] + lagG + 0.05 * Math.sin(t * 1.3 + s) * aria * (1 - voloK), EU.coscia[1], EU.coscia[2] + latG * s);
-    metti('gamba', EU.gamba[0] + suG + 0.06 * Math.sin(t * 1.3 + s + 0.6) * aria * (1 - voloK), EU.gamba[1], EU.gamba[2]);
+    metti('coscia', EU.coscia[0] + lagG + vivo * 1.3 * aria - 0.2 * sin * w.salita - 0.1 * sin * w.sospeso - 0.05 * (1 - sin) * w.volo, EU.coscia[1], EU.coscia[2] + latG * s);
+    metti('gamba', EU.gamba[0] + suG + vivo * aria + 0.32 * sin * w.salita + 0.2 * sin * w.sospeso + 0.16 * (1 - sin) * w.volo, EU.gamba[1], EU.gamba[2]);
     metti('piede', EU.piede[0], EU.piede[1], EU.piede[2]);
   });
   PIL.root.position.copy(P); PIL.root.quaternion.copy(QB); PIL.root.updateMatrixWorld(true);
   /* cinematica inversa: a terra e nello stacco i piedi stanno ai loro punti; scendendo cercano il suolo */
-  var ikT = aTerra ? 1 : stacco >= 0 ? 1 - ss(0.08, 0.26, stacco) : 0;
-  ikW += (ikT - ikW) * smorza(ikT > ikW ? 25 : 10, dt);
+  var ikT = aTerra ? 1 : stacco >= 0 ? 1 - ss(0, 0.1, stacco) : 0;
+  ikW += (ikT - ikW) * smorza(ikT > ikW ? 25 : stacco >= 0 ? 24 : 10, dt);
   if (CATENE.L && cT){
     if (ikW > 0.002 && GAMBE.validi) gambeIK(cT, nT, ikW, false);
     else if (raggiungi > 0.002) gambeIK(cT, nT, raggiungi, true);
     if (eroeK > 0.002) pugnoIK(cT, nT, eroeK);
   }
+}
+/* sguardo (5.00): la testa guarda il bersaglio, dove si va o dove si atterra, entro i limiti del collo e senza torcerlo; da fermi guarda altrove per un
+   attimo, poi sta ferma qualche secondo */
+var OCCHI = { y: 0, p: 0, fino: 0 };
+function sguardo(dt){
+  var te = PIL.parti.testa, bu = PIL.parti.busto; if (!te || !bu) return;
+  var mirK = MV.mira.x, aria = 1 - terraK, fermo = terraK * (1 - PASSO.gk) * (1 - eroeK) * (1 - mirK), v = VEL.length();
+  if (orologio > OCCHI.fino){ var dritto = Math.random() < 0.35; OCCHI.fino = orologio + 1.6 + Math.random() * 3.4; OCCHI.y = dritto ? 0 : (Math.random() - 0.5) * 1.3; OCCHI.p = dritto ? 0 : (Math.random() - 0.4) * 0.3; }
+  vA.copy(H); if (v > 0.05 * K) vA.addScaledVector(VEL, aria * Math.max(voloK, MV.sal.x * 0.7) * 1.6 / v);
+  vA.normalize().applyAxisAngle(SU, clamp(virata * 0.14, -0.6, 0.6) + OCCHI.y * fermo);
+  vA.addScaledVector(SU, -0.9 * aria * (1 - ss(0.25, 1.3, tCont)) - OCCHI.p * fermo - 0.05 * PASSO.gk + 0.25 * caricaK - 0.35 * eroeK).normalize();
+  if (mirK > 0.002){ te.getWorldPosition(vC); vB.copy(LZ.mira).sub(vC).normalize(); vA.lerp(vB, mirK).normalize(); }
+  vA.transformDirection(mI.copy(bu.matrixWorld).invert());
+  var th = Math.acos(clamp(vA.z, -1, 1)), sh = Math.hypot(vA.x, vA.y), rx = sh > 1e-5 ? -vA.y / sh * th : 0, ry = sh > 1e-5 ? vA.x / sh * th : 0, el = Math.hypot(rx / (rx < 0 ? 1.1 : 0.6), ry / 1.1);
+  if (el > 1){ rx /= el; ry /= el; }
+  rx = segui(MV.ax, rx, 13, dt); ry = segui(MV.ay, ry, 13, dt); th = Math.hypot(rx, ry);
+  if (th > 1e-5) te.quaternion.setFromAxisAngle(vB.set(rx / th, ry / th, 0), th); else te.quaternion.set(0, 0, 0, 1);
+}
+/* ultimo controllo (5.00): nessun giunto gira più in fretta di quanto può un corpo (radianti al secondo) */
+var GPR = { ok: false, q: {} }, V_GIUNTI = { busto: 14, testa: 12, braccio: 20, avambraccio: 24, mano: 20, coscia: 26, gamba: 32, piede: 32 };
+function limita(dt){
+  for (var nome in PIL.parti){
+    var p = PIL.parti[nome], vm = V_GIUNTI[nome.split('.')[0]]; if (!vm || !p || !p.quaternion) continue;
+    var q = GPR.q[nome] || (GPR.q[nome] = new Q4().copy(p.quaternion));
+    if (GPR.ok && dt > 1e-5){ var an = 2 * Math.acos(Math.min(1, Math.abs(q.dot(p.quaternion)))); if (an > vm * dt) p.quaternion.copy(tmpQ.copy(q).slerp(p.quaternion, vm * dt / an)); }
+    q.copy(p.quaternion);
+  }
+  GPR.ok = true; PIL.root.updateMatrixWorld(true);
 }
 
 /* ════════════════════════════ propulsori ════════════════════════════ */
@@ -1467,7 +1655,7 @@ function propulsori(dt){
   var ci = CORPI.indexOf(vicino().c), nEm = (MOBILE ? 34 : 60) * dt;
   PIL.prop.forEach(function(p, i){
     var frena = FRENO > 0.3 || (AUTO.volo && AUTO.volo.giu);
-    var kk = spintaK * (p.sole ? 1 : (carica >= 0 || ATT.t < 0.16 && terra ? 0.3 : frena ? 0.5 : 0.88)) * (0.92 + 0.08 * Math.sin(t * 31 + i * 2));
+    var kk = spintaK * (p === LZ.palmo ? 1 - MV.mira.x : 1) * (p.sole ? 1 : (carica >= 0 || ATT.t < 0.16 && terra ? 0.3 : frena ? 0.5 : 0.88)) * (0.92 + 0.08 * Math.sin(t * 31 + i * 2));
     p.k = kk;
     /* accensione: la fiamma si gonfia e si accende di colpo, poi si assesta */
     p.lento += (kk - p.lento) * smorza(4, dt);
@@ -1486,7 +1674,8 @@ function propulsori(dt){
     a[i3] = p.w.x + p.dir.x * 0.004 * K; a[i3 + 1] = p.w.y + p.dir.y * 0.004 * K; a[i3 + 2] = p.w.z + p.dir.z * 0.004 * K;
     c[i * 4] = 2.0; c[i * 4 + 1] = 0.24; c[i * 4 + 2] = 0.07; c[i * 4 + 3] = PIL.root.visible ? -kk * 0.26 : 0;
     aS.array[i] = K * (0.0060 + 0.0150 * kk) * (p.sole ? 1.15 : 1) * (1 + p.acc * 0.8);
-    LUCI[i].set(p.w.x + p.dir.x * 0.01 * K, p.w.y + p.dir.y * 0.01 * K, p.w.z + p.dir.z * 0.01 * K, kk * 1.4);
+    var lum = p === LZ.palmo && LZ.t >= 0 ? (LZ.t < LASER_CARICA ? 0.9 * LZ.t / LASER_CARICA : 0) + LZ.k * (2.6 + 0.5 * Math.sin(t * 53) * Math.sin(t * 31)) : 0;   // 5.00: il raggio illumina di rosso mano, braccio e petto
+    LUCI[i].set(p.w.x + p.dir.x * 0.01 * K, p.w.y + p.dir.y * 0.01 * K, p.w.z + p.dir.z * 0.01 * K, kk * 1.4 + lum);
     /* scarico: scintille rosse sottili che escono dall'ugello e, vicino ai mondi, il fumo che resta dietro la fiamma */
     if (PIL.root.visible && kk > 0.05){
       var quanti = nEm * kk * (p.sole ? 0.55 : 0.35); quanti = Math.floor(quanti) + (Math.random() < quanti % 1 ? 1 : 0);
@@ -1533,6 +1722,8 @@ function posaCamera(out){
   /* nel canyon e vicino ai monumenti la camera si avvicina al pilota invece di passare dentro le pareti (4.99) */
   if (LUOGHI && LUOGHI.attivi()) camK = Math.min(camK, spazioCamera(LUOGHI.corpo, out.tgt, look, dist)); else camK = 1;
   out.pos.copy(out.tgt).addScaledVector(look, -dist * camK);
+  /* 5.00: quando si spara la camera passa sopra la spalla destra. Il pilota va un poco a sinistra: non copre più il mirino e si vedono la mano, il raggio e il bersaglio */
+  if (MV.sp.x > 1e-3){ tmp5.crossVectors(look, SU).normalize().multiplyScalar(0.6 * HP * MV.sp.x * Math.min(1, camera.aspect / 1.3)).addScaledVector(SU, 0.1 * HP * MV.sp.x); out.pos.add(tmp5); out.tgt.add(tmp5); }
   /* volo automatico: la camera resta dietro e sopra, ma guarda un punto davanti, dove va il pilota */
   if (autoK > 1e-3) out.tgt.addScaledVector(AVANTI, AUTO_AVANTI * K * autoK);
   for (var i = 0; i < CORPI.length; i++){
@@ -1552,7 +1743,7 @@ function posaCamera(out){
   }
   return out;
 }
-var POSA = { pos: new V3(), tgt: new V3() }, ORBITA = 0;
+var POSA = { pos: new V3(), tgt: new V3() }, ORBITA = 0, spallaT = -9;
 function telecamera(dt){
   CF.addScaledVector(SU, -CF.dot(SU)); if (CF.lengthSq() < 1e-8) CF.copy(H); CF.normalize();
   /* la camera torna piano dietro al pilota quando va di lato con la levetta del gamepad (con A D gira già con lui: dalla 3.91
@@ -1573,6 +1764,8 @@ function telecamera(dt){
   var vA = VEL.length();
   autoK += ((AUTO.volo && !AUTO.volo.giu && vA > 0.15 * K ? 1 : 0) - autoK) * smorza(1.8, dt);   // in discesa torna la visuale normale, per vedere dove atterra
   if (vA > 0.05 * K){ tmp5.copy(VEL).multiplyScalar(1 / vA); if (AVANTI.lengthSq() < 1e-6) AVANTI.copy(tmp5); else AVANTI.lerp(tmp5, smorza(3, dt)).normalize(); }
+  if (LZ.t >= 0) spallaT = orologio;
+  var mirando = !RIDOTTO && orologio - spallaT < 0.9; segui(MV.sp, mirando ? 1 : 0, mirando ? 9 : 3.2, dt);   // fra un colpo e l'altro resta lì, poi torna piano
   camK += (1 - camK) * smorza(1.8, dt); posaCamera(POSA);
   if (!camPronta){ CAMP.copy(POSA.pos); CAMT.copy(POSA.tgt); camPronta = true; }
   var vk = VEL.length() / K;
@@ -1582,7 +1775,7 @@ function telecamera(dt){
   CU.copy(SU);
   CAM.pos.copy(CAMP); CAM.tgt.copy(CAMT); CAM.ox = 0; CAM.oy = OY;
   var v = vk;
-  CAM.fov += ((fovGioco() + (RIDOTTO ? 0 : turboK * 9 + Math.min(1, v / 2) * 4)) - CAM.fov) * smorza(4, dt);
+  CAM.fov += ((fovGioco() - 3.5 * MV.sp.x + (RIDOTTO ? 0 : turboK * 9 + Math.min(1, v / 2) * 4)) - CAM.fov) * smorza(4, dt);
   if (!RIDOTTO){
     FX.sfoca = 0.012 * turboK * Math.min(1, v / 2); FX.aberr = 0.0011 + 0.0018 * turboK; FX.vign = 0.42 + 0.1 * turboK;
     FX.scossa = Math.max(FX.scossa * Math.exp(-dt * 6), 0.0004 * turboK * Math.min(1, v / 2.5));
@@ -1629,6 +1822,7 @@ function superficie(){
   /* la luce dei propulsori sul suolo: dalle suole, un poco sotto */
   tmp3.copy(P).addScaledVector(n, -PIEDI - 0.02 * K);
   u.uPil.value.set(tmp3.x, tmp3.y, tmp3.z, spintaK * 1.5 * (1 - ss(0.04, 0.55, hk)) * uPil.uLuce.value);
+  if (LASER && LZ.suolo && LZ.arrivato && LZ.k > u.uPil.value.w) u.uPil.value.set(LZ.a.x + n.x * 0.012 * K, LZ.a.y + n.y * 0.012 * K, LZ.a.z + n.z * 0.012 * K, LZ.k * 1.3);   // 5.00: il punto colpito illumina il suolo
   u.uPilCol.value.copy(FUOCO);   // dalla 4.39 il suolo prende il rosso dei propulsori
   uFumo.uGetto.value.set(tmp3.x, tmp3.y, tmp3.z, spintaK * 1.6 * uPil.uLuce.value);
   /* polvere sollevata dal getto vicino al suolo: corre via lungo il terreno e si gonfia */
@@ -2084,7 +2278,7 @@ function rilascia(){ smetti(); Object.keys(IN).forEach(function(k){ IN[k] = 0; }
 addEventListener('keydown', tastoGiu, true);
 addEventListener('keyup', tastoSu, true);
 addEventListener('blur', function(){ rilascia(); });
-document.addEventListener('visibilitychange', function(){ if (document.hidden){ rilascia(); if (AU.ctx && AU.ctx.state === 'running') AU.ctx.suspend(); } else if (AU.ctx && stato !== 'spento' && SALVA.audio) AU.ctx.resume(); });
+document.addEventListener('visibilitychange', function(){ if (document.hidden){ rilascia(); if (SUONI) SUONI.pausa(); } else if (SUONI && stato !== 'spento') SUONI.riprendi(); });
 /* visuale (dalla 4.37): col mouse un clic sulla scena lo aggancia (Pointer Lock, freccia nascosta) e muovendolo si gira la visuale,
    che resta dove la si lascia; Esc lo sgancia (senza uscire dal gioco) e la freccia torna libera per i pulsanti.
    Col dito si trascina come prima. Nel volo automatico, girata la visuale, la camera non torna più da sola dietro al pilota
@@ -2163,128 +2357,40 @@ function leggiPad(dt){
   if (b(9) && !PAD.s) ferma(); PAD.s = b(9);
 }
 
-/* ════════════════════════════ suoni (Web Audio, fatti al momento) ════════════════════════════ */
-var AU = { ctx: null };
-function avviaAudio(){
-  if (AU.ctx){ if (AU.ctx.state !== 'running' && SALVA.audio) AU.ctx.resume(); return; }
-  var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-  try { AU.ctx = new C(); } catch (e){ return; }
-  var ctx = AU.ctx;
-  AU.master = ctx.createGain(); AU.master.gain.value = SALVA.audio ? 0.5 : 0; AU.master.connect(ctx.destination);
-  var buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), dat = buf.getChannelData(0), ult = 0;
-  for (var i = 0; i < dat.length; i++){ var w = Math.random() * 2 - 1; ult = (ult + 0.02 * w) / 1.02; dat[i] = w * 0.6 + ult * 3.2; }
-  AU.rumore = buf;
-  function anello(tipo, f, q){ var s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; var fl = ctx.createBiquadFilter(); fl.type = tipo; fl.frequency.value = f; fl.Q.value = q; var g = ctx.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(AU.master); s.start(0, Math.random() * 2); return { f: fl, g: g }; }
-  AU.sibilo = anello('bandpass', 700, 0.8); AU.rombo = anello('lowpass', 150, 0.7); AU.vento = anello('highpass', 1400, 0.5);
-}
-function attivaAudio(on){
-  SALVA.audio = on; salva(); hud.audio(on);
-  if (on) avviaAudio();
-  if (AU.ctx){ AU.master.gain.setTargetAtTime(on ? 0.5 : 0, AU.ctx.currentTime, 0.05); if (on && AU.ctx.state !== 'running') AU.ctx.resume(); }
-}
-function suoniContinui(){
-  if (!AU.ctx || AU.ctx.state !== 'running') return;
-  var t = AU.ctx.currentTime, k = PIL.root.visible ? spintaK : 0, v = VEL.length() / K, att = stato === 'gioco' && !pannello ? 1 : stato === 'entrata' ? 0.8 : 0.25;
-  AU.sibilo.g.gain.setTargetAtTime(k * 0.13 * att * (1 + turboK * 0.6), t, 0.05);
-  AU.sibilo.f.frequency.setTargetAtTime(480 + k * 650 + v * 260 + turboK * 500, t, 0.08);
-  AU.rombo.g.gain.setTargetAtTime(k * 0.55 * att, t, 0.07);
-  AU.vento.g.gain.setTargetAtTime(Math.min(1, v / 2.6) * 0.06 * att * (1 - wP * 0.5), t, 0.2);
-}
-function nota(f, dur, tipo, vol, rit, scivola){
-  if (!AU.ctx || AU.ctx.state !== 'running') return;
-  var ctx = AU.ctx, t = ctx.currentTime + (rit || 0), o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = tipo || 'sine'; o.frequency.setValueAtTime(f, t); if (scivola) o.frequency.exponentialRampToValueAtTime(scivola, t + dur);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g); g.connect(AU.master); o.start(t); o.stop(t + dur + 0.05);
-}
-function soffio(dur, f0, f1, vol, tipo, rit){
-  if (!AU.ctx || AU.ctx.state !== 'running') return;
-  var ctx = AU.ctx, t = ctx.currentTime + (rit || 0), s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
-  s.buffer = AU.rumore; fl.type = tipo || 'bandpass'; fl.Q.value = 0.9; fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(fl); fl.connect(g); g.connect(AU.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
-}
-function fermaSuonoRaggio(){
-  var g = AU.raggio, src = AU.raggioSrc || []; if (!g) return; AU.raggio = null; AU.raggioSrc = null;
-  try { var t = AU.ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.05); src.forEach(function(s){ try { s.stop(t + 0.4); } catch (e){} }); setTimeout(function(){ g.disconnect(); }, 600); } catch (e){}
-}
-/* 4.52: carica che sale (crescendo e taglio netto), per il braccio che si arma */
-function sale(f0, f1, dur, tipo, vol, rit){
-  if (!AU.ctx || AU.ctx.state !== 'running') return;
-  var ctx = AU.ctx, t = ctx.currentTime + (rit || 0), o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = tipo || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.04);
-  o.connect(g); g.connect(AU.master); o.start(t); o.stop(t + dur + 0.08);
-}
-/* 4.52: raggio continuo: ronzio basso che pulsa (due seghe vicine che battono, filtro che si apre mentre il mondo si crepa),
-   canto acuto con vibrato e crepitio; tutto su un volume proprio (AU.raggio), le sorgenti in AU.raggioSrc per fermarle subito */
-function suonoRaggio(dr){
-  var ctx = AU.ctx, t = ctx.currentTime, out = ctx.createGain(), src = [];
-  out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(1, t + 0.08); out.connect(AU.master);
-  function osc(tipo, f){ var o = ctx.createOscillator(); o.type = tipo; o.frequency.value = f; src.push(o); return o; }
-  function lfo(f, ampiezza, dove){ var o = osc('sine', f), g = ctx.createGain(); g.gain.value = ampiezza; o.connect(g); g.connect(dove); }
-  /* ronzio */
-  var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 5; lp.frequency.setValueAtTime(700, t); lp.frequency.exponentialRampToValueAtTime(2200, t + Math.min(dr, FR_T.crepe));
-  var trem = ctx.createGain(); trem.gain.value = 0.045; lfo(19, 0.018, trem.gain);
-  osc('sawtooth', 98).connect(lp); osc('sawtooth', 98.7).connect(lp); osc('square', 49).connect(lp); lp.connect(trem); trem.connect(out);
-  /* canto acuto */
-  var c = osc('sine', 1480), gc = ctx.createGain(); gc.gain.value = 0.016; lfo(6.5, 14, c.frequency); c.connect(gc); gc.connect(out);
-  /* crepitio */
-  var n = ctx.createBufferSource(); n.buffer = AU.rumore; n.loop = true; src.push(n);
-  var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3400; bp.Q.value = 1.6;
-  var gn = ctx.createGain(); gn.gain.value = 0.035; lfo(11, 0.025, gn.gain); n.connect(bp); bp.connect(gn); gn.connect(out);
-  src.forEach(function(s){ s.start(t, s === n ? Math.random() : 0); s.stop(t + dr + 0.1); });
-  AU.raggio = out; AU.raggioSrc = src;
-}
-function suono(n, x){
-  switch (n){
-    case 'frammento': nota(1318.5, 0.35, 'sine', 0.16); nota(1975.5, 0.5, 'sine', 0.12, 0.07); nota(2637, 0.6, 'triangle', 0.05, 0.12); break;
-    case 'mondo': [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function(f, i){ nota(f, 0.9, 'triangle', 0.08, i * 0.08); }); soffio(1.2, 400, 4000, 0.06); break;
-    case 'finale': [392, 523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach(function(f, i){ nota(f, 1.4, 'triangle', 0.08, i * 0.11); nota(f * 2, 0.8, 'sine', 0.03, i * 0.11 + 0.05); }); break;
-    case 'anello': soffio(0.6, 300, 3000, 0.16); nota(880, 0.4, 'sine', 0.08, 0, 1760); break;
-    case 'anelli': for (var i = 0; i < 6; i++) nota(2000 + Math.random() * 2500, 0.25, 'sine', 0.035, i * 0.04); break;
-    case 'tocco': nota(320, 0.22, 'square', 0.05, 0, 180); nota(1200, 0.2, 'sine', 0.05, 0.02); break;
-    case 'geyser': soffio(0.9, 2500, 600, 0.14, 'highpass'); break;
-    case 'eruzione': soffio(1.1, 220, 60, 0.4, 'lowpass'); nota(70, 0.8, 'sine', 0.3, 0, 40); break;
-    case 'scotta': soffio(0.4, 3000, 1200, 0.1, 'highpass'); nota(160, 0.25, 'sawtooth', 0.04, 0, 90); break;
-    case 'impatto': nota(90, 0.3, 'sine', 0.2 + (x || 0) * 0.25, 0, 45); soffio(0.25, 900, 200, 0.08 + (x || 0) * 0.1, 'lowpass'); break;
-    case 'decollo': soffio(0.5, 200, 1400, 0.1); nota(90, 0.35, 'sine', 0.12, 0, 160); break;
-    case 'carica': soffio(0.2, 260, 1500, 0.07); nota(120, 0.18, 'sine', 0.05, 0, 220); break;
-    case 'passo': nota(70 + (x || 0) * 30, 0.09, 'sine', 0.045 + (x || 0) * 0.05, 0, 46); soffio(0.06, 1500, 500, 0.01 + (x || 0) * 0.02, 'bandpass'); break;
-    case 'luogo': [[196, 293.66, 440], [261.63, 392, 587.33], [110, 164.81, 233.08], [329.63, 493.88, 739.99]][x % 4].forEach(function(f, i){ nota(f, 1.9, i ? 'sine' : 'triangle', 0.09 - i * 0.02, i * 0.13); }); soffio(1.0, 200, 1600, 0.05); break;
-    case 'onda': nota(220, 1.4, 'sine', 0.15, 0, 440); soffio(1.4, 200, 2400, 0.06); break;
-    case 'bip': nota(988, 0.15, 'sine', 0.1); nota(1318.5, 0.25, 'sine', 0.1, 0.12); break;
-    case 'apri': nota(660, 0.16, 'sine', 0.08); nota(990, 0.2, 'sine', 0.07, 0.07); break;
-    case 'chiudi': nota(990, 0.14, 'sine', 0.06); nota(660, 0.18, 'sine', 0.06, 0.06); break;
-    case 'accendi': soffio(1.4, 120, 2600, 0.14); nota(110, 1.2, 'sine', 0.14, 0.2, 220); nota(1318.5, 0.5, 'sine', 0.05, 0.9); break;
-    case 'spegni': soffio(0.9, 2400, 120, 0.12); nota(330, 0.8, 'sine', 0.08, 0, 110); break;
-    /* laser (4.41; suoni nuovi dalla 4.52) */
-    case 'arma': sale(260, 1900, 0.3, 'sine', 0.05); sale(520, 3800, 0.3, 'triangle', 0.012); soffio(0.3, 300, 2600, 0.025, 'bandpass'); break;   // il braccio si arma: fischio che sale
-    case 'laser': nota(2900, 0.2, 'sine', 0.08, 0, 260); nota(1450, 0.16, 'triangle', 0.03, 0, 180);   // il raggio parte: «zap» che scende, col colpo basso
-      nota(120, 0.28, 'sine', 0.16, 0, 48); soffio(0.14, 6000, 1400, 0.06, 'highpass'); break;
-    case 'raggio':
-      if (!AU.ctx || AU.ctx.state !== 'running') break;
-      fermaSuonoRaggio(); suonoRaggio(Math.min(x || 3, 30)); break;   // raggio che resta sul mondo (4.42), si spegne quando si smette (4.47)
-    case 'colpo': var cv = x || 1; soffio(0.5, 7000, 2500, 0.08 * cv, 'highpass'); nota(150, 0.4, 'square', 0.025 * cv, 0, 70);   // il raggio tocca il mondo: sfrigolio e tonfo, più piano da lontano
-      nota(58, 0.55, 'sine', 0.26 * cv, 0, 30); break;
-    case 'frantuma': var fv = x || 1; nota(46, 2.8, 'sine', 0.6 * fv, 0, 24); nota(92, 1.4, 'triangle', 0.22 * fv, 0, 38);
-      soffio(3.0, 2400, 70, 0.6 * fv, 'lowpass'); soffio(1.4, 6000, 1500, 0.14 * fv, 'highpass', 0.05); break;
-    case 'ricompone': soffio(2.3, 80, 2200, 0.14, 'lowpass'); [261.63, 392, 523.25, 783.99].forEach(function(f, i){ nota(f, 1.3, 'triangle', 0.05, 1.5 + i * 0.12); });
-      nota(66, 0.6, 'sine', 0.28, 2.35, 130); break;
-  }
+/* ════════════════════════════ suoni (5.00: li fa mondi/suoni.js; qui il gioco gli dice solo che cosa succede) ════════════════════════════ */
+var SUONI = window.SuoniNemesi ? window.SuoniNemesi({ camera: camera }) : null;   // se il file non si carica si gioca lo stesso, in silenzio
+var QS = { dt: 0, gioca: false, pannello: false, forza: 1, spinta: 0, turbo: 0, vel: 0, suolo: 0, mondo: 'centro', terra: false, duro: false, slitta: 0, raggio: false, tocca: false, crepa: 0, colpito: null, vic: 1, nucleo: 0 };
+function avviaAudio(){ if (SUONI && SALVA.audio) SUONI.avvia(); }
+if (navigator.userActivation && navigator.userActivation.hasBeenActive) avviaAudio();   // il clic sullo switch c'è già stato: i suoni si preparano mentre si carica il pilota
+function attivaAudio(on){ SALVA.audio = on; salva(); hud.audio(on); if (SUONI) SUONI.attiva(on); }
+/* n = nome, x = forza o vicinanza (0..1), dove = punto o mondo da cui viene, rit = fra quanti secondi */
+function suono(n, x, dove, rit){ if (SUONI) SUONI.suona(n, x, dove, rit); }
+function vicinoA(c){ return clamp(1.6 / Math.max(P.distanceTo(c.c), 0.3), 0.25, 1); }
+/* a ogni fotogramma: propulsori, aria, mondo sotto i piedi, raggio, crepe e nuclei scoperti */
+function suoniContinui(dt){
+  if (!SUONI) return;
+  var v = vicino(), nu = 0;
+  QS.dt = dt; QS.gioca = stato === 'gioco'; QS.pannello = !!pannello; QS.forza = QS.gioca ? pannello ? 0.35 : 1 : stato === 'entrata' ? 0.85 : 0.6;
+  QS.spinta = PIL.root.visible ? spintaK : 0; QS.turbo = turboK; QS.vel = VEL.length() / K; QS.mondo = v.c.id; QS.terra = terra; QS.duro = !!suMon; QS.slitta = slitP;
+  QS.suolo = KMIN < 1 ? clamp01((1 - K) / (1 - KMIN)) : 1 - ss(0.05, 0.5, v.alt);
+  QS.raggio = LZ.t >= LASER_CARICA && LZ.t < LASER_DUR - 0.28; QS.tocca = QS.raggio && LZ.arrivato && !!LZ.colpo; QS.colpito = LZ.colpo; QS.crepa = LZ.colpo ? LZ.colpo.fr.fase === 'crepe' ? LZ.colpo.fr.k : 1 : 0;
+  QS.vic = LZ.colpo ? clamp(2.2 / Math.max(camera.position.distanceTo(LZ.colpo.c), 0.3), 0.3, 1) : 1;
+  for (var i = 0; i < ROTTE.length; i++) if (ROTTE[i].rotto) nu = Math.max(nu, ROTTE[i].fr.u.uNucF.value * vicinoA(ROTTE[i]));
+  QS.nucleo = nu; SUONI.passo(QS);
 }
 
 /* ════════════════════════════ laser del pilota (dalla 4.41, solo sul computer) ════════════════════════════
    In volo, F o clic sinistro (col mouse agganciato): dal palmo destro parte un raggio verso il mirino al centro dello schermo; il pilota
    si gira e tende il braccio. Se il raggio prende un mondo entro LASER_PORTATA la superficie si arroventa nel punto colpito, le crepe
-   corrono da lì su tutto il mondo e il mondo si frantuma (lampo, onda d'urto, schegge accese): i pezzi si allontanano e restano sospesi
-   intorno al nucleo acceso, poi tornano al loro posto e il mondo si ricompone (le crepe si spengono piano). Vale per tutti i mondi.
+   corrono da lì su tutto il mondo e il mondo si frantuma, a partire da quel punto (lampo, onda d'urto, sassi, schegge accese): i pezzi si
+   allontanano e restano sospesi intorno al nucleo acceso, poi il nucleo li richiama e il mondo si ricompone: il punto colpito si chiude per
+   ultimo, poi le crepe si spengono piano. Vale per tutti i mondi.
    I pezzi si fanno al caricamento (pezziGeo) dalla sfera di ogni mondo, divisa in FR_PEZZI celle sulla sfera (Voronoi con i bordi mossi):
-   ogni pezzo è la sua parte di superficie più le pareti che scendono a una punta verso il centro. Si muovono nello shader dei pianeti
-   (VS_PIANETA e FS_PIANETA di mondi.js con FRANTUMA), con gli stessi uniform del mondo intero più i loro.
+   dalla 5.00 ogni pezzo è un blocco spesso, con la superficie del mondo sopra, le pareti ruvide e il fondo irregolare di roccia. Si muovono
+   nello shader dei pianeti (VS_PIANETA e FS_PIANETA di mondi.js con FRANTUMA), con gli stessi uniform del mondo intero più i loro.
    Dalla 4.43 il raggio arriva a qualunque distanza: aiuto alla mira per i mondi piccoli e lontani (punta), punta del raggio che corre
    dal palmo al bersaglio (il colpo arriva con lei), raggio misurato anche in pixel (da lontano resta nitido e non sfarfalla), lampi
-   con la striscia anamorfica disegnati in pixel (palmo, punta e punto colpito, mondo che si frantuma), scintille che non spariscono da lontano. */
+   disegnati in pixel (palmo, punta e punto colpito, mondo che si frantuma), scintille che non spariscono da lontano. */
 var LASER = !MOBILE;
 var LASER_PORTATA = 400;        // fin dove arriva il raggio (dal pilota): dalla 4.43 in pratica tutto il cielo (prima 6: i mondi lontani non si prendevano)
 var LASER_VUOTO = 60;           // senza un mondo nel mirino il raggio corre nello spazio fin qui e sfuma
@@ -2293,19 +2399,19 @@ var LASER_VEL = 90;             // velocità della punta del raggio (al secondo)
 var LASER_VIAGGIO = 0.3;        // ...ma mai in più di questi secondi, anche verso i mondi lontanissimi
 var LASER_PX = 5;               // da lontano il raggio non è mai più sottile di questi pixel (metà larghezza); l'anima bianca mai sotto un pixel
 var LASER_ARMA = 0.2;          // 4.51: il braccio sale verso il mirino piegato, la spalla va avanti (prima 0,55 col gomito indietro e la mano sulla spalla)...
-var LASER_SLANCIO = 0.1;        // ...poi distende il braccio di scatto: il raggio parte a braccio teso
+var LASER_SLANCIO = 0.16;        // ...poi distende il braccio di scatto: il raggio parte a braccio teso
 var LASER_MIN = 0.3;            // 4.47: il raggio resta acceso finché si tiene premuto F o il tasto del mouse; con un colpo secco dura almeno questo
 var FR_RAFFREDDA_CREPE = 1.6;   // 4.47: se si smette prima che il mondo ceda, le crepe si richiudono in questi secondi
 var LASER_CARICA = LASER_ARMA + LASER_SLANCIO;   // il palmo si accende mentre carica; il raggio parte dopo lo slancio
 var LASER_DUR = 1.15 + LASER_CARICA - 0.12;      // durata di un colpo (secondi): carica, raggio pieno, spegnimento (raggio lungo come prima)
 var LASER_PAUSA = 0.3;          // fra un colpo e l'altro
-var FR_PEZZI = 54;              // pezzi di un mondo
-var FR_T = { crepe: 3.0, sospesi: 5.0, ritorno: 3.0, raffredda: 1.4 };   // tempi della rottura: crepe (il raggio resta acceso finché il mondo non cede, 4.42), pezzi sospesi, ritorno, crepe che si spengono
-var FR_ESP = 1.35;              // di quanto si allontanano i pezzi nel colpo (raggi del mondo), poi continuano piano (FR_DERIVA al secondo); 4.42: più distanti
-var FR_DERIVA = 0.08;
+var FR_PEZZI = 92;              // semi dei pezzi di un mondo (5.00: più piccoli e di grandezze diverse; i semi più deboli spariscono, restano circa 80 pezzi)
+var FR_T = { crepe: 3.0, sospesi: 4.6, ritorno: 3.6, raffredda: 2.2 };   // tempi della rottura: crepe (il raggio resta acceso finché il mondo non cede, 4.42), pezzi sospesi, ritorno, crepe che si spengono
+/* roccia dentro i mondi (5.00) */
+var ROCCIA = { centro: '#8E9488', portfolio: '#A8684A', studio: '#7C6656', tool: '#4A5048', contatti: '#8FB9C6', area: '#4A3831', bio: '#6E5C8C' };
 var LASER_COL = '#FF1E14';      // colore del raggio (4.42: rosso)
 var NUCLEO = { centro: '#CDFD67', portfolio: '#FF9A50', studio: '#FF6A1E', tool: '#B8FF5A', contatti: '#4FF0E4', area: '#FF5A10', bio: '#B98CFF' };
-var LZ = { colLin: api.lin(LASER_COL).multiplyScalar(2.4), t: -1, pausa: -1, k: 0, braccio: 0, scossa: 0, mira: new V3(), da: new V3(), a: new V3(), dir: new V3(), corpo: null, suolo: null, punto: new V3(), colpo: null, flash: 0, palmo: null, rc: new THREE.Raycaster(), c0: new THREE.Vector2(),
+var LZ = { arma: 0, sl: 0, rinc: 0, storto: 0, attesa: 0, colLin: api.lin(LASER_COL).multiplyScalar(2.4), t: -1, pausa: -1, k: 0, braccio: 0, scossa: 0, mira: new V3(), da: new V3(), a: new V3(), dir: new V3(), corpo: null, suolo: null, punto: new V3(), colpo: null, flash: 0, palmo: null, rc: new THREE.Raycaster(), c0: new THREE.Vector2(),
   /* 4.43: punta che corre (fronte = distanza dal palmo, lungo = lunghezza del raggio), mondo preso con l'aiuto alla mira, raggio nel vuoto (0..1), botta del primo contatto */
   fronte: 0, lungo: 1, arrivato: false, aiuto: false, vuotoK: 1, botto: 0 };
 var lv1 = new V3(), lv2 = new V3(), lv3 = new V3();   // vettori di lavoro del laser
@@ -2340,26 +2446,32 @@ function pezziGeo(geo, nSemi, semeN){
     var ch = Math.round(P0[i * 3] * 2e4) + ',' + Math.round(P0[i * 3 + 1] * 2e4) + ',' + Math.round(P0[i * 3 + 2] * 2e4);
     j = chiavi.get(ch); if (j === undefined){ chiavi.set(ch, i); j = i; } can[i] = j;
   }
-  /* semi delle celle: spirale sulla sfera con un poco di disordine; punta di ogni pezzo fra 0,22 e 0,47 raggi */
-  var rnd = seme(semeN), S = [], prof = [], sem = [];
+  /* semi delle celle: spirale sulla sfera, molto disordinata. 5.00: ogni seme ha un peso: chi pesa di più prende più spazio, così i pezzi sono
+     grandi e piccoli come in una rottura vera */
+  var rnd = seme(semeN), S = [], peso = [], prof = [], sem = [];
   for (i = 0; i < nSemi; i++){
-    var y = 1 - 2 * (i + 0.5) / nSemi, rr = Math.sqrt(1 - y * y), a = i * 2.39996323 + rnd() * 0.8;
-    var v = new V3(Math.cos(a) * rr + (rnd() - 0.5) * 0.3, y + (rnd() - 0.5) * 0.3, Math.sin(a) * rr + (rnd() - 0.5) * 0.3).normalize();
-    S.push(v); prof.push(0.22 + rnd() * 0.25); sem.push(rnd());
+    var y = 1 - 2 * (i + 0.5) / nSemi, rr = Math.sqrt(1 - y * y), a = i * 2.39996323 + rnd() * 0.8, pr = rnd();
+    var v = new V3(Math.cos(a) * rr + (rnd() - 0.5) * 0.46, y + (rnd() - 0.5) * 0.46, Math.sin(a) * rr + (rnd() - 0.5) * 0.46).normalize();
+    S.push(v); peso.push(pr * pr * 0.075); prof.push(rnd()); sem.push(rnd());
   }
   /* ogni triangolo va nella cella del seme più vicino al suo baricentro, mosso con un rumore (bordi spezzati, non dritti) */
-  var nt = I0.length / 3, cella = new Int16Array(nt);
+  var nt = I0.length / 3, cella = new Int16Array(nt), area = new Float32Array(nSemi), centro = S.map(function(){ return new V3(); });
   for (t = 0; t < nt; t++){
     var a0 = I0[t * 3], b0 = I0[t * 3 + 1], c0 = I0[t * 3 + 2];
     if (can[a0] === can[b0] || can[b0] === can[c0] || can[a0] === can[c0]){ cella[t] = -1; continue; }
     var x = (P0[a0 * 3] + P0[b0 * 3] + P0[c0 * 3]) / 3, yy = (P0[a0 * 3 + 1] + P0[b0 * 3 + 1] + P0[c0 * 3 + 1]) / 3, z = (P0[a0 * 3 + 2] + P0[b0 * 3 + 2] + P0[c0 * 3 + 2]) / 3;
-    var wx = x + 0.075 * Math.sin(yy * 9.1 + z * 4.3) + 0.035 * Math.sin(z * 21.7 + 1.3),
-        wy = yy + 0.075 * Math.sin(z * 8.3 + x * 5.1 + 2.1) + 0.035 * Math.sin(x * 19.3 + 0.4),
-        wz = z + 0.075 * Math.sin(x * 7.7 + yy * 3.9 + 4.2) + 0.035 * Math.sin(yy * 23.1 + 2.6);
+    var wx = x + 0.06 * Math.sin(yy * 9.1 + z * 4.3) + 0.034 * Math.sin(z * 21.7 + 1.3) + 0.016 * Math.sin(yy * 47 + x * 31),
+        wy = yy + 0.06 * Math.sin(z * 8.3 + x * 5.1 + 2.1) + 0.034 * Math.sin(x * 19.3 + 0.4) + 0.016 * Math.sin(z * 43 + yy * 29 + 1.1),
+        wz = z + 0.06 * Math.sin(x * 7.7 + yy * 3.9 + 4.2) + 0.034 * Math.sin(yy * 23.1 + 2.6) + 0.016 * Math.sin(x * 51 + z * 27 + 2.3);
     var best = 0, bd = -9;
-    for (j = 0; j < nSemi; j++){ var d = wx * S[j].x + wy * S[j].y + wz * S[j].z; if (d > bd){ bd = d; best = j; } }
+    for (j = 0; j < nSemi; j++){ var d = wx * S[j].x + wy * S[j].y + wz * S[j].z + peso[j]; if (d > bd){ bd = d; best = j; } }
     cella[t] = best;
+    var ux0 = P0[b0 * 3] - P0[a0 * 3], uy0 = P0[b0 * 3 + 1] - P0[a0 * 3 + 1], uz0 = P0[b0 * 3 + 2] - P0[a0 * 3 + 2], vx0 = P0[c0 * 3] - P0[a0 * 3], vy0 = P0[c0 * 3 + 1] - P0[a0 * 3 + 1], vz0 = P0[c0 * 3 + 2] - P0[a0 * 3 + 2];
+    var ar = Math.sqrt(Math.pow(uy0 * vz0 - uz0 * vy0, 2) + Math.pow(uz0 * vx0 - ux0 * vz0, 2) + Math.pow(ux0 * vy0 - uy0 * vx0, 2)) / 2;
+    area[best] += ar; centro[best].x += x * ar; centro[best].y += yy * ar; centro[best].z += z * ar;
   }
+  /* centro vero di ogni pezzo e profondità del suo fondo: i pezzi grandi sono anche più spessi */
+  for (i = 0; i < nSemi; i++){ if (area[i] > 0) S[i].copy(centro[i]).normalize(); prof[i] = 1 - clamp(Math.sqrt(area[i] / Math.PI) * (1.05 + 0.85 * prof[i]), 0.13, 0.5); }
   /* vicini: per ogni lato di un triangolo, il triangolo dall'altra parte */
   var spig = new Map(), vic = new Int32Array(nt * 3).fill(-1);
   for (t = 0; t < nt; t++){
@@ -2409,7 +2521,7 @@ function pezziGeo(geo, nSemi, semeN){
   var pos = [], nor = [], uv = [], pez = [], par = [], bo = [], idx = [];
   var perCella = []; for (i = 0; i < nSemi; i++) perCella.push([]);
   for (t = 0; t < nt; t++) if (cella[t] >= 0) perCella[cella[t]].push(t);
-  var pa = new V3(), pb = new V3(), pc = new V3(), fn = new V3(), e1 = new V3(), e2 = new V3();
+  var pa = new V3(), pb = new V3(), pc = new V3(), fn = new V3();
   function vert(vi, ci, nx, ny, nz, tipo, b, px, py, pz){
     var n = pos.length / 3;
     if (px === undefined){ var cv = can[vi], mx = SM[cv * 3], my = SM[cv * 3 + 1], mz = SM[cv * 3 + 2];
@@ -2419,29 +2531,50 @@ function pezziGeo(geo, nSemi, semeN){
     pez.push(S[ci].x, S[ci].y, S[ci].z, sem[ci]); par.push(nx, ny, nz, tipo); bo.push(b);
     return n;
   }
+  /* 5.00: ogni pezzo è un blocco spesso: superficie, pareti ruvide (tre file di punti), fondo irregolare (due file e un centro). Le normali
+     delle pareti sono la media dei lati vicini: niente strisce verticali; il ruvido della roccia lo fa lo shader (mondi.js, FRANTUMA) */
+  function fondo(ci, x, y, z){ return 1 - (1 - prof[ci]) * (1 + 0.24 * Math.sin(x * 11.3 + y * 5.1 + ci) + 0.16 * Math.sin(y * 17.9 + z * 7.7 + ci * 1.7) + 0.09 * Math.sin(z * 31 + x * 13)); }
   for (var ci = 0; ci < nSemi; ci++){
-    var mappa = new Map(), ap = S[ci].clone().multiplyScalar(prof[ci]);
+    if (!perCella[ci].length) continue;
+    var mappa = new Map(), lati = [], nP = new Map(), fila = new Map();
     perCella[ci].forEach(function(t){
       var id3 = [];
       for (var e = 0; e < 3; e++){
         var vi = I0[t * 3 + e], q = mappa.get(vi);
         if (q === undefined){ q = vert(vi, ci, 0, 0, 0, 0, bordo.has(ci * nv + can[vi]) ? 1 : 0); mappa.set(vi, q); }
         id3.push(q);
+        var nb = vic[t * 3 + e]; if (nb < 0 || cella[nb] !== ci) lati.push(vi, I0[t * 3 + (e + 1) % 3]);
       }
       idx.push(id3[0], id3[1], id3[2]);
-      for (e = 0; e < 3; e++){
-        var nb = vic[t * 3 + e]; if (nb >= 0 && cella[nb] === ci) continue;
-        var va = I0[t * 3 + e], vb = I0[t * 3 + (e + 1) % 3];
-        pa.fromArray(SM, can[va] * 3); pb.fromArray(SM, can[vb] * 3);
-        /* parete (vb, va, punta), rivolta fuori dal pezzo */
-        e1.subVectors(pa, pb); e2.subVectors(ap, pb); fn.crossVectors(e1, e2).normalize();
-        pc.addVectors(pa, pb).multiplyScalar(0.5).sub(ap);
-        var giu = fn.dot(pc.sub(S[ci].clone().multiplyScalar(pc.dot(S[ci])))) < 0;   // se guarda verso l'interno del pezzo, si gira
-        if (giu) fn.negate();
-        var i1 = vert(vb, ci, fn.x, fn.y, fn.z, 1, 1), i2 = vert(va, ci, fn.x, fn.y, fn.z, 1, 1), i3 = vert(va, ci, fn.x, fn.y, fn.z, 1, 0, ap.x, ap.y, ap.z);
-        if (giu) idx.push(i2, i1, i3); else idx.push(i1, i2, i3);
-      }
     });
+    /* normale di ogni lato (verso fuori dal pezzo), sommata sui suoi due punti */
+    for (var l = 0; l < lati.length; l += 2){
+      var ca = can[lati[l]], cb = can[lati[l + 1]];
+      pa.fromArray(SM, ca * 3); pb.fromArray(SM, cb * 3); fn.subVectors(pb, pa).cross(pc.addVectors(pa, pb));
+      if (!nP.has(ca)) nP.set(ca, new V3()); if (!nP.has(cb)) nP.set(cb, new V3()); nP.get(ca).add(fn); nP.get(cb).add(fn);
+    }
+    var cen = S[ci], pz = 1 - (1 - prof[ci]) * (0.9 + 0.35 * sem[ci]), alCentro = vert(lati[0], ci, -cen.x, -cen.y, -cen.z, 2, 0, cen.x * pz, cen.y * pz, cen.z * pz);
+    function colonna(vi){
+      var cv = can[vi], q = fila.get(cv); if (q) return q;
+      var n = nP.get(cv).normalize(), x = SM[cv * 3], y = SM[cv * 3 + 1], z = SM[cv * 3 + 2], f = fondo(ci, x, y, z), m = 1 - (1 - f) * (0.4 + 0.12 * Math.sin(x * 27 + z * 19));
+      var sp = 0.018 * Math.sin(x * 33 + y * 17 + 1.7) + 0.012 * Math.sin(z * 61 + x * 23);   // la parete non è piatta: a metà sporge o rientra
+      var g = 0.52 + 0.1 * Math.sin(y * 21 + z * 13), h = 1 + (1 - prof[ci]) * (0.2 * Math.sin(x * 19 + y * 23 + ci * 2.1) + 0.11 * Math.sin(z * 37 + ci));   // fila a metà del fondo
+      q = [vert(vi, ci, n.x, n.y, n.z, 1, 1), vert(vi, ci, n.x, n.y, n.z, 1, 0, x * m + n.x * sp, y * m + n.y * sp, z * m + n.z * sp), vert(vi, ci, n.x, n.y, n.z, 1, 0, x * f, y * f, z * f),
+        vert(vi, ci, n.x * 0.5 - x, n.y * 0.5 - y, n.z * 0.5 - z, 2, 0, x * f, y * f, z * f),
+        vert(vi, ci, -x, -y, -z, 2, 0, mix(x * f, cen.x * pz, g) * h, mix(y * f, cen.y * pz, g) * h, mix(z * f, cen.z * pz, g) * h)];
+      fila.set(cv, q); return q;
+    }
+    for (l = 0; l < lati.length; l += 2){
+      var A = colonna(lati[l]), B = colonna(lati[l + 1]);
+      for (var fi = 0; fi < 4; fi++) if (fi !== 2) idx.push(B[fi], A[fi], A[fi + 1], B[fi], A[fi + 1], B[fi + 1]);
+      idx.push(B[4], A[4], alCentro);
+    }
+  }
+  /* dove la roccia si ripiega qualche faccia guarda dentro: si gira verso fuori (come dice la sua normale), così il pezzo non ha fessure */
+  for (i = 0; i < idx.length; i += 3){
+    var i0 = idx[i], i1 = idx[i + 1], i2 = idx[i + 2]; if (!par[i0 * 4 + 3]) continue;
+    pa.fromArray(pos, i0 * 3); pb.fromArray(pos, i1 * 3).sub(pa); pc.fromArray(pos, i2 * 3).sub(pa); fn.copy(pb).cross(pc);
+    if (fn.x * (par[i0 * 4] + par[i1 * 4] + par[i2 * 4]) + fn.y * (par[i0 * 4 + 1] + par[i1 * 4 + 1] + par[i2 * 4 + 1]) + fn.z * (par[i0 * 4 + 2] + par[i1 * 4 + 2] + par[i2 * 4 + 2]) < 0){ idx[i + 1] = i2; idx[i + 2] = i1; }
   }
   var g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -2451,33 +2584,96 @@ function pezziGeo(geo, nSemi, semeN){
   return g;
 }
 
-/* nucleo acceso (si vede fra i pezzi) e onda d'urto (anello che si allarga, sempre rivolto alla camera) */
+/* 5.00: quello che si vede quando un mondo si apre.
+   Nucleo = palla di roccia fusa che si muove davvero (crosta scura e rivoli accesi, rumore 3D), non più un disco di luce; intorno una corona
+   irregolare. Sassi = NSASSI pietre piccole, un solo disegno: escono dalle crepe con la stessa legge dei pezzi (mondi.js, FRANTUMA), girano,
+   si raffreddano e tornano dentro prima che i pezzi si chiudano. La «bolla» perfetta che si allargava (onda) non c'è più */
+var GEO_BB = new THREE.PlaneGeometry(2, 2), GEO_NUCLEO = new THREE.SphereGeometry(1, 72, 36), NSASSI = 260;
 var VS_BB = 'uniform vec3 uPos; uniform float uR; varying vec2 vQ; void main(){ vQ = position.xy; vec4 mv = viewMatrix * vec4(uPos, 1.0); mv.xy += position.xy * uR; gl_Position = projectionMatrix * mv; }';
+var GLSL_CALDO = 'vec3 caldo(vec3 c, float h){ return pow(max(c, vec3(0.015)), vec3(mix(2.4, 0.75, clamp(h, 0.0, 1.0)))) * h * h * 2.2 + vec3(1.0, 0.93, 0.82) * pow(max(h - 0.8, 0.0), 2.0) * 2.0; }';
+var GEO_SASSI = (function(){
+  var b = new THREE.IcosahedronGeometry(1, 1), p = b.attributes.position, rnd = seme(431), i, g = new THREE.InstancedBufferGeometry();
+  if (b.index) b = b.toNonIndexed(), p = b.attributes.position;
+  /* pietra: la palla schiacciata da qualche taglio piatto e un poco mossa (uguale per i punti uguali) */
+  var tagli = []; for (i = 0; i < 7; i++) tagli.push(new V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().multiplyScalar(0.62 + 0.25 * rnd()));
+  var v = new V3(), n = new V3();
+  for (i = 0; i < p.count; i++){
+    v.fromBufferAttribute(p, i); v.multiplyScalar(1 + 0.14 * Math.sin(v.x * 7.1 + v.y * 3.3) + 0.1 * Math.sin(v.z * 9.7 + v.x * 4.1));
+    tagli.forEach(function(q){ var l = q.length(); n.copy(q).multiplyScalar(1 / l); var d = v.dot(n) - l; if (d > 0) v.addScaledVector(n, -d); });
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  b.computeVertexNormals(); g.setAttribute('position', p); g.setAttribute('normal', b.attributes.normal);
+  var dir = new Float32Array(NSASSI * 3), cas = new Float32Array(NSASSI * 4);
+  for (i = 0; i < NSASSI; i++){
+    var y = 1 - 2 * (i + 0.5) / NSASSI, rr = Math.sqrt(1 - y * y), a = i * 2.39996323 + rnd() * 1.5;
+    v.set(Math.cos(a) * rr + (rnd() - 0.5) * 0.2, y + (rnd() - 0.5) * 0.2, Math.sin(a) * rr + (rnd() - 0.5) * 0.2).normalize(); v.toArray(dir, i * 3);
+    for (var k = 0; k < 4; k++) cas[i * 4 + k] = rnd();
+  }
+  g.setAttribute('aDir', new THREE.InstancedBufferAttribute(dir, 3)); g.setAttribute('aCaso', new THREE.InstancedBufferAttribute(cas, 4)); g.instanceCount = NSASSI;
+  return g;
+})();
 function creaRottura(c){
   var M = c.m || NEMESI, sfera = M.sfera, mat0 = M.mat;
   var geo = pezziGeo(sfera.geometry, FR_PEZZI, CORPI.indexOf(c) * 13 + 5);
   var col = api.lin(NUCLEO[c.id]); col.multiplyScalar(1 / Math.max(col.x, col.y, col.z));
-  var u = Object.assign({}, mat0.uniforms, { uEsp: U(0), uGiroP: U(0), uColpoO: U(new V3(0, 1, 0)), uCalore: U(0), uCrepa: U(new THREE.Vector4(0, 1, 0, 0)),
-    uColpo: U(new THREE.Vector4()), uColpoF: U(0), uFrCol: U(col.clone()) });
+  /* uniform in comune fra i pezzi e i sassi */
+  var com = { uRotta: U(new THREE.Vector4()), uTrema: U(0), uColpoO: U(new V3(0, 1, 0)), uFrCol: U(col.clone()), uNucF: U(0), uFrR: U(c.r), uRoccia: U(api.lin(ROCCIA[c.id])) };
+  var u = Object.assign({}, mat0.uniforms, com, { uCalore: U(0), uOrlo: U(0), uCrepa: U(new THREE.Vector4(0, 1, 0, 0)), uColpo: U(new THREE.Vector4()), uColpoF: U(0) });
   var mat = new THREE.ShaderMaterial({ defines: Object.assign({}, mat0.defines, { FRANTUMA: '' }), uniforms: u, vertexShader: mat0.vertexShader, fragmentShader: mat0.fragmentShader });
   var mesh = new THREE.Mesh(geo, mat); mesh.scale.copy(sfera.scale); mesh.frustumCulled = false; mesh.visible = false; sfera.parent.add(mesh);
-  var nuc = new THREE.Mesh(GEO_BB, new THREE.ShaderMaterial({
-    uniforms: { uPos: U(new V3()), uR: U(c.r), uCol: U(col.clone()), uF: U(0), uTempo: U(0) }, vertexShader: VS_BB,
-    fragmentShader: 'uniform vec3 uCol; uniform float uF; uniform float uTempo; varying vec2 vQ; void main(){ float r = length(vQ); if (r > 1.0) discard;' +
-      ' float n = 0.85 + 0.15 * sin(uTempo * 7.0 + r * 20.0); float a = exp(-r * r * 14.0) * 3.5 + exp(-r * r * 3.5) * 0.7 + exp(-r * 2.2) * 0.12;' +
-      ' gl_FragColor = vec4((uCol + vec3(1.0) * exp(-r * r * 40.0)) * a * uF * n * (1.0 - smoothstep(0.85, 1.0, r)), 1.0); }',
+  var sassi = new THREE.Mesh(GEO_SASSI, new THREE.ShaderMaterial({ defines: DEF_GRANA,
+    uniforms: Object.assign({ tGrana: U(GRANA), uSole: mat0.uniforms.uSole, uSoleCol: mat0.uniforms.uSoleCol, uSoleF: mat0.uniforms.uSoleF, uAmb: mat0.uniforms.uAmb, uCentro: mat0.uniforms.uCentro }, com),
+    vertexShader: [
+      'attribute vec3 aDir; attribute vec4 aCaso; uniform vec4 uRotta; uniform vec3 uColpoO; varying vec3 vPw; varying vec3 vNw; varying vec3 vO; varying float vCaldo; varying float vC;',
+      'vec3 ruotaAA(vec3 v, vec3 a, float t){ float c = cos(t), s = sin(t); return v * c + cross(a, v) * s + a * dot(a, v) * (1.0 - c); }',
+      'void main(){ float lonta = acos(clamp(dot(aDir, uColpoO), -1.0, 1.0)) / 3.14159265;',
+      '  float t = max(0.0, uRotta.x - lonta * 0.42 - aCaso.x * 0.12), r3 = aCaso.y * aCaso.y * aCaso.y;',
+      /* le pietre piccole vanno più lontano; crescono da niente uscendo e spariscono dentro il mondo quando torna intero */
+      '  float gr = mix(0.008, 0.05, r3), via = (0.55 + 2.4 * aCaso.z * aCaso.z * (1.0 - 0.6 * r3)) * mix(1.5, 0.6, smoothstep(0.0, 0.75, lonta)) * (1.0 - exp(-t * 2.3)) + 0.07 * t * (0.3 + aCaso.w);',
+      '  float p = clamp((uRotta.y - (1.0 - lonta) * 0.34 - 0.1 * aCaso.x) / 0.46, 0.0, 1.0), e = mix(p * p * p * (p * (p * 6.0 - 15.0) + 10.0), pow(p, 2.4), 0.5), arco = 16.0 * p * p * (1.0 - p) * (1.0 - p);',
+      '  vec3 ax = normalize(vec3(sin(aCaso.x * 91.0), cos(aCaso.y * 73.0), sin(aCaso.z * 57.0 + 1.0)) + 0.001), dir = normalize(aDir + uColpoO * 0.4 * (1.0 - lonta) + (aCaso.xyz - 0.5) * 0.9);',
+      '  float ang = (aCaso.w * 2.0 - 1.0) * (9.0 * (1.0 - exp(-t * 0.7)) + 0.9 * t), viva = smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.86, 1.0, p));',
+      '  vO = position * vec3(1.0, 0.65 + 0.5 * aCaso.x, 0.7 + 0.5 * aCaso.z); vec3 q = ruotaAA(vO * gr * viva, ax, ang);',
+      '  vec3 pos = aDir * 0.76 + dir * via * (1.0 - e) + cross(ax, dir) * via * 0.3 * arco + q;',
+      '  vec4 pw = modelMatrix * vec4(pos, 1.0); vPw = pw.xyz; vNw = normalize(mat3(modelMatrix) * ruotaAA(normal, ax, ang)); vCaldo = exp(-t * (0.7 + aCaso.x)) ; vC = aCaso.x;',
+      '  gl_Position = projectionMatrix * viewMatrix * pw; }'
+    ].join('\n'),
+    fragmentShader: [
+      GLSL_GRANA, GLSL_CALDO,
+      'uniform vec3 uSole; uniform vec3 uSoleCol; uniform float uSoleF; uniform vec3 uAmb; uniform vec3 uCentro; uniform vec3 uFrCol; uniform float uNucF; uniform float uFrR; uniform vec3 uRoccia;',
+      'varying vec3 vPw; varying vec3 vNw; varying vec3 vO; varying float vCaldo; varying float vC;',
+      'void main(){ vec4 g = grana(vO * 0.21 + vC * 7.0), g2 = grana(vO * 0.6 + vC * 3.0); vec3 N = normalize(normalize(vNw) + (g.xyz - 0.5) * 1.1 + (g2.xyz - 0.5) * 0.7);',
+      '  vec3 dN = uCentro - vPw; float lN = length(dN); dN /= max(lN, 1e-5); lN /= uFrR; float h = g.a * 0.6 + g2.a * 0.4;',
+      '  vec3 ro = uRoccia * (0.25 + 1.1 * h) * (0.7 + 0.6 * vC);',
+      '  vec3 col = ro * (uSoleCol * max(dot(N, uSole), 0.0) * uSoleF + uAmb * 2.0 + uFrCol * uNucF / (0.25 + lN * lN) * (0.1 + 0.9 * max(dot(N, dN), 0.0)));',
+      '  col += caldo(uFrCol, vCaldo * 1.5 * smoothstep(0.62, 0.3, h * (1.35 - vCaldo * 0.5))); gl_FragColor = vec4(col, 1.0); }'
+    ].join('\n') }));
+  sassi.scale.copy(sfera.scale); sassi.frustumCulled = false; sassi.visible = false; sfera.parent.add(sassi);
+  var nu = { uCentro: mat0.uniforms.uCentro, uR: U(0), uCol: U(col.clone()), uF: U(0), uTempo: U(0), tGrana: U(GRANA) };
+  var nuc = new THREE.Mesh(GEO_NUCLEO, new THREE.ShaderMaterial({ defines: DEF_GRANA, uniforms: nu,
+    vertexShader: 'uniform vec3 uCentro; uniform float uR; uniform float uTempo; varying vec3 vD; varying vec3 vPw; void main(){ vD = position; vec3 p = position;' +
+      ' float d = 0.05 * sin(p.x * 5.0 + uTempo * 1.3 + 2.0 * sin(p.y * 4.0 - uTempo * 0.7)) + 0.035 * sin(p.z * 9.0 - uTempo * 1.9 + p.x * 6.0) + 0.02 * sin(p.y * 17.0 + uTempo * 2.7 + p.z * 11.0);' +
+      ' vPw = uCentro + p * uR * (1.0 + d); gl_Position = projectionMatrix * viewMatrix * vec4(vPw, 1.0); }',
+    fragmentShader: [GLSL_GRANA, GLSL_CALDO,
+      'uniform vec3 uCol; uniform float uF; uniform float uTempo; uniform float uR; varying vec3 vD; varying vec3 vPw;',
+      'void main(){ vec3 N = normalize(vD); float f = max(dot(N, normalize(cameraPosition - vPw)), 0.0);',
+      '  vec4 a = grana(N * 0.42 + vec3(0.0, uTempo * 0.011, uTempo * 0.007)), b = grana(N * 1.15 + (a.xyz - 0.5) * 0.2 - vec3(uTempo * 0.017, 0.0, 0.0)), c = grana(N * 3.1 + (b.xyz - 0.5) * 0.12 + 0.3), e = grana(N * 8.7 + (c.xyz - 0.5) * 0.1 + 0.6);',
+      '  float n = a.a * 0.44 + b.a * 0.31 + c.a * 0.15 + e.a * 0.1, da = length(cameraPosition - vPw) / uR, rivo = pow(1.0 - abs(2.0 * n - 1.0), 7.0), crosta = smoothstep(0.5, 0.6, n);',
+      '  float h = (0.62 + 0.75 * rivo + 0.35 * smoothstep(0.47, 0.36, n)) * mix(1.0, 0.42, crosta);',
+      '  vec3 col = caldo(uCol, h * min(uF, 1.6)) * (0.6 + 0.4 * f) + uCol * pow(max(1.0 - f, 0.0), 3.0) * 1.4 * uF; gl_FragColor = vec4(col * mix(0.42, 1.0, smoothstep(0.3, 4.0, da)), 1.0); }'
+    ].join('\n') }));
+  nuc.frustumCulled = false; nuc.visible = false; scene.add(nuc);
+  var cor = new THREE.Mesh(GEO_BB, new THREE.ShaderMaterial({ defines: DEF_GRANA,
+    uniforms: { uPos: mat0.uniforms.uCentro, uR: U(c.r * 2.6), uCol: U(col.clone()), uF: U(0), uTempo: nu.uTempo, tGrana: U(GRANA) }, vertexShader: VS_BB,
+    fragmentShader: [GLSL_GRANA,
+      'uniform vec3 uCol; uniform float uF; uniform float uTempo; varying vec2 vQ; void main(){ float r = length(vQ); if (r > 1.0) discard; vec2 d = vQ / max(r, 1e-4);',
+      '  float raggi = smoothstep(0.3, 0.8, grana(vec3(d * 0.21, uTempo * 0.021 + r * 0.04)).a * 0.6 + grana(vec3(d * 0.57, uTempo * 0.03 - r * 0.07)).a * 0.4);',
+      '  float a = exp(-r * r * 26.0) * 0.8 + exp(-r * mix(7.0, 3.8, raggi)) * 0.36; gl_FragColor = vec4(uCol * a * uF * (1.0 - smoothstep(0.55, 1.0, r)), 1.0); }'
+    ].join('\n'),
     blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-  nuc.frustumCulled = false; nuc.visible = false; nuc.renderOrder = 4; scene.add(nuc);
-  var onda = new THREE.Mesh(GEO_BB, new THREE.ShaderMaterial({
-    uniforms: { uPos: U(new V3()), uR: U(1), uCol: U(col.clone()), uF: U(0), uK: U(0) }, vertexShader: VS_BB,
-    fragmentShader: 'uniform vec3 uCol; uniform float uF; uniform float uK; varying vec2 vQ; void main(){ float r = length(vQ); if (r > 1.0) discard;' +
-      ' float w = 0.025 + 0.06 * uK; float a = exp(-pow((r - 0.96) / w, 2.0)) + exp(-pow((r - 0.96) / (w * 5.0), 2.0)) * 0.3 + (1.0 - smoothstep(0.0, 0.96, r)) * 0.05 * (1.0 - uK);' +
-      ' gl_FragColor = vec4((uCol * 1.6 + vec3(0.6)) * a * uF, 1.0); }',
-    blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-  onda.frustumCulled = false; onda.visible = false; onda.renderOrder = 8; scene.add(onda);
-  c.fr = { mesh: mesh, u: u, nuc: nuc, onda: onda, col: col, M: M, fase: '', t: 0, esp: 0, giro: 0, espF: 0, giroF: 0, colpoW: new V3(), colpoO: new V3() };
+  cor.frustumCulled = false; cor.visible = false; cor.renderOrder = 4; scene.add(cor);
+  c.fr = { mesh: mesh, u: u, nuc: nuc, cor: cor, sassi: sassi, col: col, roccia: com.uRoccia.value, M: M, fase: '', t: 0, k: 0, aria: 1, nucF: 0, resto: 0, colpoO: new V3() };
 }
-var GEO_BB = new THREE.PlaneGeometry(2, 2);
 
 /* il raggio: nastro rivolto alla camera fra il palmo e la punta; anima bianca e rosa, alone rosso largo che pulsa (4.42); uFor cresce
    mentre il mondo si crepa. Dalla 4.43, come nei giochi fatti bene, il raggio è misurato anche in pixel (uPxA = radianti per pixel):
@@ -2486,10 +2682,10 @@ var GEO_BB = new THREE.PlaneGeometry(2, 2);
    uFronte = fin dove è arrivata la punta (0..1), con la sua testa accesa finché non arriva (uArr); uVuoto = senza bersaglio sfuma nello spazio */
 var geoRaggio = new THREE.PlaneGeometry(2, 1, 1, 48); geoRaggio.translate(0, 0.5, 0);
 var raggio = new THREE.Mesh(geoRaggio, new THREE.ShaderMaterial({
-  uniforms: { uDa: U(new V3()), uA: U(new V3()), uLarg: U(0.05), uPxA: U(0.001), uMinPx: U(LASER_PX), uK: U(0), uTempo: U(0), uCol: U(api.lin(LASER_COL)), uFor: U(0),
-    uFronte: U(1), uArr: U(1), uVuoto: U(0), uKs: uK },
+  uniforms: { uDa: U(new V3()), uA: U(new V3()), uLarg: U(0.023), uPxA: U(0.001), uMinPx: U(LASER_PX), uK: U(0), uTempo: U(0), uCol: U(api.lin(LASER_COL)), uFor: U(0),
+    uFronte: U(1), uArr: U(1), uVuoto: U(0), uParte: U(0), uKs: uK },
   vertexShader: [
-    'uniform vec3 uDa; uniform vec3 uA; uniform float uLarg; uniform float uPxA; uniform float uMinPx; uniform float uK; uniform float uTempo; uniform float uFor; uniform float uFronte; uniform float uKs;',
+    'uniform vec3 uDa; uniform vec3 uA; uniform float uLarg; uniform float uPxA; uniform float uMinPx; uniform float uK; uniform float uTempo; uniform float uFor; uniform float uFronte; uniform float uKs; uniform float uParte;',
     'varying vec2 vQ; varying float vS; varying float vPx; varying float vL;',
     'void main(){ vec3 ax = uA - uDa; float L = length(ax); ax /= max(L, 1e-5);',
     '  float s = position.y * position.y * uFronte * L; vec3 p = uDa + ax * s;',   // s = distanza dal palmo lungo il raggio (tratti più fitti vicino al palmo, dove il raggio è grande sullo schermo)
@@ -2499,28 +2695,35 @@ var raggio = new THREE.Mesh(geoRaggio, new THREE.ShaderMaterial({
     /* visto di punta (il raggio va verso il mirino, quasi lungo lo sguardo) l'alone largo diventerebbe un disco che copre il bersaglio:
        la larghezza del mondo scende fino al 45 %; ll = seno dell'angolo fra raggio e sguardo */
     '  float punta = mix(0.45, 1.0, smoothstep(0.15, 0.7, ll));',
-    '  float larg = max(uLarg * uKs * punta * (0.55 + 0.45 * uK) * (1.0 + 0.35 * uFor) * (1.0 + 0.06 * sin(uTempo * 37.0)), uMinPx * wpp);',
-    '  larg *= mix(0.4, 1.0, smoothstep(0.0, 0.07 * uKs, s));',   // esce stretto dal palmo e si apre subito
+    /* 5.00: appena parte il raggio è più grosso (uParte), poi si assesta; spegnendosi si assottiglia fino a un filo */
+    '  float larg = max(uLarg * uKs * punta * (0.2 + 0.8 * uK) * (1.0 + 0.3 * uFor) * (1.0 + 0.6 * uParte) * (1.0 + 0.03 * sin(uTempo * 37.0) + 0.02 * sin(uTempo * 61.3)), uMinPx * (0.35 + 0.65 * uK) * wpp);',
+    '  larg *= mix(0.6, 1.0, smoothstep(0.0, 0.02 * uKs, s));',   // esce stretto dal palmo e si apre subito
     '  vQ = position.xy; vS = s / uKs; vPx = larg / wpp; vL = L / uKs;',
     '  gl_Position = projectionMatrix * viewMatrix * vec4(p + lato * position.x * larg, 1.0); }'].join('\n'),
   fragmentShader: [
-    'uniform float uK; uniform float uTempo; uniform vec3 uCol; uniform float uFor; uniform float uFronte; uniform float uArr; uniform float uVuoto;',
+    'uniform float uK; uniform float uTempo; uniform vec3 uCol; uniform float uFor; uniform float uFronte; uniform float uArr; uniform float uVuoto; uniform float uParte;',
     'varying vec2 vQ; varying float vS; varying float vPx; varying float vL;',
     /* 1 se l'onda (w radianti per unità del mondo) è larga almeno 7 pixel sullo schermo, 0 sotto i 2,5 pixel */
     'float lod(float w, float spp){ return smoothstep(2.5, 7.0, 6.2832 / max(w * spp, 1e-6)); }',
-    'void main(){ float x = vQ.x, ax = abs(x), spp = max(fwidth(vS), 1e-6);',
-    '  float onde = 0.7 + 0.3 * lod(90.0, spp) * sin(vS * 90.0 - uTempo * 70.0) * sin(vS * 23.0 - uTempo * 31.0);',
-    '  float spirale = 0.5 + 0.5 * lod(140.0, spp) * sin(vS * 140.0 - uTempo * 90.0 + x * 6.0);',
-    '  float imp = lod(16.0, spp) * pow(max(0.5 + 0.5 * sin(vS * 16.0 - uTempo * 55.0), 0.0), 8.0);',   // impulsi di energia che corrono verso il bersaglio
-    '  float xw = ax * (1.0 + 0.1 * lod(60.0, spp) * sin(vS * 60.0 - uTempo * 50.0));',     // il raggio respira lungo la sua lunghezza
-    '  float cA = max(0.12, 1.1 / vPx), cM = max(0.27, 2.4 / vPx);',                       // anima almeno 1 pixel, parte rosa almeno 2
-    '  float anima = exp(-xw * xw / (cA * cA)), mezzo = exp(-xw * xw / (cM * cM)) * (0.8 + 0.4 * spirale);',
-    '  float alone = exp(-xw * xw * 3.0) * onde * (1.0 - smoothstep(0.7, 1.0, ax)) * mix(1.0, 0.45, smoothstep(25.0, 90.0, vPx));',   // vicino alla camera l'alone è più tenue
-    '  vec3 c = vec3(1.0, 0.9, 0.85) * anima * (9.0 + 5.0 * imp) + uCol * (alone * (3.6 + 2.0 * uFor) + mezzo * (4.5 + 3.0 * imp) + anima * 3.0);',
+    'float h1(vec2 p){ p = mod(p, 289.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
+    'float rum(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + vec2(1.0, 1.0)), f.x), f.y); }',
+    /* 5.00, il raggio come plasma: anima bianca sottile e netta che serpeggia appena, guaina rossa con dentro un rumore che scorre, due filamenti che le girano
+       intorno, alone stretto. Il rumore corre meno di un quarto d'onda a fotogramma: niente sfarfallio */
+    'void main(){ float x = vQ.x, ax = abs(x), spp = max(fwidth(vS), 1e-6), g1 = lod(40.0, spp), g2 = lod(120.0, spp);',
+    '  float n1 = rum(vec2(vS * 7.0 - uTempo * 11.0, 3.7)) - 0.5, n2 = rum(vec2(vS * 22.0 - uTempo * 15.0, x * 2.6 + 9.1)) - 0.5, n3 = rum(vec2(vS * 48.0 - uTempo * 14.0, x * 5.0 - 4.3)) - 0.5;',
+    '  float xw = abs(x - (n1 * 0.12 * g1 + n2 * 0.05 * g2) * smoothstep(0.0, 0.25, vS));',
+    '  float cA = max(0.07, 0.8 / vPx) * (1.0 + 0.5 * uParte), cG = max(0.2, 2.1 / vPx);',   // l'anima non scende mai sotto un pixel, la guaina sotto due
+    '  float anima = smoothstep(cA * 1.6, cA * 0.55, xw), guaina = exp(-xw * xw / (cG * cG)) * (0.85 + (1.1 * n2 + 0.7 * n3) * g2 + 0.6 * n1 * g1);',
+    '  float f1 = vS * 34.0 - uTempo * 33.0, f2 = vS * 27.0 - uTempo * 27.0 + 2.1, gf = lod(34.0, spp) * smoothstep(12.0, 34.0, vPx);',
+    '  float a1 = (x - (0.33 + 0.12 * n1) * sin(f1)) / 0.036, a2 = (x + (0.29 - 0.1 * n1) * sin(f2)) / 0.03;',
+    '  float fil = gf * (exp(-a1 * a1) * (0.55 + 0.45 * cos(f1)) + exp(-a2 * a2) * (0.55 - 0.45 * cos(f2)));',
+    '  float alone = (exp(-ax * 4.2) - 0.015) * mix(1.0, 0.45, smoothstep(25.0, 90.0, vPx)) * (1.0 - smoothstep(0.7, 1.0, ax));',   // vicino alla camera l'alone è più tenue
+    '  float imp = lod(9.0, spp) * pow(max(0.5 + 0.5 * sin(vS * 9.0 - uTempo * 40.0), 0.0), 10.0), forte = 1.0 + 0.7 * uParte;',   // impulsi di energia che corrono verso il bersaglio
+    '  vec3 c = vec3(1.0, 0.93, 0.89) * anima * (4.6 + 2.6 * uFor + 3.0 * imp) * forte + uCol * (guaina * (3.4 + 1.8 * uFor + 1.6 * imp) * forte + alone * (0.9 + 0.7 * uFor) + fil * 3.6) + vec3(1.0, 0.2, 0.08) * guaina * guaina * 0.35;',
     '  float testa = (1.0 - uArr) * exp(-max(uFronte * vL - vS, 0.0) / (12.0 * spp));',    // la testa della punta che corre (12 pixel di scia)
-    '  c += (vec3(1.0, 0.85, 0.8) * anima * 4.0 + uCol * (mezzo * 3.5 + alone * 1.2)) * testa;',
-    '  float sfuma = smoothstep(0.0, 0.025, vS) * mix(1.0, 1.0 - smoothstep(0.08, 1.0, vS / max(vL, 1e-3)), uVuoto);',
-    '  gl_FragColor = vec4(c * uK * sfuma, 1.0); }'].join('\n'),
+    '  c += (vec3(1.0, 0.85, 0.8) * anima * 5.0 + uCol * (guaina * 3.5 + alone * 1.2)) * testa;',
+    '  float sfuma = smoothstep(0.0, 0.006, vS) * mix(1.0, 1.0 - smoothstep(0.08, 1.0, vS / max(vL, 1e-3)), uVuoto);',
+    '  gl_FragColor = vec4(c * min(uK * 1.6, 1.0) * sfuma, 1.0); }'].join('\n'),
   blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide, extensions: { derivatives: true }
 }));
 raggio.frustumCulled = false; raggio.visible = false; raggio.renderOrder = 9; scene.add(raggio);
@@ -2571,35 +2774,45 @@ function copertoPunto(p, o, escluso){
 /* schegge, scintille e bagliori del laser: come le particelle del pilota, con un disegno proprio (non tolgono posto allo scarico) */
 var NL = LASER ? 1400 : 4, NLA = 2;   // i primi due: bagliore del palmo, bagliore del colpo
 var PL = { p: new Float32Array(NL * 3), v: new Float32Array(NL * 3), vita: new Float32Array(NL), max: new Float32Array(NL), s0: new Float32Array(NL), s1: new Float32Array(NL),
-  c: new Float32Array(NL * 3), a: new Float32Array(NL), attr: new Float32Array(NL), prossima: NLA };
+  c: new Float32Array(NL * 3), a: new Float32Array(NL), attr: new Float32Array(NL), g: new Float32Array(NL * 3), tipo: new Uint8Array(NL), prossima: NLA };
 var geoL = new THREE.InstancedBufferGeometry();
 geoL.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geoL.setIndex([0, 1, 2, 0, 2, 3]);
-var lP = new THREE.InstancedBufferAttribute(new Float32Array(NL * 3), 3), lC = new THREE.InstancedBufferAttribute(new Float32Array(NL * 4), 4), lS = new THREE.InstancedBufferAttribute(new Float32Array(NL), 1);
-[lP, lC, lS].forEach(function(a){ a.setUsage(THREE.DynamicDrawUsage); });
-geoL.setAttribute('aP', lP); geoL.setAttribute('aC', lC); geoL.setAttribute('aS', lS); geoL.instanceCount = NL;
+var lP = new THREE.InstancedBufferAttribute(new Float32Array(NL * 3), 3), lC = new THREE.InstancedBufferAttribute(new Float32Array(NL * 4), 4), lS = new THREE.InstancedBufferAttribute(new Float32Array(NL), 1), aVL = new THREE.InstancedBufferAttribute(new Float32Array(NL * 3), 3);
+[lP, lC, lS, aVL].forEach(function(a){ a.setUsage(THREE.DynamicDrawUsage); });
+geoL.setAttribute('aP', lP); geoL.setAttribute('aC', lC); geoL.setAttribute('aS', lS); geoL.setAttribute('aV', aVL); geoL.instanceCount = NL;
 var scheggeL = new THREE.Mesh(geoL, particelle.material); scheggeL.frustumCulled = false; scheggeL.renderOrder = 9; scheggeL.visible = false; scene.add(scheggeL);
-function emettiL(p, v, vita, s0, s1, col, a, attr){
+/* tipo (5.00): 0 = dal bianco al colore; 1 = roccia incandescente, si raffredda dal giallo al rosso scuro; 2 = energia che si raccoglie, cresce arrivando.
+   g = accelerazione (di solito il peso verso il mondo colpito) */
+function emettiL(p, v, vita, s0, s1, col, a, attr, tipo, g){
   var i = PL.prossima; PL.prossima = PL.prossima + 1 >= NL ? NLA : PL.prossima + 1;
   PL.p[i * 3] = p.x; PL.p[i * 3 + 1] = p.y; PL.p[i * 3 + 2] = p.z; PL.v[i * 3] = v.x; PL.v[i * 3 + 1] = v.y; PL.v[i * 3 + 2] = v.z;
   PL.vita[i] = vita; PL.max[i] = vita; PL.s0[i] = s0; PL.s1[i] = s1; PL.c[i * 3] = col.x; PL.c[i * 3 + 1] = col.y; PL.c[i * 3 + 2] = col.z; PL.a[i] = a; PL.attr[i] = attr || 0;
+  PL.tipo[i] = tipo || 0; PL.g[i * 3] = g ? g.x : 0; PL.g[i * 3 + 1] = g ? g.y : 0; PL.g[i * 3 + 2] = g ? g.z : 0;
 }
 function aggiornaL(dt){
-  var Pa = lP.array, Ca = lC.array, Sa = lS.array, vivi = 0;
+  var Pa = lP.array, Ca = lC.array, Sa = lS.array, Vl = aVL.array, vivi = 0;
   for (var i = NLA; i < NL; i++){
     if (PL.vita[i] <= 0){ Sa[i] = 0; continue; }
     PL.vita[i] -= dt; if (PL.vita[i] <= 0){ Sa[i] = 0; continue; }
     vivi++;
     var k = 1 - PL.vita[i] / PL.max[i], at = Math.exp(-PL.attr[i] * dt), i3 = i * 3;
-    PL.v[i3] *= at; PL.v[i3 + 1] *= at; PL.v[i3 + 2] *= at;
+    PL.v[i3] = PL.v[i3] * at + PL.g[i3] * dt; PL.v[i3 + 1] = PL.v[i3 + 1] * at + PL.g[i3 + 1] * dt; PL.v[i3 + 2] = PL.v[i3 + 2] * at + PL.g[i3 + 2] * dt;
+    Vl[i3] = PL.v[i3] * 0.017; Vl[i3 + 1] = PL.v[i3 + 1] * 0.017; Vl[i3 + 2] = PL.v[i3 + 2] * 0.017;   // scia di un fotogramma: le scintille veloci sono strisce
     PL.p[i3] += PL.v[i3] * dt; PL.p[i3 + 1] += PL.v[i3 + 1] * dt; PL.p[i3 + 2] += PL.v[i3 + 2] * dt;
     Pa[i3] = PL.p[i3]; Pa[i3 + 1] = PL.p[i3 + 1]; Pa[i3 + 2] = PL.p[i3 + 2];
-    var f = (1 - k) * (1 - k) * PL.a[i], cal = 1 - k;   // si raffreddano: dal bianco al colore
+    var f = (1 - k) * (1 - k) * PL.a[i], cal = 1 - k, ti = PL.tipo[i];
+    if (ti){
+      f = ti === 2 ? PL.a[i] * k * Math.min(1, 6 * cal) : PL.a[i] * Math.min(1, cal * 1.8);
+      Ca[i * 4] = PL.c[i3] * (ti === 2 ? 1 : 0.25 + 0.75 * cal); Ca[i * 4 + 1] = PL.c[i3 + 1] * (ti === 2 ? 1 : cal * Math.sqrt(cal)); Ca[i * 4 + 2] = PL.c[i3 + 2] * (ti === 2 ? 1 : cal * cal * cal);
+      Ca[i * 4 + 3] = f; Sa[i] = mix(PL.s0[i], PL.s1[i], k); continue;
+    }
+    // si raffreddano: dal bianco al colore
     Ca[i * 4] = mix(PL.c[i3], PL.c[i3] * 0.5 + 1.5, cal * cal * 0.6); Ca[i * 4 + 1] = mix(PL.c[i3 + 1], PL.c[i3 + 1] * 0.5 + 1.3, cal * cal * 0.6);
     Ca[i * 4 + 2] = mix(PL.c[i3 + 2], PL.c[i3 + 2] * 0.5 + 1.1, cal * cal * 0.6); Ca[i * 4 + 3] = f;
     Sa[i] = mix(PL.s0[i], PL.s1[i], k);
   }
   scheggeL.visible = vivi > 0 || Sa[0] > 0 || Sa[1] > 0;
-  lP.needsUpdate = true; lC.needsUpdate = true; lS.needsUpdate = true;
+  lP.needsUpdate = true; lC.needsUpdate = true; lS.needsUpdate = true; aVL.needsUpdate = true;
 }
 function bagliore(i, p, col, s, a){
   lP.array[i * 3] = p.x; lP.array[i * 3 + 1] = p.y; lP.array[i * 3 + 2] = p.z;
@@ -2610,7 +2823,7 @@ function bagliore(i, p, col, s, a){
 function puoSparare(){ return LASER && stato === 'gioco' && !pannello && carica < 0 && eroeK < 0.25 && PIL.pronto; }
 function spara(){
   if (!puoSparare() || LZ.t >= 0 || orologio < LZ.pausa) return false;
-  LZ.t = 0; LZ.colpo = null; LZ.fronte = 0; LZ.arrivato = false; LZ.botto = 0; LZ.vuotoK = LZ.corpo ? 0 : 1; LZ.tiene = true; LZ.basta = false; suono('arma'); hud.laser(null, true);
+  LZ.t = 0; LZ.attesa = 0; LZ.colpo = null; LZ.fronte = 0; LZ.arrivato = false; LZ.botto = 0; LZ.vuotoK = LZ.corpo ? 0 : 1; LZ.tiene = true; LZ.basta = false; suono('arma'); hud.laser(null, true);
   return true;
 }
 /* 4.47: si lascia F o il tasto del mouse: il raggio si spegne (dopo LASER_MIN) e il mondo colpito, se non ha ancora ceduto, si raffredda */
@@ -2662,14 +2875,15 @@ function laser(dt){
   var c = su ? punta() : null;
   /* 4.49: il raggio segue sempre il mirino, anche sul mondo colpito (prima restava fermo sul primo punto). Se il mirino lascia il mondo,
      il mondo si raffredda e il raggio va dove punta il mirino: nel vuoto o su un altro mondo, che comincia a creparsi */
-  if (LZ.t >= 0 && LZ.colpo && LZ.arrivato && LZ.corpo !== LZ.colpo){ LZ.colpo = null; fermaSuonoRaggio(); }
+  if (LZ.t >= 0 && LZ.colpo && LZ.arrivato && LZ.corpo !== LZ.colpo) LZ.colpo = null;
   hud.laser(su && stato === 'gioco' && !pannello ? c || false : undefined, LZ.t >= 0);
   /* il braccio si alza mentre si spara; il pilota si gira verso il mirino */
-  LZ.braccio += ((LZ.t >= 0 ? 1 : 0) - LZ.braccio) * smorza(LZ.t >= 0 ? 16 : 4, dt);
-  if (LZ.t >= 0){
-    tmp.copy(LZ.mira).sub(P); tmp.addScaledVector(SU, -tmp.dot(SU));
-    if (tmp.lengthSq() > 1e-6){ tmp.normalize(); var an = Math.atan2(tmp2.crossVectors(H, tmp).dot(SU), clamp(H.dot(tmp), -1, 1)); H.applyAxisAngle(SU, an * smorza(10, dt)); }
-  }
+  LZ.braccio = clamp01(segui(MV.br, LZ.t >= 0 ? 1 : 0, LZ.t >= 0 ? 22 : 7.5, dt));   // 5.00: il corpo lo gira orienta()
+  /* se il bersaglio è alle spalle il braccio aspetta carico finché il corpo si è girato */
+  if (LZ.t >= 0 && LZ.t < LASER_ARMA && LZ.t + dt >= LASER_ARMA && LZ.storto > 0.7 && LZ.attesa < 0.7){ LZ.attesa += dt; LZ.t = LASER_ARMA - dt - 1e-4; }
+  var tg = LZ.t < 0 ? 9 : LZ.t + dt, xs = clamp01((tg - LASER_ARMA) / LASER_SLANCIO), dopoC = tg - LASER_CARICA;
+  LZ.sl = xs * xs * xs * (xs * (6 * xs - 15) + 10); LZ.arma = LZ.t < 0 ? 0 : ss(0, LASER_ARMA, tg) * (1 - LZ.sl);
+  LZ.rinc = LZ.t < 0 || dopoC <= 0 ? LZ.rinc * Math.exp(-dt * 10) : ss(0, 0.06, dopoC) * Math.exp(-dopoC * 6.5) * (0.6 + 0.4 * Math.cos(dopoC * 11));
   if (LZ.t < 0) return;
   LZ.t += dt;
   var t = LZ.t, fine = LASER_DUR;
@@ -2678,21 +2892,20 @@ function laser(dt){
   if (LZ.colpo && LZ.colpo.rotto) LZ.basta = true;
   if (LZ.tiene && !LZ.basta){ if (t > fine - 0.3) LZ.t = t = fine - 0.3; }
   else if (t >= LASER_CARICA + LASER_MIN && t < fine - 0.28) LZ.t = t = fine - 0.28;
-  if (LZ.k > 0 && t >= fine - 0.28) fermaSuonoRaggio();
   LZ.k = t < LASER_CARICA ? 0 : t < LASER_CARICA + 0.07 ? ss(LASER_CARICA, LASER_CARICA + 0.07, t) : 1 - ss(fine - 0.28, fine, t);
   if (t >= fine){ LZ.t = -1; LZ.k = 0; LZ.pausa = orologio + LASER_PAUSA; return; }
-  if (t - dt < LASER_CARICA && t >= LASER_CARICA) suono('laser');   // 4.46: il colpo suona quando il braccio si distende
+  if (t - dt < LASER_CARICA && t >= LASER_CARICA){ suono('laser'); if (!terra) VEL.addScaledVector(tmp.copy(LZ.mira).sub(P).normalize(), -0.05 * K); }   // 4.46: il colpo suona quando il braccio si distende
   /* 4.43: dopo la carica la punta corre dal palmo al bersaglio (LASER_VEL, mai più di LASER_VIAGGIO secondi): il colpo arriva con lei */
   LZ.lungo = Math.max(LZ.mira.distanceTo(P), 1e-3);
   if (t >= LASER_CARICA && !LZ.arrivato){ LZ.fronte += Math.max(LASER_VEL * K, LZ.lungo / LASER_VIAGGIO) * dt; if (LZ.fronte >= LZ.lungo) LZ.arrivato = true; }
   /* colpo: il primo mondo preso comincia a rompersi; il raggio resta sul punto colpito (anche se il raggio arriva girando sul mondo) */
   if (LZ.arrivato && !LZ.colpo && LZ.corpo && LZ.corpo.fr && !LZ.corpo.rotto){
     var fa = LZ.corpo.fr.fase;
-    if (!fa || fa === 'raffredda') colpisci(LZ.corpo, LZ.mira); else if (fa === 'crepe'){ LZ.colpo = LZ.corpo; suono('raggio', 30); }   // già colpito: le crepe riprendono da dove erano
+    if (!fa || fa === 'raffredda') colpisci(LZ.corpo, LZ.mira); else if (fa === 'crepe') LZ.colpo = LZ.corpo;   // già colpito: le crepe riprendono da dove erano
   }
 }
 /* dopo la posa: braccio destro teso verso il mirino, palmo rivolto al bersaglio; poi raggio, bagliori e scintille */
-var qW = new Q4(), qP = new Q4(), qA2 = new Q4(), qD2 = new Q4(), qBu = new Q4(), dirB = new V3(), poloA = new V3();
+var lG = new V3(), palmV = new V3(), qW = new Q4(), qP = new Q4(), qA2 = new Q4(), qD2 = new Q4(), qBu = new Q4(), dirB = new V3(), poloA = new V3();
 /* forza del raggio: cresce mentre il mondo colpito si crepa (4.42) */
 function forza(){ return LZ.colpo && LZ.colpo.fr.fase === 'crepe' ? clamp01(LZ.colpo.fr.k || 0) : LZ.colpo ? 1 : 0; }
 /* scintille rosse e bianche dal punto p del mondo cc (q quante, vel = quanto veloci); dalla 4.43 da lontano sono più grandi, così sullo
@@ -2701,63 +2914,66 @@ function scalaL(dist){ return clamp(dist / 0.6, K, 1); }   // scala dei bagliori
 function scintilleColpo(cc, p, q, fo, vel, fini){   // fini: sul terreno sotto i piedi sono piccole e basse (4.97)
   var n = lv2.copy(p).sub(cc.c).normalize(), dc = camera.position.distanceTo(p), kv = scalaL(dc), kd = clamp(dc / 2.5, 1, 14), ka = Math.pow(kd, -0.3);
   kd *= kv * (fini ? 0.45 : 1); vel *= kv;
+  lG.copy(n).multiplyScalar(-1.5 * vel);
   for (var i = 0; i < q; i++){
-    casuale(0.6 * vel); rv.addScaledVector(n, (0.5 + Math.random() * (0.7 + 0.6 * fo)) * vel);
-    var bianca = Math.random() < 0.3;
-    emettiL(lv3.copy(p).addScaledVector(n, 0.004 * kv), rv, 0.3 + Math.random() * 0.6, (bianca ? 0.004 : 0.007) * kd, 0.0012 * kd, bianca ? tmp5.set(2.2, 1.6, 1.2) : LZ.colLin, 1.8 * ka, 2.2);
+    var sorte = Math.random(), lente = sorte < 0.22;
+    casuale(1); rv.addScaledVector(n, -0.75 * Math.min(0, rv.dot(n))).multiplyScalar((lente ? 0.35 : 0.95) * vel).addScaledVector(n, (lente ? 0.25 + 0.35 * Math.random() : 0.35 + Math.random() * (0.9 + 0.6 * fo)) * vel);
+    lv3.copy(p).addScaledVector(n, 0.004 * kv);
+    if (sorte > 0.9) emettiL(lv3, rv, 0.15 + Math.random() * 0.25, 0.0028 * kd, 0.0008 * kd, LZ.colLin, 1.6 * ka, 2.2);
+    else emettiL(lv3, rv, lente ? 0.7 + Math.random() * 0.8 : 0.25 + Math.random() * 0.5, (lente ? 0.0026 : 0.0016) * kd, 0.0006 * kd, tmp5.set(3.4, 1.75, 0.75), 1.5 * ka, lente ? 0.9 : 1.6, 1, lG);
   }
 }
 function miraBraccio(dt){
   if (!LASER) return;
   if (!LZ.palmo) LZ.palmo = PIL.prop.filter(function(p){ return p.nome === 'palmo.R'; })[0] || null;
-  var w = LZ.braccio, pr = LZ.palmo;
-  if (w > 0.002 && CATENE.bR && pr){
-    var C = CATENE.bR, L = C.l1 + C.l2, lato = C.h.x < 0 ? -1 : 1;
-    /* 4.46: carica e slancio. Fino a LASER_ARMA il braccio si piega con il gomito indietro (la mano vicino alla spalla, il busto gira e
-       porta indietro la spalla); poi in LASER_SLANCIO si distende di scatto verso il mirino (il busto torna avanti, un poco oltre) */
-    /* 4.51: gesto nuovo, più rapido. In LASER_ARMA il braccio sale verso il mirino piegato (mano davanti al petto, gomito in basso
-       e in fuori) e la spalla che spara va un poco avanti; in LASER_SLANCIO si distende di scatto e il palmo si apre verso il
-       bersaglio; al colpo il rinculo: il braccio sobbalza in su e il busto indietro, poi si ferma; col raggio acceso il braccio trema */
-    var tl = LZ.t < 0 ? 1 : LZ.t, x = clamp01((tl - LASER_ARMA) / LASER_SLANCIO), sl = 1 - Math.pow(1 - x, 3);
-    var arma = LZ.t < 0 ? 0 : ss(0, LASER_ARMA, tl) * (1 - sl);
-    var rinc = LZ.t >= LASER_CARICA ? Math.exp(-(tl - LASER_CARICA) * 8) * ss(0, 0.03, tl - LASER_CARICA) : 0;
-    var bu = PIL.parti.busto;
-    var giro = -lato * (0.1 * arma + 0.16 * sl) * w;
-    if (Math.abs(giro) > 1e-4 || rinc > 1e-3){
-      bu.quaternion.multiply(qBu.setFromAxisAngle(tmp3.set(0, 1, 0), giro));
-      if (rinc > 1e-3) bu.quaternion.multiply(qBu.setFromAxisAngle(tmp3.set(1, 0, 0), -0.07 * rinc * w));
-      PIL.root.updateMatrixWorld(true);
-    }
-    mI.copy(bu.matrixWorld).invert();
-    dirB.copy(LZ.mira).applyMatrix4(mI).sub(C.h).normalize();
-    var trema = LZ.k * 0.006 * Math.sin(orologio * 53) * (0.5 + forza());
-    tmp3.set(0, 1, 0).addScaledVector(dirB, -dirB.y);
-    if (tmp3.lengthSq() > 1e-6) dirB.addScaledVector(tmp3.normalize(), 0.16 * rinc + trema).normalize();
-    /* braccio teso verso il mirino */
-    tmp.copy(dirB).multiplyScalar(L * 1.25).add(C.h);
-    tmp4.set(0.4, -1, -0.3);
-    ik2(C, tmp, tmp4, qA, qB, 0.05);
-    qD.copy(qA).invert().multiply(qB);
-    /* braccio carico: mano davanti alla spalla, un poco in basso e verso il mirino; gomito indietro, in fuori e in basso */
-    if (sl < 1){
-      tmp.copy(C.h).addScaledVector(dirB, L * 0.6); tmp.y -= L * 0.07; tmp.x -= lato * L * 0.05;   // 4.51: mano davanti al petto, a metà strada
-      poloA.set(lato * 0.55, -1, -0.15);
-      ik2(C, tmp, poloA, qA2, qB, 0.02);
-      qD2.copy(qA2).invert().multiply(qB);
-      qA.copy(qA2).slerp(qA, sl); qD.copy(qD2).slerp(qD, sl);
-    }
-    PIL.parti['braccio.R'].quaternion.slerp(qA, w);
-    PIL.parti['avambraccio.R'].quaternion.slerp(qD, w);
-    PIL.root.updateMatrixWorld(true);
-    /* il palmo verso il bersaglio (polso piegato indietro) */
-    var mano = PIL.parti['mano.R'];
-    pr.nodo.getWorldPosition(tmp2); tmp3.set(0, 1, 0).applyQuaternion(pr.nodo.getWorldQuaternion(qP));
-    tmp5.copy(LZ.mira).sub(tmp2).normalize();
-    qW.setFromUnitVectors(tmp3, tmp5); qP.identity().slerp(qW, w);
-    mano.parent.getWorldQuaternion(qW);
-    mano.quaternion.premultiply(qC.copy(qW).invert().multiply(qP).multiply(qW));
-    PIL.root.updateMatrixWorld(true);
+  var w = LZ.braccio, pr = LZ.palmo, bu = PIL.parti.busto, C = CATENE.bR; if (!(w > 0.002 && C && pr && bu)) return;
+  /* 5.00, il gesto intero: il busto porta indietro la spalla mentre la mano sale davanti al petto (arma); poi spalla e braccio vanno avanti insieme e il
+     palmo si apre verso il bersaglio (sl); al colpo il rinculo piega il gomito, alza il braccio e spinge indietro il busto (rinc). A terra la mano sinistra
+     regge l'avambraccio destro; in volo il braccio sinistro va indietro e fa da contrappeso */
+  var L = C.l1 + C.l2, lato = C.h.x < 0 ? -1 : 1, sl = LZ.sl, arma = LZ.arma, rinc = LZ.rinc, o = orologio;
+  var su = Math.asin(clamp(tmp.copy(LZ.mira).sub(P).normalize().dot(SU), -1, 1));   // bersaglio in alto: il busto si inarca
+  bu.quaternion.multiply(qBu.setFromAxisAngle(tmp3.set(0, 1, 0), lato * (0.28 * arma - 0.24 * sl) * w));
+  bu.quaternion.multiply(qBu.setFromAxisAngle(tmp3.set(1, 0, 0), (0.05 * arma - 0.1 * rinc - 0.28 * su * terraK) * w));
+  PIL.root.updateMatrixWorld(true); mI.copy(bu.matrixWorld).invert();
+  dirB.copy(LZ.mira).applyMatrix4(mI).sub(C.h).normalize(); if (dirB.z < -0.35){ dirB.z = -0.35; dirB.normalize(); }   // mai dietro la schiena
+  /* il braccio che regge il raggio trema appena, senza un ritmo regolare */
+  var tr = LZ.k * 0.0024 * (0.5 + forza()), ty = tr * (Math.sin(o * 41.3) + 0.7 * Math.sin(o * 67.9 + 1.7) + 0.5 * Math.sin(o * 97.1 + 0.6)), tx = tr * (Math.sin(o * 37.7 + 2.1) + 0.6 * Math.sin(o * 73.3 + 0.4));
+  tmp3.set(0, 1, 0).addScaledVector(dirB, -dirB.y); if (tmp3.lengthSq() > 1e-6) dirB.addScaledVector(tmp3.normalize(), 0.15 * rinc + ty);
+  tmp3.set(1, 0, 0).addScaledVector(dirB, -dirB.x); if (tmp3.lengthSq() > 1e-6) dirB.addScaledVector(tmp3.normalize(), tx);
+  dirB.normalize();
+  /* braccio teso verso il mirino */
+  tmp.copy(dirB).multiplyScalar(L * (1.01 - 0.1 * rinc)).add(C.h);   // 5.00: al colpo il gomito cede di circa 45 gradi (prima 77 in due fotogrammi)
+  ik2(C, tmp, poloA.set(lato * 0.3, -1, -0.25), qA, qB, 0.05); qD.copy(qA).invert().multiply(qB);
+  /* braccio carico: mano davanti alla spalla, un poco in basso; gomito in basso e in fuori */
+  if (sl < 1){
+    tmp.copy(C.h).addScaledVector(dirB, L * 0.56); tmp.y -= L * 0.08; tmp.x -= lato * L * 0.06;
+    ik2(C, tmp, poloA.set(lato * 0.55, -1, -0.3), qA2, qB, 0.02); qD2.copy(qA2).invert().multiply(qB);
+    qA.copy(qA2.slerp(qA, sl)); qD.copy(qD2.slerp(qD, sl));   // 5.00: prima la posa tesa andava persa e il braccio scattava in un fotogramma
   }
+  PIL.parti['braccio.R'].quaternion.slerp(qA, w); PIL.parti['avambraccio.R'].quaternion.slerp(qD, w);
+  PIL.root.updateMatrixWorld(true);
+  /* il palmo verso il bersaglio (polso piegato indietro) */
+  var mano = PIL.parti['mano.R'];
+  pr.nodo.getWorldPosition(tmp2); tmp3.set(0, 1, 0).applyQuaternion(pr.nodo.getWorldQuaternion(qP));
+  tmp5.copy(LZ.mira).sub(tmp2).normalize();
+  qW.setFromUnitVectors(tmp3, tmp5); qP.identity().slerp(qW, w * mix(0.55, 1, sl));
+  mano.parent.getWorldQuaternion(qW); mano.quaternion.premultiply(qC.copy(qW).invert().multiply(qP).multiply(qW));
+  /* braccio sinistro */
+  var CL = CATENE.bL, bl = PIL.parti['braccio.L'], al = PIL.parti['avambraccio.L'], wT = w * terraK * (1 - 0.6 * PASSO.gk) * (1 - eroeK), wV = w * (1 - terraK) * 0.85;
+  if (CL && bl && al){
+    if (wV > 0.002){ bl.quaternion.slerp(qEu(qA2, 0.5 - 0.15 * rinc, 0, 0.6), wV); al.quaternion.slerp(qEu(qA2, -0.35, 0, 0), wV); }
+    if (wT > 0.002){
+      PIL.root.updateMatrixWorld(true); PIL.parti['avambraccio.R'].getWorldPosition(tmp); mano.getWorldPosition(tmp2);
+      tmp.lerp(tmp2, 0.38).applyMatrix4(mI); tmp.x -= lato * 0.045; tmp.y -= 0.055;
+      ik2(CL, tmp, poloA.set(-lato * 0.5, -1, 0), qA, qB, 0.04); qD.copy(qA).invert().multiply(qB); bl.quaternion.slerp(qA, wT); al.quaternion.slerp(qD, wT);
+    }
+  }
+  PIL.root.updateMatrixWorld(true);
+}
+/* il raggio e le sue luci, dopo che il corpo ha preso la posa finale */
+function mostraRaggio(dt){
+  if (!LASER) return;
+  var pr = LZ.palmo;
   /* raggio, bagliore del palmo e del colpo */
   var vede = LZ.t >= 0 && pr && PIL.root.visible;
   if (vede){
@@ -2771,16 +2987,33 @@ function miraBraccio(dt){
     ru.uPxA.value = pxA(); ru.uFronte.value = LZ.arrivato ? 1 : clamp01(LZ.fronte / lung); ru.uArr.value = LZ.arrivato ? 1 : 0; ru.uVuoto.value = LZ.vuotoK;
     var fo = forza();
     ru.uFor.value = fo;
-    raggio.visible = LZ.k > 0.003;
     /* bagliore del palmo: 4.43 molto più piccolo (prima fino a 0,05, un disco rosa largo quanto mezzo schermo che copriva il bersaglio);
        cresce nella carica, fa un lampo quando parte il raggio e poi resta piccolo; il resto lo fa il lampo in pixel del palmo */
-    var car = LZ.t < LASER_CARICA ? LZ.t / LASER_CARICA : 1, parte = LZ.t >= LASER_CARICA ? Math.exp(-(LZ.t - LASER_CARICA) * 12) : 0;
-    bagliore(0, LZ.da, tmp4.set(3.2, 0.55, 0.4), (0.006 + 0.01 * car + 0.012 * parte + 0.002 * Math.sin(orologio * 45) * LZ.k) * K, Math.max(car, LZ.k) * 0.9);
+    var car = LZ.t < LASER_CARICA ? LZ.t / LASER_CARICA : 1, parte = LZ.t >= LASER_CARICA ? Math.exp(-(LZ.t - LASER_CARICA) * 14) : 0;
+    ru.uParte.value = parte; raggio.visible = LZ.k > 0.003;
+    /* 5.00: nella carica il palmo è un punto acceso che cresce, non una palla che copre la mano */
+    bagliore(0, LZ.da, tmp4.set(1.0, 0.1, 0.05), (0.0045 + 0.006 * car * car + 0.008 * parte + 0.0005 * Math.sin(orologio * 45) * LZ.k) * K, Math.max(car * car, 0.8 * LZ.k) * (1.1 + 0.9 * parte));
+    /* fili di energia che si raccolgono sul palmo; quando il colpo parte, un ventaglio di scintille in avanti */
+    if (LZ.t < LASER_CARICA){
+      LZ.uscito = false;
+      for (var q = Math.floor((25 + 130 * car) * dt + Math.random()); q > 0; q--){
+        casuale(1).normalize(); if (rv.dot(tmp3) < -0.2) rv.addScaledVector(tmp3, -2 * rv.dot(tmp3));
+        var vi = 0.1 + Math.random() * 0.09, rq = (0.22 + Math.random() * 0.5) * S;
+        lv1.copy(LZ.da).addScaledVector(rv, rq); lv2.copy(VEL).addScaledVector(rv, -0.93 * rq / vi);
+        emettiL(lv1, lv2, vi, 0.0045 * S, 0.011 * S, tmp5.set(3.2, 0.5, 0.3), 1.5, 0, 2);
+      }
+    } else if (!LZ.uscito){
+      LZ.uscito = true; palmV.copy(LZ.a).sub(LZ.da).normalize();
+      for (var b = 0; b < 26; b++){
+        casuale(1).addScaledVector(palmV, 0.55 + Math.random()).normalize().multiplyScalar((3 + Math.random() * 9) * S);
+        emettiL(LZ.da, lv2.copy(VEL).add(rv), 0.1 + Math.random() * 0.25, 0.009 * S, 0.003 * S, b % 3 ? LZ.colLin : tmp5.set(3, 1.9, 1.3), 1.4, 3.5);
+      }
+    }
     /* bagliore del punto colpito (misura del mondo; da lontano ci pensano i lampi): un poco verso la camera, così il mondo non lo taglia a metà */
     var suoloL = !LZ.colpo && LZ.arrivato && LZ.suolo, tocca = LZ.colpo && LZ.arrivato || suoloL, dC = Math.max(camera.position.distanceTo(LZ.a), 1e-4);
-    var sb = (suoloL ? 0.02 : 0.08 + 0.1 * fo) * scalaL(dC) * (1 + 0.15 * Math.sin(orologio * 40));
+    var sb = (suoloL ? 0.014 : 0.05 + 0.07 * fo) * scalaL(dC) * (1 + 0.1 * Math.sin(orologio * 40) + 0.06 * Math.sin(orologio * 67.3));
     lv1.copy(camera.position).sub(LZ.a).multiplyScalar(Math.min(sb * 0.8, dC * 0.3) / dC).add(LZ.a);
-    bagliore(1, lv1, tmp4.set(3.4, 0.9, 0.6), sb, tocca ? LZ.k : 0);
+    bagliore(1, lv1, tmp4.set(3.4, 1.05, 0.5), sb, tocca ? LZ.k : 0);
     /* scintille dal punto colpito, sempre di più finché il mondo cede */
     if (tocca && LZ.k > 0.3){
       scintilleColpo(LZ.colpo || suoloL, LZ.a, Math.floor((140 + 260 * fo) * 0.016 * LZ.k + Math.random()), fo, suoloL ? 0.26 : 1, !!suoloL);
@@ -2788,7 +3021,11 @@ function miraBraccio(dt){
         lv1.copy(LZ.a).sub(suoloL.c).normalize(); coloreSuolo(suoloL, lv1, colP); casuale(0.05 * K); rv.addScaledVector(lv1, 0.1 * K);
         sbuffo(LZ.a.x, LZ.a.y, LZ.a.z, rv.x, rv.y, rv.z, 0.7 + Math.random() * 0.6, 0.004, 0.02 + Math.random() * 0.02, colP, 1.2, 0.45, 2);
       }
-      if (!RIDOTTO) LZ.scossa = Math.max(LZ.scossa, 0.0009 + 0.0018 * fo);   // la camera vibra col raggio
+      else if (!suoloL && Math.random() < 15 * dt){   // 5.00: dal cratere sale un filo di fumo, rosso vicino al punto colpito
+        lv1.copy(LZ.a).sub(LZ.colpo.c).normalize(); var ks = scalaL(dC); casuale(0.03 * ks); rv.addScaledVector(lv1, (0.07 + 0.07 * Math.random()) * ks);
+        sbuffo(LZ.a.x + lv1.x * 0.01 * ks, LZ.a.y + lv1.y * 0.01 * ks, LZ.a.z + lv1.z * 0.01 * ks, rv.x, rv.y, rv.z, 1.1 + Math.random() * 1.1, 0.012 * ks / K, (0.05 + 0.06 * Math.random()) * ks / K, tmp5.set(0.36, 0.2, 0.17), 1, 0.42, 0.8);
+      }
+      if (!RIDOTTO) LZ.scossa = Math.max(LZ.scossa, 0.0007 + 0.0015 * fo);   // la camera vibra col raggio
     }
   } else { raggio.visible = false; bagliore(0, LZ.da, tmp4, 0, 0); bagliore(1, LZ.a, tmp4, 0, 0); }
   lS.needsUpdate = true;
@@ -2801,7 +3038,8 @@ function aggiornaLampi(dt){
   LZ.botto *= Math.exp(-dt * 6);
   /* 0: palmo, si accende nella carica e resta più tenue sotto il raggio */
   var car = LZ.t < 0 ? 0 : LZ.t < LASER_CARICA ? LZ.t / LASER_CARICA : 1, a0 = vede ? Math.max(car * (1 - 0.45 * LZ.k), 0.55 * LZ.k) : 0;
-  lampo(0, LZ.da, LZ.colLin, a0, (6 + 6 * car + 3 * LZ.k) * esc, (40 + 50 * LZ.k) * esc, 0.35);
+  var pt = LZ.t >= LASER_CARICA ? Math.exp(-(LZ.t - LASER_CARICA) * 14) : 0;
+  lampo(0, LZ.da, LZ.colLin, a0 * (0.6 + 0.4 * car), (2.2 + 1.6 * car * car + 0.8 * LZ.k + 6 * pt) * esc, (40 + 50 * LZ.k) * esc, 0.35);
   /* 1: la punta che corre, poi il punto colpito (più forte mentre il mondo si crepa, con la botta del primo contatto); spento se un mondo
      lo copre o se il punto è passato dietro al suo mondo */
   var a1 = 0, r1 = 8, l1 = 60, s1 = 0.6;
@@ -2812,7 +3050,7 @@ function aggiornaLampi(dt){
     LM.vis[1] += ((vis ? 1 : 0) - LM.vis[1]) * smorza(20, dt);
     if (!LZ.arrivato){ a1 = LZ.k * 0.8 * (1 - 0.7 * LZ.vuotoK * arr); r1 = 7; }   // nel vuoto la punta si spegne mentre si allontana
     else if (LZ.suolo){ a1 = LZ.k * 0.6; r1 = 9; }
-    else if (bers){ var fo = forza(); a1 = LZ.k * (0.8 + 0.12 * Math.sin(orologio * 40)) * (1 + 1.3 * LZ.botto); r1 = (10 + 7 * fo) * (1 + 0.6 * LZ.botto); l1 = (140 + 120 * fo) * (1 + 0.4 * LZ.botto); s1 = 0.9; }
+    else if (bers){ var fo = forza(); a1 = LZ.k * (0.8 + 0.12 * Math.sin(orologio * 40)) * (1 + 1.3 * LZ.botto); r1 = (8 + 6 * fo) * (1 + 0.7 * LZ.botto); l1 = (140 + 120 * fo) * (1 + 0.4 * LZ.botto); s1 = 0.9; }
     lampo(1, lv1, LZ.colLin, a1 * LM.vis[1], r1 * esc, l1 * esc, s1);
   } else lampo(1, cp, LZ.colLin, 0, 1, 1, 0);
   /* 2: lampo del mondo che si frantuma, col colore del suo nucleo; grande almeno quanto il mondo sullo schermo */
@@ -2834,87 +3072,124 @@ function colpisci(c, punto){
   f.colpoO.copy(punto); f.mesh.worldToLocal(f.colpoO);
   tmp.copy(f.colpoO).normalize(); f.u.uColpoO.value.copy(tmp); f.u.uCrepa.value.set(tmp.x, tmp.y, tmp.z, 0);
   f.colpoO.copy(tmp).multiplyScalar(1.0);   // il punto colpito sulla sfera di raggio 1 (ruota col mondo)
-  f.fase = 'crepe'; f.t = 0; f.k = 0; f.prova = false; f.esp = 0; f.giro = 0; c.rotto = false;
+  f.fase = 'crepe'; f.t = 0; f.k = 0; f.prova = false; c.rotto = false; f.u.uRotta.value.set(0, 0, 0, 0);
   f.M.sfera.visible = false; f.mesh.visible = true;
   ROTTE.indexOf(c) < 0 && ROTTE.push(c);
   /* 4.43: botta del primo contatto (lampo più forte, getto di scintille veloci); il suono del colpo cala con la distanza.
      Il punto si rifà da colpoO: «punto» può essere un vettore di lavoro già cambiato qui sopra (rompi() delle prove passa tmp) */
   var pw = lv1.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld);
   LZ.botto = 1; scintilleColpo(c, pw, 60, 0.4, 1.7);
-  suono('colpo', clamp(2.2 / Math.max(camera.position.distanceTo(pw), 0.3), 0.3, 1)); suono('raggio', 30);
+  suono('colpo', clamp(2.2 / Math.max(camera.position.distanceTo(pw), 0.3), 0.3, 1), pw);
 }
 function frantuma(c){
-  var f = c.fr; f.fase = 'sospesi'; f.t = 0; c.rotto = true;
-  if (f.M.atmo) f.M.atmo.visible = false;
-  if (f.M.geyser) f.M.geyser.visible = false; if (f.M.eruz) f.M.eruz.visible = false;
-  f.nuc.visible = true; f.onda.visible = true;
+  var f = c.fr; f.fase = 'sospesi'; f.t = 0; f.resto = f.restoP = 0; c.rotto = true;
+  f.nuc.visible = f.cor.visible = f.sassi.visible = true;
   var dist = P.distanceTo(c.c), vicinanza = clamp(1.6 / Math.max(dist, 0.3), 0.25, 1);
-  if (!RIDOTTO){ LZ.scossa = Math.max(LZ.scossa, 0.0075 * vicinanza); LZ.flash = Math.max(LZ.flash, 0.07 * vicinanza); }
-  /* 4.43: lampo con la striscia anamorfica, che si vede a qualunque distanza */
+  if (!RIDOTTO){ LZ.scossa = Math.max(LZ.scossa, 0.0085 * vicinanza); LZ.flash = Math.max(LZ.flash, 0.045 * vicinanza); }
   LM.lampo = 1; LM.lampoC = c; LM.vis[2] = copertoPunto(c.c, camera.position, c) ? 0 : 1;
-  /* schegge: dalla superficie, più veloci dalla parte del colpo; da lontano più grandi (4.43), così non spariscono */
-  tmp5.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld).sub(c.c).normalize();
-  var quante = 900, kd = clamp(camera.position.distanceTo(c.c) / 3, 1, 10), ka = Math.pow(kd, -0.3);
-  for (var i = 0; i < quante; i++){
-    casuale(1).normalize(); if (Math.random() < 0.35) rv.lerp(tmp5, 0.6).normalize();
-    var dir = tmp4.copy(rv), vk = (0.4 + Math.pow(Math.random(), 2) * 2.6) * c.r * (1 + 0.8 * Math.max(0, dir.dot(tmp5)));
-    tmp3.copy(c.c).addScaledVector(dir, c.r * (0.75 + Math.random() * 0.3));
-    tmp2.copy(dir).multiplyScalar(vk); casuale(0.08 * c.r); tmp2.add(rv);
-    var calda = Math.random() < 0.6;
-    emettiL(tmp3, tmp2, 1.2 + Math.random() * 2.6, ((calda ? 0.006 : 0.012) + Math.random() * 0.01) * kd, 0.0015 * kd, calda ? f.col : tmp.set(0.9, 0.75, 0.6), (calda ? 1.4 : 0.5) * ka, 0.9 + Math.random() * 0.8);
-  }
-  suono('frantuma', vicinanza);
+  suono('frantuma', vicinanza, c);
+  /* l'onda d'urto arriva con lo stesso ritardo della spinta (aggiornaRotture) */
+  var dq = dist / c.r; if (dq < 7) suono('urto', Math.exp(-0.32 * Math.max(0, dq - 1)), c, Math.max(0, dq - 1) / 8);
 }
+/* 5.00: direzione a caso sul cerchio a «lonta» dal punto colpito (h; 0 = il punto, 1 = la parte opposta): lì passa adesso la rottura */
+function sulFronte(h, lonta){
+  casuale(1); rv.addScaledVector(h, -rv.dot(h)); if (rv.lengthSq() < 1e-6) rv.set(h.y, h.z, h.x);
+  return rv.normalize().multiplyScalar(Math.sin(lonta * Math.PI)).addScaledVector(h, Math.cos(lonta * Math.PI));
+}
+/* aria, geyser ed eruzioni del mondo: k = quanto se ne vede (mondi.js rimette i valori interi a ogni fotogramma) */
+function ariaMondo(f, k){
+  var M = f.M, vede = k > 0.003;
+  if (M.atmo){ M.atmo.visible = vede; M.atmo.material.uniforms.uF.value *= k; }
+  if (M.geyser){ M.geyser.visible = vede; M.geyser.material.uniforms.uLuce.value *= k; }
+  if (M.eruz){ M.eruz.visible = vede; M.eruz.material.uniforms.uLuce.value *= k; }
+}
+function vediRottura(f, si){ f.mesh.visible = f.nuc.visible = f.cor.visible = f.sassi.visible = si; }
 function aggiornaRotture(dt){
-  if (LZ.flash > 0){ LZ.flash *= Math.exp(-dt * 5); FX.flash = LZ.flash; if (LZ.flash < 0.002){ LZ.flash = 0; FX.flash = 0; } }
+  if (LZ.flash > 0){ LZ.flash *= Math.exp(-dt * 7); FX.flash = LZ.flash; if (LZ.flash < 0.002){ LZ.flash = 0; FX.flash = 0; } }
   if (LZ.scossa > 0){ LZ.scossa *= Math.exp(-dt * 2.2); FX.scossa = Math.max(FX.scossa, LZ.scossa); if (LZ.scossa < 1e-4) LZ.scossa = 0; }   // dura più di quella degli urti
+  var vicino = 1e9; uFumo.uBrace.value.w = 0;   // la polvere prende luce dal nucleo più vicino
   for (var i = ROTTE.length - 1; i >= 0; i--){
-    var c = ROTTE[i], f = c.fr, u = f.u; f.t += dt;
+    var c = ROTTE[i], f = c.fr, u = f.u, R = u.uRotta.value, raggioM = c.r, t, n, lo, vk; f.t += dt; t = f.t;
     var colpito = LZ.colpo === c && LZ.k > 0.05;
-    u.uColpo.value.w = c.r * (0.07 + 0.06 * (colpito ? LZ.k : 0) + (f.fase === 'crepe' ? 0.16 * clamp01(f.k) : 0));   // la macchia rovente si allarga (4.42)
+    u.uColpo.value.w = c.r * (0.07 + 0.06 * (colpito ? LZ.k : 0) + (f.fase === 'crepe' ? 0.11 * clamp01(f.k) : 0));   // la macchia rovente si allarga (4.42)
     if (colpito){ u.uColpo.value.x = LZ.mira.x; u.uColpo.value.y = LZ.mira.y; u.uColpo.value.z = LZ.mira.z; }   // 4.49: la macchia rovente segue il raggio
     u.uColpoF.value += ((colpito ? 1 : 0) - u.uColpoF.value) * smorza(colpito ? 12 : 1.5, dt);
+    /* da lontano scintille più grandi (4.43), così non spariscono; h = direzione del colpo, nel mondo */
+    var kd = clamp(camera.position.distanceTo(c.c) / 3, 1, 10), ka = Math.pow(kd, -0.3), h = tmp5.copy(f.colpoO).applyMatrix4(f.mesh.matrixWorld).sub(c.c).normalize(), nucF = 0, corF = 0;
     if (f.fase === 'crepe'){
       /* 4.47: le crepe crescono solo mentre il raggio è sul mondo; senza raggio si richiudono e il mondo torna intero */
       var cresce = colpito || f.prova;   // f.prova: rompi() delle prove, si rompe senza raggio
       f.k = clamp01((f.k || 0) + (cresce ? dt / FR_T.crepe : -dt / FR_RAFFREDDA_CREPE));
-      if (!cresce && f.k <= 0){ rimetti(c); continue; }
-      var k = f.k;
+      if (!cresce && f.k <= 0 && !(LZ.t >= 0 && LZ.colpo === c)){ rimetti(c); continue; }   // 5.00: non nel fotogramma del contatto, col raggio ancora quasi spento (da vicino il colpo partiva due volte)
+      /* 5.00: i pezzi si sollevano piano e tremano, ognuno per conto suo; un attimo prima di cedere tutto si stringe e la luce sale: la botta si
+         sente arrivare */
+      var k = f.k, stretta = ss(0.93, 1, k);
       u.uCrepa.value.w = 3.6 * Math.pow(ss(0, 1, k), 0.8);
-      u.uCalore.value = 0.4 + 1.2 * k;
-      u.uEsp.value = RIDOTTO ? 0 : 0.006 * k * k * Math.sin(f.t * 63);   // il mondo trema
+      u.uCalore.value = u.uOrlo.value = 0.35 + 0.9 * k * k + 1.1 * stretta;
+      nucF = 0.6 * k * k;
+      if (!RIDOTTO){ R.z = 0.022 * Math.pow(k, 2.4) * (1 - stretta) - 0.006 * stretta; R.w = 0.0042 * k * k * (0.6 + 0.25 * Math.sin(t * 7.3) + 0.15 * Math.sin(t * 17.1)); u.uTrema.value = t; }
       if (f.k >= 1) frantuma(c);
     } else if (f.fase === 'sospesi'){
-      var t = f.t, kk = 1 - Math.exp(-t * 5);
-      f.esp = FR_ESP * kk + FR_DERIVA * t; f.giro = 0.75 * (1 - Math.exp(-t * 3)) + 0.1 * t;
-      u.uEsp.value = f.esp; u.uGiroP.value = f.giro; u.uCrepa.value.w = 4;
-      u.uCalore.value = 0.45 + 1.4 * Math.exp(-t * 1.3);
-      f.nuc.material.uniforms.uF.value = (1 - Math.exp(-t * 8)) * (0.75 + 0.6 * Math.exp(-t * 2));
-      var ko = Math.min(1, t / 1.1);
-      f.onda.material.uniforms.uR.value = c.r * (1.0 + 5.0 * (1 - Math.pow(1 - ko, 3))); f.onda.material.uniforms.uK.value = ko;
-      f.onda.material.uniforms.uF.value = (1 - ko) * (1 - ko) * 1.4; f.onda.visible = ko < 1;
+      R.x = t; R.z = RIDOTTO ? 0 : -0.006 * Math.exp(-t * 18); R.w *= Math.exp(-dt * 6);
+      u.uCrepa.value.w = 4; u.uCalore.value = 0.25 + 1.9 * Math.exp(-t * 1.1); u.uOrlo.value = 0.04 + 2 * Math.exp(-t * 2);
+      nucF = (1 - Math.exp(-t * 16)) * (0.85 + 2.3 * Math.exp(-t * 2.4)) * (1 + 0.05 * Math.sin(t * 5.1) + 0.035 * Math.sin(t * 8.7 + 1));
+      f.nuc.material.uniforms.uR.value = c.r * (0.46 - 0.18 * Math.exp(-t * 4) + 0.007 * Math.sin(t * 2.3)); corF = nucF * ss(0.03, 0.5, t);
+      ariaMondo(f, 1 - ss(0, 0.3, t));
+      /* l'onda d'urto arriva al pilota in volo e lo spinge via (8 raggi al secondo; a sei raggi di distanza non si sente più) */
+      var dq = P.distanceTo(c.c) / raggioM, arriva = Math.max(0, dq - 1) / 8;
+      if (!terra && !RIDOTTO && dq < 7 && t >= arriva && t - dt < arriva + 0.12) VEL.addScaledVector(tmp.copy(P).sub(c.c).normalize(), 1.5 * Math.exp(-0.5 * Math.max(0, dq - 1)) * Math.min(dt, 0.12) / 0.12);
+      if (t < 0.6){
+        /* la rottura gira intorno al mondo: schegge roventi col loro peso e polvere escono dove passa, prima e più forti vicino al colpo */
+        for (n = f.resto += 1500 * dt; n >= 1; n--){
+          lo = clamp01(t / 0.42 + (Math.random() - 0.6) * 0.3); sulFronte(h, lo); vk = mix(1.5, 0.6, ss(0, 0.75, lo)) * raggioM * (0.35 + 3.4 * Math.pow(Math.random(), 2.4));
+          tmp3.copy(c.c).addScaledVector(rv, raggioM * (0.82 + 0.16 * Math.random())); tmp4.copy(rv).multiplyScalar(-0.22 * raggioM);
+          tmp2.copy(rv).multiplyScalar(vk); casuale(0.3 * vk); tmp2.add(rv);
+          var roccia = Math.random() < 0.65;
+          emettiL(tmp3, tmp2, 0.9 + Math.random() * Math.random() * 3, (0.0035 + 0.007 * Math.random() * Math.random()) * kd, 0.0012 * kd, f.col, (roccia ? 1.5 : 1.2) * ka, 0.5 + Math.random() * 0.7, roccia ? 1 : 0, tmp4);
+        }
+        f.resto = n;
+        for (n = f.restoP += 150 * dt; n >= 1; n--){
+          lo = clamp01(t / 0.42 + (Math.random() - 0.7) * 0.4); sulFronte(h, lo); vk = mix(1.4, 0.55, ss(0, 0.75, lo)) * raggioM * (0.25 + 0.95 * Math.random());
+          tmp3.copy(c.c).addScaledVector(rv, raggioM * (0.75 + 0.2 * Math.random())); tmp2.copy(f.roccia).multiplyScalar(0.8).addScaledVector(f.col, 0.1);
+          sbuffo(tmp3.x, tmp3.y, tmp3.z, rv.x * vk, rv.y * vk, rv.z * vk, 2.6 + Math.random() * 3.4, 0.12 * raggioM / K, (0.5 + 0.7 * Math.random()) * raggioM / K, tmp2, 0.8 + 0.4 * Math.random(), 0.5, 0.8);
+        }
+        f.restoP = n;
+      }
       /* braci che si staccano dal nucleo */
-      if (Math.random() < 0.5){ casuale(1).normalize(); tmp2.copy(rv).multiplyScalar(c.r * (0.08 + Math.random() * 0.12)); emettiL(tmp3.copy(c.c).addScaledVector(rv, c.r * 0.4), tmp2, 1 + Math.random(), 0.006, 0.001, f.col, 0.9, 0.3); }
-      if (t >= FR_T.sospesi){ f.fase = 'ritorno'; f.t = 0; f.espF = f.esp; f.giroF = f.giro; suono('ricompone'); }
+      if (Math.random() < 0.4){ casuale(1).normalize(); tmp2.copy(rv).multiplyScalar(c.r * (0.1 + Math.random() * 0.2)); emettiL(tmp3.copy(c.c).addScaledVector(rv, c.r * 0.44), tmp2, 1 + Math.random(), 0.005, 0.001, f.col, 0.9, 0.3); }
+      if (t >= FR_T.sospesi){ f.fase = 'ritorno'; f.t = 0; f.resto = f.restoP = 0; suono('ricompone', vicinoA(c), c); }
     } else if (f.fase === 'ritorno'){
-      var r = clamp01(f.t / FR_T.ritorno), e = r < 0.5 ? 4 * r * r * r : 1 - Math.pow(-2 * r + 2, 3) / 2;
-      u.uEsp.value = f.espF * (1 - e); u.uGiroP.value = f.giroF * (1 - e);
-      u.uCalore.value = 0.45 + 1.5 * ss(0.55, 1, r);
-      f.nuc.material.uniforms.uF.value = 0.75 * (1 - ss(0.7, 1, r)) + 0.9 * ss(0.85, 1, r) * (1 - ss(0.97, 1, r));
-      if (r >= 1){
-        f.fase = 'raffredda'; f.t = 0; c.rotto = false; f.nuc.visible = false;
-        u.uEsp.value = 0; u.uGiroP.value = 0;
-        if (f.M.atmo) f.M.atmo.visible = true; if (f.M.geyser) f.M.geyser.visible = true; if (f.M.eruz) f.M.eruz.visible = true;
-        if (!RIDOTTO){ LZ.flash = Math.max(LZ.flash, 0.03); LZ.scossa = Math.max(LZ.scossa, 0.0022); }
+      /* 5.00: il nucleo richiama i pezzi: si muove prima la parte opposta al colpo, il punto colpito si chiude per ultimo (mondi.js, FRANTUMA) */
+      var y = clamp01(t / FR_T.ritorno); R.x = FR_T.sospesi + t; R.y = y; R.w = 0;
+      u.uCalore.value = 0.25 + 0.95 * ss(0.4, 1, y); u.uOrlo.value = 1.37;
+      nucF = 0.85 + 0.75 * ss(0.05, 0.7, y) + 0.06 * Math.sin(t * 9); f.nuc.material.uniforms.uR.value = c.r * (0.46 - 0.07 * ss(0, 0.8, y)); corF = nucF * (1 - ss(0.45, 0.9, y));
+      ariaMondo(f, ss(0.78, 1, y));
+      if (y < 0.62) for (n = f.resto += 120 * dt; n >= 1; n--){
+        casuale(1).normalize(); vk = 1.1 + Math.random() * 1.7; var dura = 0.7 + 0.6 * Math.random();
+        tmp3.copy(c.c).addScaledVector(rv, raggioM * vk); tmp2.copy(rv).multiplyScalar(-raggioM * (vk - 0.45) / dura * 0.5); tmp4.copy(rv).multiplyScalar(-raggioM * (vk - 0.45) / (dura * dura));
+        casuale(0.12 * raggioM); tmp2.add(rv); emettiL(tmp3, tmp2, dura, 0.002 * kd, 0.0045 * kd, f.col, 0.9 * ka, 0, 2, tmp4);
+      } else for (n = f.resto += 420 * dt; n >= 1; n--){
+        /* dove i pezzi si incastrano: scintille che ricadono e un poco di polvere */
+        lo = clamp01(1 - (y - 0.5 + (Math.random() - 0.7) * 0.16) / 0.42); sulFronte(h, lo);
+        tmp3.copy(c.c).addScaledVector(rv, raggioM * 1.004); tmp4.copy(rv).multiplyScalar(-1.1 * raggioM); vk = raggioM * (0.12 + 0.75 * Math.pow(Math.random(), 2)); tmp2.copy(rv).multiplyScalar(vk);
+        if (Math.random() < 0.05) sbuffo(tmp3.x, tmp3.y, tmp3.z, rv.x * vk * 0.3, rv.y * vk * 0.3, rv.z * vk * 0.3, 0.9 + Math.random(), 0.04 * raggioM / K, (0.15 + 0.14 * Math.random()) * raggioM / K, f.roccia, 1, 0.24, 1.4);
+        casuale(0.3 * raggioM); tmp2.add(rv); emettiL(tmp3, tmp2, 0.45 + 0.6 * Math.random(), (0.0028 + 0.003 * Math.random()) * kd, 0.001 * kd, f.col, 1.2 * ka, 0.4, Math.random() < 0.5 ? 1 : 0, tmp4);
+      }
+      f.resto = Math.max(0, n);
+      if (!RIDOTTO && y > 0.5) LZ.scossa = Math.max(LZ.scossa, 0.0009 * ss(0.5, 0.95, y) * (0.5 + 0.5 * Math.sin(t * 23)) * clamp(1.6 / Math.max(P.distanceTo(c.c), 0.3), 0.2, 1));
+      if (y >= 1){
+        f.fase = 'raffredda'; f.t = 0; c.rotto = false; f.nuc.visible = f.cor.visible = f.sassi.visible = false;
+        if (!RIDOTTO){ LZ.flash = Math.max(LZ.flash, 0.02); LZ.scossa = Math.max(LZ.scossa, 0.0034 * clamp(1.6 / Math.max(P.distanceTo(c.c), 0.3), 0.25, 1)); }
         fuori(c);
       }
     } else if (f.fase === 'raffredda'){
-      var rf = clamp01(f.t / FR_T.raffredda);
-      u.uCalore.value = 1.95 * Math.pow(1 - rf, 2.2);
-      if (rf >= 1) rimetti(c);
+      /* il ritorno (R.y) continua oltre 1: i lampi degli ultimi bordi si spengono da soli */
+      var rf = clamp01(t / FR_T.raffredda); R.y = 1 + t / FR_T.ritorno;
+      u.uCalore.value = u.uOrlo.value = 1.37 * Math.pow(1 - rf, 2);
+      if (rf >= 1){ rimetti(c); continue; }
     }
-    f.nuc.material.uniforms.uPos.value.copy(c.c); f.nuc.material.uniforms.uR.value = c.r * 1.25; f.nuc.material.uniforms.uTempo.value = orologio;
-    f.onda.material.uniforms.uPos.value.copy(c.c);
+    u.uNucF.value = nucF; f.nuc.material.uniforms.uF.value = nucF; f.nuc.material.uniforms.uTempo.value = orologio; f.cor.material.uniforms.uF.value = corF;
+    if (c.rotto && camera.position.distanceToSquared(c.c) < vicino){ vicino = camera.position.distanceToSquared(c.c); uFumo.uBrace.value.set(c.c.x, c.c.y, c.c.z, nucF * 0.7); uFumo.uBraceCol.value.copy(f.col); uFumo.uBraceR.value = 1 / (c.r * c.r); }
   }
   aggiornaLampi(dt);
   aggiornaL(dt);
@@ -2927,15 +3202,15 @@ function fuori(c){
 }
 function rimetti(c){
   var f = c.fr; f.fase = ''; c.rotto = false;
-  f.mesh.visible = false; f.nuc.visible = false; f.onda.visible = false; f.M.sfera.visible = true;
+  vediRottura(f, false); f.M.sfera.visible = true;
   if (f.M.atmo) f.M.atmo.visible = true; if (f.M.geyser) f.M.geyser.visible = true; if (f.M.eruz) f.M.eruz.visible = true;
-  f.u.uEsp.value = 0; f.u.uGiroP.value = 0; f.u.uCalore.value = 0; f.u.uColpoF.value = 0; f.u.uCrepa.value.w = 0;
+  f.u.uRotta.value.set(0, 0, 0, 0); f.u.uNucF.value = 0; f.u.uCalore.value = f.u.uOrlo.value = 0; f.u.uColpoF.value = 0; f.u.uCrepa.value.w = 0;
   var i = ROTTE.indexOf(c); if (i >= 0) ROTTE.splice(i, 1);
   if (LZ.colpo === c) LZ.colpo = null;
 }
 /* uscendo dal gioco: tutti i mondi interi, raggio spento */
 function laserVia(){
-  ROTTE.slice().forEach(rimetti); LZ.t = -1; LZ.k = 0; LZ.braccio = 0; LZ.colpo = null; LZ.tiene = false; raggio.visible = false; fermaSuonoRaggio();
+  ROTTE.slice().forEach(rimetti); LZ.t = -1; LZ.k = 0; LZ.braccio = 0; MV.br.x = MV.br.v = 0; LZ.arma = LZ.rinc = 0; LZ.colpo = null; LZ.tiene = false; raggio.visible = false; if (SUONI) SUONI.basta();
   LZ.fronte = 0; LZ.arrivato = false; LZ.botto = 0; LM.lampo = 0; LM.lampoC = null; lampi.visible = false;
   for (var j = 0; j < NLM; j++) lmC.array[j * 4 + 3] = 0; lmC.needsUpdate = true;
   for (var i = 0; i < NL; i++){ PL.vita[i] = 0; lS.array[i] = 0; } lS.needsUpdate = true; scheggeL.visible = false;
@@ -2963,7 +3238,7 @@ function avvia(){
   riavvio = false;
   api.modoGioco(true);
   stato = 'entrata'; pannello = null; rilascia(); visto = {}; cool = {}; camPronta = false; AUTO.volo = null; AUTO.mira = null; autoK = 0; AVANTI.set(0, 0, 0);
-  avviaAudio(); if (AU.ctx && SALVA.audio && AU.ctx.state !== 'running') AU.ctx.resume();
+  avviaAudio();
   try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e){}
   leggiAnelli(); quotaFrammenti();
   /* il pilota compare sopra Nemesi, dalla parte della camera, e guarda oltre il mondo */
@@ -3005,6 +3280,7 @@ function viaTerreno(){ if (LUOGHI) LUOGHI.spegni(); if (TERR){ TERR.spegni(); CO
 function azzeraMovimenti(){
   GAMBE.validi = false; ATT.A = 0; ATT.eroe = false; ATT.t = 9; carica = -1; stacco = -1; caricaK = 0; ikW = 0; eroeK = 0; raggiungi = 0;
   accS.set(0, 0, 0); velPrima.copy(VEL).multiplyScalar(1 / K); omH = 0; PASSO.fermo = true; PASSO.gk = 0; PASSO.c = 0; ONDA.c = null;
+  voloK = 0; girV = 0; girLato = 0; tCont = 9; slitta = slitP = 0; giuC = 0; avP = 1; suMon = null; gradino = 0; quotaS = 0; quotaV = 0; gradV = 0; vuole = false; omB.set(0, 0, 0); GPR.ok = false; for (var m in MV) MV[m].x = MV[m].v = 0;
 }
 /* uscita: il pilota si spegne (la linea di luce lo percorre dall'alto) e la camera torna a vedere tutto il sistema */
 function ferma(poi){
@@ -3021,7 +3297,7 @@ function ferma(poi){
     api.ICONE.forEach(function(ic){ ic.giro = 0; ic.giroV = 0; ic.lampo = 0; });
     api.modoGioco(false);
     CAM.pos.copy(fin.pos); CAM.tgt.copy(fin.tgt); CAM.fov = fin.fov; CAM.ox = 0; CAM.oy = 0;
-    if (AU.ctx){ var a = AU.ctx; setTimeout(function(){ if (stato === 'spento' && a.state === 'running') a.suspend(); }, 1200); }
+    if (SUONI) setTimeout(function(){ if (stato === 'spento') SUONI.pausa(); }, 1200);
     if (poi){ riavvio = false; poi(); } else api.riaccendiLinee();
     if (riavvio && !avvia()){ riavvio = false; api.modoGioco(false); }
   };
@@ -3064,7 +3340,7 @@ function passo(dt){
   orienta(dt);
   posa(dt);
   PIL.root.position.copy(P); PIL.root.quaternion.copy(QB); PIL.root.updateMatrixWorld(true);
-  miraBraccio(dt);
+  miraBraccio(dt); sguardo(dt); limita(dt); mostraRaggio(dt);
   aggiornaRotture(dt);
   if (uPil.uScanOn.value > 0.5) aggiornaScan();
   if (stato === 'gioco') telecamera(dt);
@@ -3075,7 +3351,7 @@ function passo(dt){
   if (LUOGHI) LUOGHI.aggiorna(dt, LUOGHI.corpo.F * ss(0, 1, LUOGHI.corpo.tk), P, P.distanceTo(LUOGHI.corpo.c) - LUOGHI.corpo.r);
   superficie(); disegnaTerreno();
   aggiornaFumo(dt, vicino().alt < 0.7 ? vicino().c : null);
-  suoniContinui();
+  suoniContinui(dt);
 }
 function dopo(){
   if (stato === 'spento') return;
@@ -3087,30 +3363,55 @@ function dopo(){
    (pilota-pc.bin, molti più triangoli); se il file del computer non arriva si usa quello leggero */
 function scarica(url){ return fetch(url).then(function(r){ if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); }); }
 var PILOTA_LEGGERO = 'mondi/pilota.bin?v=6', PILOTA_PC = 'mondi/pilota-pc.bin?v=3';
+/* 5.00: un lavoro per fotogramma, così la pagina resta viva mentre il gioco si prepara. Prima era un lavoro solo: alla prima visita la pagina
+   restava ferma più di 5 secondi */
+function aPassi(lavori){
+  return new Promise(function(ok, no){
+    (function avanti(){
+      try { if (lavori.length) lavori.shift()(); } catch (e){ no(e); return; }
+      if (!lavori.length) ok(); else if (document.hidden) setTimeout(avanti, 30); else requestAnimationFrame(avanti);
+    })();
+  });
+}
+function avviso(che, e){ try { console.warn(che + ': ' + (e && e.message)); } catch (er){} }
 var pronto = (MOBILE ? scarica(PILOTA_LEGGERO) : scarica(PILOTA_PC).catch(function(){ return scarica(PILOTA_LEGGERO); }))
   .then(function(buf){
+    /* tutto quello che il gioco disegna: ogni gruppo chiede i suoi shader appena esiste, e intanto si va avanti con il resto */
+    var forme = [], attese = [], insieme = false, cotto = null;
+    function chiedi(radici){
+      var nuove = []; radici.forEach(function(r){ r.traverse(function(o){ if (o.material && !forme.some(function(f){ return f.material === o.material; })){ forme.push(o); nuove.push(o); } }); });
+      attese.push(api.preparaShader(nuove).then(function(si){ insieme = si; }));
+    }
     costruisci(leggiModello(buf));
-    /* sul computer i pezzi dei mondi per il laser (4.41): si fanno qui, una volta, insieme agli shader */
-    if (TERR) try { TERR.cuoci(); } catch (e){ TERR = null; try { console.warn('Terreno: ' + e.message); } catch (er){} }
-    if (TERR && window.LuoghiNemesi) try {
-      LUOGHI = window.LuoghiNemesi(api, { TERR: TERR, corpo: PER_ID.portfolio, GRANA: GRANA });
-      if (LUOGHI){ LUOGHI.crea(); LUOGHI.lista.forEach(function(o){ o.vista = SALVA.l.indexOf(o.lavoro.slot) >= 0; }); hud.luoghi(LUOGHI.lista); }
-    } catch (e){ LUOGHI = null; try { console.warn('Luoghi: ' + e.message); } catch (er){} }
-    if (LASER) try { CORPI.forEach(creaRottura); } catch (e){ LASER = false; try { console.warn('Laser: ' + e.message); } catch (er){} }
-    /* compila gli shader prima di mostrarli (niente scatto alla prima accensione) */
-    PIL.root.visible = true; particelle.visible = true; cristalli.visible = true; colonne.visible = true;
-    PIL.prop.forEach(function(p){ p.est.visible = true; });
-    var fr = CORPI.filter(function(c){ return c.fr; });
-    fr.forEach(function(c){ c.fr.mesh.visible = c.fr.nuc.visible = c.fr.onda.visible = true; }); if (LASER){ raggio.visible = true; scheggeL.visible = true; lampi.visible = true; }
-    fumo.visible = true; if (TERR){ TERR.cupola.visible = TERR.rocceMesh.visible = true; if (!TERR.rocceMesh.parent) scene.add(TERR.rocceMesh); CORPI.forEach(function(c){ TERR.mesh[c.id].visible = true; }); }
-    if (LUOGHI) LUOGHI.tuttoVisibile(true);
-    try { api.renderer.compile(scene, camera); if (SUOLO){ PIL.root.updateMatrixWorld(true); ombraPilota(NEMESI.mat.uniforms, 1); NEMESI.mat.uniforms.uSagF.value = 0; api.renderer.initTexture(GRANA); api.renderer.initTexture(CELLE); } } catch (e){}
-    if (SUOLO) CORPI.forEach(function(c){ coloreSuolo(c, ALTO, colP); });
-    fr.forEach(function(c){ c.fr.mesh.visible = c.fr.nuc.visible = c.fr.onda.visible = false; }); raggio.visible = false; scheggeL.visible = false; lampi.visible = false;
-    if (TERR){ TERR.cupola.visible = TERR.rocceMesh.visible = false; CORPI.forEach(function(c){ TERR.mesh[c.id].visible = false; }); }
-    if (LUOGHI) LUOGHI.tuttoVisibile(false);
-    mostraPilota(false);
-  });
+    chiedi([PIL.root, particelle, cristalli, colonne, fumo].concat(LASER ? [raggio, scheggeL, lampi] : []));
+    /* sul computer il terreno e i pezzi dei mondi per il laser (4.41) si fanno qui, una volta */
+    if (TERR) try { cotto = TERR.cuoci(); } catch (e){ TERR = null; avviso('Terreno', e); }
+    return (cotto ? api.preparaShader(cotto.forme).then(function(){ return aPassi(cotto.passi); }).then(function(){
+      if (!TERR.rocceMesh.parent) scene.add(TERR.rocceMesh);
+      chiedi([TERR.cupola, TERR.rocceMesh].concat(CORPI.map(function(c){ return TERR.mesh[c.id]; })));
+    }).catch(function(e){ TERR = null; avviso('Terreno', e); }) : Promise.resolve()).then(function(){
+      var lavori = [];
+      if (TERR && window.LuoghiNemesi) lavori.push(function(){
+        try {
+          LUOGHI = window.LuoghiNemesi(api, { TERR: TERR, corpo: PER_ID.portfolio, GRANA: GRANA });
+          if (LUOGHI){ LUOGHI.crea(); LUOGHI.lista.forEach(function(o){ o.vista = SALVA.l.indexOf(o.lavoro.slot) >= 0; }); hud.luoghi(LUOGHI.lista); chiedi(LUOGHI.radici()); }
+        } catch (e){ LUOGHI = null; avviso('Luoghi', e); }
+      });
+      if (LASER) CORPI.forEach(function(c){ lavori.push(function(){
+        if (LASER) try { creaRottura(c); chiedi([c.fr.mesh, c.fr.nuc, c.fr.cor, c.fr.sassi]); } catch (e){ LASER = false; avviso('Laser', e); }
+      }); });
+      return aPassi(lavori);
+    }).then(function(){ return Promise.all(attese); }).then(function(){
+      /* gli shader sono pronti: un disegno di prova per ognuno, pochi per fotogramma (niente scatto alla prima accensione) */
+      var lavori = [], n = insieme ? 3 : 1;
+      for (var i = 0; i < forme.length; i += n) (function(l){ lavori.push(function(){ try { api.scalda(l); } catch (e){ avviso('Shader', e); } }); })(forme.slice(i, i + n));
+      if (SUOLO) lavori.push(function(){
+        try { PIL.root.updateMatrixWorld(true); ombraPilota(NEMESI.mat.uniforms, 1); NEMESI.mat.uniforms.uSagF.value = 0; api.renderer.initTexture(GRANA); api.renderer.initTexture(CELLE); } catch (e){ avviso('Shader', e); }
+        CORPI.forEach(function(c){ coloreSuolo(c, ALTO, colP); });
+      });
+      return aPassi(lavori);
+    });
+  }).then(function(){ mostraPilota(false); });
 
 /* prove: window.__gioco */
 window.__gioco = {

@@ -1317,3 +1317,24 @@ Revisione di grafica e funzioni dell'area riservata, con schermate di prova (com
 - Misure su MacBook Air M1, 1440×900 a doppia densità, qualità bloccata al massimo, davanti ai monumenti: 66-74 fps.
 - Provata in Chrome senza finestra: urti a piedi e in volo, pareti, azione E, laser, rottura del mondo, frammenti di Portfolio, movimento ridotto, uscita dal gioco, pagina iniziale su computer e telefono. Console pulita.
 - `mondi.js?v=37`, `gioco.js?v=22`, `terreno.js?v=2`, `luoghi.js?v=1` (nuovo).
+
+### 5.00 — 25/12/2026
+- **Game Mode, movimenti del pilota ricontrollati uno per uno** (richiesta di Mark: alcuni sembravano innaturali):
+  - **camminata e corsa**: le gambe seguono gli angoli di una corsa vera e i passi seguono la velocità. Si parte, si gira e si frena con una spinta umana: chi arriva veloce striscia i piedi;
+  - **ostacoli**: il pilota aggira da solo i massi alti e sale i gradini con le gambe;
+  - **decollo**: si piega, distende le gambe, poi si stacca da terra;
+  - **testa**: guarda il bersaglio, dove si va o dove si atterra. Da fermo il corpo si muove appena e i due lati non sono mai uguali;
+  - **laser**: rifatti la carica del braccio, lo slancio e il rinculo. Chi spara da fermo si pianta sulle gambe;
+  - nessun giunto gira più in fretta di quello di una persona.
+- **Atterraggio in cima ai monumenti** (richiesta di Mark: prima il pilota scivolava via): ora sta in piedi sulla superficie vera. Scendendo si porta da solo sopra il punto più comodo. Da lì spara e riparte. La parte mobile del monumento rallenta e si ferma sotto i suoi piedi.
+- **Laser rifatto**: raggio di plasma rosso con l'anima bianca sottile. Illumina mano, braccio, petto e suolo. Dal punto colpito partono scintille e fumo. Quando si spara la camera passa sopra la spalla destra, così il pilota non copre il bersaglio.
+- **Suoni rifatti da zero**: 59 suoni calcolati nel browser, nessun file audio da scaricare. Vengono da destra o da sinistra, da vicino o da lontano. I passi cambiano da un mondo all'altro, nel canyon c'è l'eco, con un pannello aperto il mondo si sente attutito.
+- **Mondi che si rompono e si ricompongono, rifatti**: le crepe e lo scoppio partono dal punto colpito. I pezzi sono blocchi spessi di roccia, con sassi e polvere intorno al nucleo acceso. L'onda d'urto spinge il pilota in volo. Poi il nucleo richiama i pezzi: il punto colpito si chiude per ultimo.
+- **Corretti anche quattro difetti vecchi**:
+  - palle bianche in cima alle colonne di luce dei frammenti;
+  - scatto al primo colpo di laser;
+  - pagina ferma per 5,5 secondi alla prima accensione di «Game». Ora si ferma al massimo per 0,6 secondi;
+  - pannello che poteva restare aperto sopra il gioco, se si accendeva «Game» durante un viaggio verso un mondo.
+- Misure su MacBook Air M1, 1440×900 a doppia densità, qualità bloccata al massimo: 66-75 fps a terra su quattro mondi, 69-99 mentre un mondo si rompe. Dal clic sullo switch al gioco: 7,4 secondi alla prima visita (prima 8,2) e 4 alle successive (prima 3,6). La pagina iniziale è veloce come prima.
+- Provata in Chrome senza finestra su tutti e sette i mondi: camminata, corsa, volo, atterraggi, laser, rottura e ricomposizione, cime dei quattro monumenti, volo automatico, audio spento e riacceso, movimento ridotto, uscita dal gioco, pagina iniziale su computer e telefono. Console pulita. I suoni sono misurati (volume, picchi, frequenze), non ascoltati.
+- `mondi.js?v=38`, `gioco.js?v=23`, `terreno.js?v=3`, `luoghi.js?v=2`, `suoni.js?v=1` (nuovo).

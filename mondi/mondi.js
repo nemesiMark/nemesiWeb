@@ -168,11 +168,13 @@ var VS_PIANETA = [
   'uniform sampler2D tAlto; uniform float uAlto;',   // dalla 3.69 i vulcani della lava sporgono davvero (lava-alto: 0 = piano, 1 = cima del cono più alto)
   '#endif',
   '#ifdef FRANTUMA',
-  /* Game Mode (dalla 4.41): il mondo colpito dal laser del pilota, diviso in pezzi (mondi/gioco.js, «laser»). aPezzo = direzione del
-     pezzo (sfera di raggio 1) e seme; aParete = normale delle pareti interne e tipo (0 superficie, 1 parete); aBordo = 1 sui bordi del pezzo.
-     uEsp: quanto i pezzi si allontanano (raggi); uGiroP: quanto girano su se stessi; uColpoO: direzione del colpo (i pezzi vicini volano più lontano) */
-  'attribute vec4 aPezzo; attribute vec4 aParete; attribute float aBordo; uniform float uEsp; uniform float uGiroP; uniform vec3 uColpoO;',
-  'varying vec4 vAsse; varying float vDentro; varying float vBordo; varying float vProf; varying vec3 vO;',
+  /* Game Mode (dalla 4.41, rifatto nella 5.00): il mondo colpito dal laser del pilota, diviso in pezzi (mondi/gioco.js, «laser»).
+     aPezzo = direzione del centro del pezzo (sfera di raggio 1) e numero casuale; aParete = normale delle facce interne e tipo (0 superficie,
+     1 parete, 2 fondo); aBordo = 1 sul bordo della superficie. uRotta = secondi dalla rottura, ritorno (0..1, poi continua), quanto i pezzi si
+     sollevano prima di cedere, quanto tremano; uTrema = tempo del tremore. La rottura parte dal punto colpito (uColpoO) e gira intorno al
+     mondo in 0,42 s: i pezzi vicini partono prima e più veloci; nel ritorno si chiude prima la parte opposta, il punto colpito per ultimo */
+  'attribute vec4 aPezzo; attribute vec4 aParete; attribute float aBordo; uniform vec4 uRotta; uniform float uTrema; uniform vec3 uColpoO; uniform vec4 uCrepa;',
+  'varying vec4 vAsse; varying float vDentro; varying float vBordo; varying float vChiuso; varying float vOrlo; varying vec3 vO;',
   'vec3 ruotaAA(vec3 v, vec3 a, float t){ float c = cos(t), s = sin(t); return v * c + cross(a, v) * s + a * dot(a, v) * (1.0 - c); }',
   '#endif',
   'void main(){ vUv = uv; vec3 pos = position; vec3 nrm = normal;',
@@ -183,16 +185,25 @@ var VS_PIANETA = [
   '  pos += normal * texture2D(tAlto, uv).r * uAlto;',
   '#endif',
   '#ifdef FRANTUMA',
-  '  { vec3 c = aPezzo.xyz; float s = aPezzo.w;',
+  '  { vec3 c = aPezzo.xyz; float s = aPezzo.w, r1 = fract(s * 7.31), r2 = fract(s * 5.17), r3 = fract(s * 3.17), r4 = fract(s * 11.9);',
   '    vec3 ax = normalize(vec3(sin(s * 91.7 + 1.3), cos(s * 47.3 + 0.7), sin(s * 23.9 + 2.1)));',
-  '    float ang = uGiroP * (0.35 + 1.3 * fract(s * 7.31)) * (fract(s * 5.17) < 0.5 ? -1.0 : 1.0);',
-  '    float k = 0.55 + 0.7 * fract(s * 3.17) + 0.9 * max(dot(c, uColpoO), 0.0);',
+  '    float lonta = acos(clamp(dot(c, uColpoO), -1.0, 1.0)) / 3.14159265, qui = 1.0 - smoothstep(uCrepa.w - 0.5, uCrepa.w, lonta * 3.14159265);',
+  '    float t = max(0.0, uRotta.x - lonta * 0.42 - r1 * 0.05);',
+  '    float via = (0.45 + 0.9 * r3) * mix(1.5, 0.55, smoothstep(0.0, 0.75, lonta)) * (1.0 - 0.38 * exp(-t * 11.0) - 0.62 * exp(-t * 1.8)) + 0.05 * t * (0.5 + r4);',
+  '    float ang = (0.25 + 1.6 * r2 * r2) * (1.0 - exp(-t * 1.5)) * (r1 < 0.5 ? -1.0 : 1.0) + 0.12 * t * (r4 - 0.5);',
+  /* ritorno: ogni pezzo ci mette 0,44 del tempo; arriva deciso (un poco di velocità resta fino alla fine) e lungo una curva */
+  '    float p0 = (uRotta.y - (1.0 - lonta) * 0.42 - 0.14 * r2) / 0.44, p = clamp(p0, 0.0, 1.0);',
+  '    float e = mix(p * p * p * (p * (p * 6.0 - 15.0) + 10.0), pow(p, 2.2), 0.45), arco = 16.0 * p * p * (1.0 - p) * (1.0 - p);',
+  '    vec3 dir = normalize(c + uColpoO * 0.35 * (1.0 - lonta) + (vec3(r1, r2, r3) - 0.5) * 0.5);',
+  '    float tr = uRotta.w * qui * sin(uTrema * (41.0 + 23.0 * r1) + s * 80.0), su = uRotta.z * qui * (0.4 + 1.2 * r3) * mix(1.5, 0.5, lonta) + tr * 0.5;',
+  '    ang = ang * (1.0 - e) + tr * 1.5;',
   '    if (aParete.w > 0.5) nrm = aParete.xyz;',
-  '    vec3 perno = c * 0.72;',
-  '    pos = perno + ruotaAA(pos - perno, ax, ang) + c * uEsp * k;',
+  '    vec3 perno = c * 0.85;',
+  '    pos = perno + ruotaAA(pos - perno, ax, ang) + dir * via * (1.0 - e) + cross(ax, dir) * via * 0.3 * arco + c * su;',
   '    nrm = ruotaAA(nrm, ax, ang);',
   '    vAsse = vec4(normalize(mat3(modelMatrix) * ax), ang);',
-  '    vDentro = aParete.w; vBordo = aBordo; vProf = 1.0 - length(position); vO = position; }',
+  '    vChiuso = step(1.0, p0) * exp(-(p0 - 1.0) * 4.5); vOrlo = uRotta.y > 0.0 ? smoothstep(0.45, 1.0, p0) : 1.0;',
+  '    vDentro = aParete.w; vBordo = aBordo; vO = position; }',
   '#endif',
   '  vec4 pw = modelMatrix * vec4(pos, 1.0); vPw = pw.xyz; vNw = normalize(mat3(modelMatrix) * nrm);',
   '  gl_Position = projectionMatrix * viewMatrix * pw; }'
@@ -231,9 +242,10 @@ var FS_PIANETA = [
   '#endif',
   '#ifdef FRANTUMA',
   /* Game Mode (4.41): uCalore = luce delle crepe e dell'interno; uCrepa = direzione del colpo e angolo fin dove sono arrivate le crepe;
-     uColpo = punto colpito (mondo) e raggio della macchia rovente; uColpoF = sua forza; uFrCol = colore del nucleo */
-  'uniform float uCalore; uniform vec4 uCrepa; uniform vec4 uColpo; uniform float uColpoF; uniform vec3 uFrCol;',
-  'varying vec4 vAsse; varying float vDentro; varying float vBordo; varying float vProf; varying vec3 vO;',
+     uColpo = punto colpito (mondo) e raggio della macchia rovente; uColpoF = sua forza; uFrCol = colore del nucleo; dalla 5.00 uNucF = luce
+     del nucleo sulle facce interne, uFrR = raggio del mondo, uRoccia = colore della roccia dentro, uOrlo = luce sugli orli delle crepe */
+  'uniform float uCalore; uniform vec4 uCrepa; uniform vec4 uColpo; uniform float uColpoF; uniform vec3 uFrCol; uniform float uNucF; uniform float uFrR; uniform vec3 uRoccia; uniform float uOrlo; uniform vec4 uRotta;',
+  'varying vec4 vAsse; varying float vDentro; varying float vBordo; varying float vChiuso; varying float vOrlo; varying vec3 vO;',
   'vec3 ruotaAA(vec3 v, vec3 a, float t){ float c = cos(t), s = sin(t); return v * c + cross(a, v) * s + a * dot(a, v) * (1.0 - c); }',
   '#endif',
   '#ifdef SUOLO',
@@ -248,6 +260,17 @@ var FS_PIANETA = [
   'const mat3 RC = mat3(0.784285, 0.089769, 0.613872, -0.315441, 0.909731, 0.269974, -0.534223, -0.405377, 0.741805);',
   'vec4 grana(highp sampler3D t, mat3 m, vec3 p){ vec4 g = texture(t, m * p); return vec4((g.xyz * 2.0 - 1.0) * m, g.a); }',
   GLSL_SAGOMA,
+  '#endif',
+  '#ifdef FRANTUMA',
+  /* rumore della roccia (rgb = pendenza, a = altezza) e colore di una cosa rovente: scuro e saturo da tiepida, chiaro da caldissima */
+  'vec4 rumFr(vec3 p){',
+  '  #ifdef SUOLO',
+  '  return grana(tGrana, RA, p);',
+  '  #else',
+  '  vec3 a = sin(p * 39.0 + 1.9 * sin(p.yzx * 23.0)); return vec4(a * 0.4, 0.5 + 0.13 * (a.x + a.y + a.z));',
+  '  #endif',
+  '}',
+  'vec3 fuocoFr(float h){ return pow(max(uFrCol, vec3(0.015)), vec3(mix(2.4, 0.75, clamp(h, 0.0, 1.0)))) * h * h * 2.2 + vec3(1.0, 0.93, 0.82) * pow(max(h - 0.8, 0.0), 2.0) * 2.0; }',
   '#endif',
   '#ifdef TERRENO',
   'TERRENO_FUNZIONI',   // qui mondi/terreno.js mette le sue funzioni (pendenza, cielo, foschia)
@@ -269,6 +292,11 @@ var FS_PIANETA = [
   '}',
   '#endif',
   'void main(){',
+  '#ifdef FRANTUMA',
+  /* 5.00: un pezzo che passa davanti alla camera si dissolve (puntini regolari fini), non la copre e non si taglia di colpo */
+  '  { float vc = length(vPw - cameraPosition) / uFrR, lim = uRotta.x > 0.0 ? 0.55 * (1.0 - smoothstep(0.6, 1.0, uRotta.y)) : 0.0;',
+  '    if (vc < lim && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(0.25 * lim, lim, vc)) discard; }',
+  '#endif',
   '  vec3 V = normalize(cameraPosition - vPw);',
   '  vec3 Ng = normalize(vNw);',
   '  vec3 N = Ng;',
@@ -390,7 +418,7 @@ var FS_PIANETA = [
   /* Tool (dalla 3.68): vetro nero a faccette, ognuna riflette il cielo a modo suo e lampeggia quando incontra il sole;
      i giunti sono accesi di verde da dentro, con un respiro lento */
   '  float e = texture2D(tLuce, vUv).r;',
-  '  vec3 R = reflect(-V, N); float fres = 0.05 + 0.95 * pow(1.0 - max(dot(N, V), 0.0), 5.0);',
+  '  vec3 R = reflect(-V, N); float fres = 0.05 + 0.95 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);',
   '  col += alb * dif * uSoleCol * 0.6;',
   '  #ifdef SUOLO',
   '  fres *= 1.0 - 0.75 * dSass * dk; col += vec3(0.085, 0.088, 0.082) * dSass * dk * (dif * uSoleCol + uAmb * 2.0);',   // la polvere spegne il riflesso
@@ -416,7 +444,7 @@ var FS_PIANETA = [
   '    Nt = normalize(mix(Ns, Nm2, mare)); dif = max(dot(normalize(mix(Nt, Ng, clamp(nuv, 0.0, 1.0))), L), 0.0) * term * uSoleF;',
   '    vec3 fondo = pow(texture2D(tColore, vUv).rgb, vec3(2.2)) * uAlb;',
   '    alb = mix(alb, fondo * 1.15 + vec3(0.004, 0.020, 0.034) * dk, mare);',
-  '    col += vec3(0.10, 0.17, 0.28) * mare * (1.0 - nuv) * dk * (0.03 + 0.5 * pow(1.0 - max(dot(Nm2, V), 0.0), 4.0)) * term;',   // il cielo riflesso sull'acqua
+  '    col += vec3(0.10, 0.17, 0.28) * mare * (1.0 - nuv) * dk * (0.03 + 0.5 * pow(1.0 - clamp(dot(Nm2, V), 0.0, 1.0), 4.0)) * term;',   // il cielo riflesso sull'acqua
   '  }',
   '  #endif',
   '  nuv *= 1.0 - tF; omb *= 1.0 - 0.5 * tF;',   // dal suolo le nuvole sono in cielo; resta la loro ombra
@@ -519,7 +547,7 @@ var FS_PIANETA = [
   '#ifdef TERRENO',
   '  col += alb * luceCielo(N, Ng, ndlG) * aoT * tF;',
   '#endif',
-  '  float fr = pow(1.0 - max(dot(Ng, V), 0.0), 2.6) * (1.0 - tF);',
+  '  float fr = pow(1.0 - clamp(dot(Ng, V), 0.0, 1.0), 2.6) * (1.0 - tF);',
   '  col += uAtmo * fr * smoothstep(-0.45, 0.65, ndlG) * uAtmoF * max(uSoleF, 0.15);',
   '  col += uAtmo * fr * uSel * 0.8;',
   /* accensione: la luce arrivata dalla linea illumina la faccia rivolta a Nemesi (dalla 3.59 senza l'onda che correva sul mondo) */
@@ -539,20 +567,34 @@ var FS_PIANETA = [
   '  if (uOndaF > 0.001){ float dO = length(vPw - uOnda.xyz); float wO = 0.0035 * uK + uOnda.w * 0.18;',
   '    col += uPilCol * uOndaF * exp(-pow((dO - uOnda.w) / wO, 2.0)) * (0.25 + alb * 2.2); }',
   '#ifdef FRANTUMA',
-  /* le pareti dei pezzi: roccia scura che si accende verso il nucleo, con venature; sulla superficie le crepe corrono dal colpo */
-  '  { float aC = acos(clamp(dot(normalize(vO), uCrepa.xyz), -1.0, 1.0));',
-  '    float fronte = 1.0 - smoothstep(uCrepa.w - 0.3, uCrepa.w, aC);',
+  /* 5.00: dentro i pezzi c'è roccia vera, ruvida e a strati: sotto la superficie prende il colore del mondo, più in basso è scura; in fondo è
+     ancora liquida appena si rompe, poi la crosta la copre e restano poche vene. La illuminano il sole e il nucleo (che sta dove i pezzi si
+     sono aperti). Sulla superficie le crepe corrono dal punto colpito; quando un pezzo torna al suo posto il suo orlo manda un lampo */
+  '  { float fronte = 1.0 - smoothstep(uCrepa.w - 0.3, uCrepa.w, acos(clamp(dot(normalize(vO), uCrepa.xyz), -1.0, 1.0)));',
+  '    vec3 dN = uCentro - vPw; float lN = length(dN); dN /= max(lN, 1e-5); lN /= uFrR; vec3 daN = mix(uFrCol, vec3(1.0), 0.15) * uNucF / (0.35 + lN * lN);',
+  '    vec4 g1 = rumFr(vO * 0.7), g2 = rumFr(vO * 2.1 + 0.37), g3 = rumFr(vO * 5.7 + 0.71);',
+  '    float lu = uOrlo * vOrlo * fronte;',
   '    if (vDentro > 0.5){',
-  '      float p = clamp(vProf / 0.6, 0.0, 1.0);',
-  '      float luce = max(dot(normalize(vNw), uSole), 0.0) * uSoleF;',
-  '      float vena = pow(abs(sin(dot(vO, vec3(23.0, 31.0, 17.0)) + 1.7 * sin(dot(vO, vec3(-11.0, 7.0, 29.0))))), 60.0);',
-  '      col = (alb * 0.3 + 0.012) * (0.05 + luce * 0.9) + uFrCol * uCalore * (0.006 + 1.6 * pow(p, 5.0) + vena * 0.35 * p);',
-  '      col += uFrCol * uCalore * pow(1.0 - p, 24.0) * 1.6 * fronte;',
+  '      float pr = clamp((1.0 - length(vO)) / 0.45, 0.0, 1.0), h = g1.a * 0.45 + g2.a * 0.35 + g3.a * 0.2, strato = pr + (h - 0.5) * 0.5;',
+  '      float banda = smoothstep(0.4, 0.6, rumFr(vO * 0.05 + vec3(0.31, pr * 1.2, 0.17)).a);',
+  '      vec3 g = ruotaAA(uRot * (g1.xyz * 0.7 + g2.xyz * 0.6 + g3.xyz * 0.4), vAsse.xyz, vAsse.w), Nw = normalize(vNw);',
+  '      Nw = normalize(Nw - (g - Nw * dot(g, Nw)) * 0.9);',
+  '      vec3 ro = uRoccia * (0.25 + 2.3 * h * h) * mix(1.05, 0.4, smoothstep(0.1, 0.6, strato)) * (0.7 + 0.5 * banda);',
+  '      ro = mix(mix(uRoccia, alb, 0.65) * (0.6 + 0.6 * h), ro, smoothstep(0.03, 0.12, strato));',
+  '      float cavo = mix(0.2, 1.0, smoothstep(0.32, 0.6, h));',
+  '      col = ro * cavo * (uSoleCol * max(dot(Nw, uSole), 0.0) * uSoleF + uAmb * 2.0 + daN * (0.06 + 0.94 * max(dot(Nw, dN), 0.0)));',
+  '      float crosta = smoothstep(0.36, 0.6, g1.a * 0.55 + g2.a * 0.45), vena = pow(1.0 - abs(2.0 * g2.a - 1.0), 14.0) * smoothstep(0.25, 0.8, pr);',
+  '      col += fuocoFr(uCalore * smoothstep(0.2, 1.05, strato) * mix(1.0, 0.3, crosta) + (0.1 + 0.5 * min(uCalore, 1.0)) * vena);',
+  '      col += uFrCol * lu * exp(-pr * 26.0) * 1.3;',
   '    } else {',
-  '      col += uFrCol * uCalore * fronte * (pow(vBordo, 3.0) * 3.2 + pow(vBordo, 12.0) * 6.0);',
+  '      float bo = clamp(vBordo * (0.72 + 0.56 * g3.a), 0.0, 1.0), sott = pow(1.0 - abs(2.0 * g2.a - 1.0), 26.0) * smoothstep(0.3, 0.85, vBordo);',
+  '      col *= 1.0 - 0.6 * smoothstep(0.0, 0.6, lu) * pow(bo, 1.6);',   // l'orlo è annerito dal calore
+  '      col += uFrCol * lu * (pow(bo, mix(10.0, 4.0, clamp(lu, 0.0, 1.0))) * 1.7 + pow(bo, 16.0) * 6.0) + fuocoFr(min(lu, 1.2) * 0.6) * sott;',
+  '      col += alb * daN * max(dot(N, dN), 0.0);',
+  '      col += (uFrCol * 5.0 + vec3(1.4)) * vChiuso * pow(clamp(vBordo, 0.0, 1.0), 3.0);',
   '    }',
   '    float dC = length(vPw - uColpo.xyz), rC = max(uColpo.w, 1e-4);',
-  '    col += (vec3(3.0, 0.3, 0.18) + vec3(1.6, 1.2, 1.0) * exp(-dC * dC / (rC * rC * 0.2))) * uColpoF * (exp(-dC * dC / (rC * rC)) * 2.2 + exp(-dC / (rC * 2.5)) * 0.3);',
+  '    col += (vec3(3.0, 0.3, 0.18) + vec3(1.6, 1.2, 1.0) * exp(-dC * dC / (rC * rC * 0.2))) * uColpoF * (exp(-dC * dC / (rC * rC)) * 2.2 + exp(-dC / (rC * 1.7)) * 0.16);',
   '  }',
   '#endif',
   '#ifdef TERRENO',
@@ -843,9 +885,9 @@ var VS_POST = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(posit
 var FS_SOGLIA = [
   'uniform sampler2D tSrc; uniform vec2 uTx; uniform float uSoglia; varying vec2 vUv;',
   'float lum(vec3 c){ return max(c.r, max(c.g, c.b)); }',
+  'vec3 leggi(vec2 q){ return clamp(texture2D(tSrc, vUv + uTx * q).rgb, vec3(0.0), vec3(500.0)); }',   // 5.00: un pixel senza valore valido non si allarga nel bagliore
   'void main(){',
-  '  vec3 a = texture2D(tSrc, vUv + uTx * vec2(-1.0, -1.0)).rgb; vec3 b = texture2D(tSrc, vUv + uTx * vec2(1.0, -1.0)).rgb;',
-  '  vec3 c = texture2D(tSrc, vUv + uTx * vec2(-1.0, 1.0)).rgb; vec3 e = texture2D(tSrc, vUv + uTx * vec2(1.0, 1.0)).rgb;',
+  '  vec3 a = leggi(vec2(-1.0, -1.0)), b = leggi(vec2(1.0, -1.0)), c = leggi(vec2(-1.0, 1.0)), e = leggi(vec2(1.0, 1.0));',
   '  float wa = 1.0 / (1.0 + lum(a)), wb = 1.0 / (1.0 + lum(b)), wc = 1.0 / (1.0 + lum(c)), we = 1.0 / (1.0 + lum(e));',
   '  vec3 m = (a * wa + b * wb + c * wc + e * we) / (wa + wb + wc + we);',
   '  float br = lum(m); float k = 0.6; float soft = clamp(br - uSoglia + k, 0.0, 2.0 * k); soft = soft * soft / (4.0 * k + 0.0001);',
@@ -2498,7 +2540,7 @@ function ciclo(dt){
   disegna();
   if (!vpFisso){ vpPrima.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); vpPronta = true; }
   /* se il computer fatica, si abbassa un poco la risoluzione (al massimo due volte) */
-  if (pronto && !salto && abbassata < 2){
+  if (pronto && !salto && abbassata < 2 && !GIOCO.prepara){   // non mentre il gioco si prepara: quei fotogrammi sono lenti solo per poco
     campioni.push(dt);
     if (campioni.length >= 90){
       var media = campioni.reduce(function(a, b){ return a + b; }, 0) / campioni.length; campioni = [];
@@ -2621,9 +2663,10 @@ function modoGioco(on){
   MONDI.contatti.geyser.material.uniforms.uVic.value = on ? 1 : 0;
   if (swGioco){ swGioco.setAttribute('aria-checked', String(on)); swGioco.classList.remove('carica'); swGioco.removeAttribute('aria-busy'); }
   if (on){
-    if (salto){ salto.kill(); salto = null; d.classList.remove('salto'); }
-    if (DOVE !== 'centro'){
-      chiudiPannello(DOVE); DOVE = 'centro'; d.classList.remove('in-sezione'); segnaBarra(null);
+    if (salto || DOVE !== 'centro'){
+      /* 5.00: anche a metà di un viaggio (il gioco si prepara mentre la pagina è viva): il pannello si apre poco prima dell'arrivo */
+      if (salto){ salto.kill(); salto = null; d.classList.remove('salto'); }
+      Object.keys(pannelli).forEach(chiudiPannello); DOVE = 'centro'; d.classList.remove('in-sezione'); segnaBarra(null);
       try { history.replaceState({ mondo: 'centro' }, '', location.pathname + location.search); } catch (e){}
     }
     META = 'centro'; prossimo = null; riposo(); impostaHover(null); sottoMouse = null; menu(false);
@@ -2650,6 +2693,46 @@ function apiGioco(){
     chiudiPannello: function(id){ chiudiPannello(id); segnaBarra(null); },
     accendi: function(id, arrivo){ var m = MONDI[id]; if (m) accendi(m, !!arrivo); },
     riaccendiLinee: riaccendiLinee,
+    /* 5.00: gli shader nuovi nascono tutti insieme, su più processori, e la pagina intanto resta viva (KHR_parallel_shader_compile).
+       three.js r147 li fa uno alla volta: appena crea un programma chiede l'elenco delle uniform e aspetta la risposta. Qui la domanda
+       riceve subito un elenco vuoto, che si riempie a lavoro finito. Dà false se il browser non lo sa fare: allora ci pensa scalda() */
+    preparaShader: function(oggetti){
+      var gl = renderer.getContext(), est = gl.getExtension('KHR_parallel_shader_compile'), dati = renderer.properties, errori = renderer.debug.checkShaderErrors, chiede = gl.getProgramParameter, nuovi = [];
+      if (!est) return Promise.resolve(false);
+      gl.getProgramParameter = function(p, che){ return che === gl.ACTIVE_UNIFORMS ? 0 : chiede.call(gl, p, che); };
+      renderer.debug.checkShaderErrors = false;
+      try { oggetti.forEach(function(o){
+        if (dati.get(o.material).currentProgram) return;
+        var figli = o.children; o.children = []; try { renderer.compile(o, camera); } finally { o.children = figli; } nuovi.push(o.material);
+      }); } finally { delete gl.getProgramParameter; renderer.debug.checkShaderErrors = errori; }
+      return new Promise(function(ok){
+        var limite = performance.now() + 20000;
+        (function guarda(){
+          var prog = []; nuovi.forEach(function(m){ dati.get(m).programs.forEach(function(p){ if (prog.indexOf(p) < 0) prog.push(p); }); });
+          if (performance.now() < limite && !prog.every(function(p){ return gl.getProgramParameter(p.program, est.COMPLETION_STATUS_KHR); })){ setTimeout(guarda, 25); return; }
+          prog.forEach(function(p){
+            if (p.pieno) return; p.pieno = true;
+            if (!gl.getProgramParameter(p.program, gl.LINK_STATUS)) console.warn('Shader: ' + gl.getProgramInfoLog(p.program));
+            var u = p.getUniforms(), v = new u.constructor(gl, p.program); u.seq = v.seq; u.map = v.map;
+          });
+          nuovi.forEach(function(m){ var t = dati.get(m), u = t.currentProgram.getUniforms(); t.uniformsList = u.constructor.seqWithValue(u.seq, t.uniforms); });
+          ok(true);
+        })();
+      });
+    },
+    /* 5.00: disegna ogni oggetto in un solo pixel, così la scheda video finisce qui di prepararsi (creare lo shader non basta): prima lo faceva al
+       primo colpo di laser, con uno scatto fino a 0,3 secondi */
+    scalda: function(oggetti){
+      if (!rtScena) return;
+      rtScena.scissor.set(0, 0, 1, 1); rtScena.scissorTest = true;
+      try {
+        renderer.setRenderTarget(rtScena);
+        oggetti.forEach(function(o){
+          var vis = o.visible, taglio = o.frustumCulled, figli = o.children; o.visible = true; o.frustumCulled = false; o.children = [];
+          try { renderer.render(o, camera); } finally { o.visible = vis; o.frustumCulled = taglio; o.children = figli; }
+        });
+      } finally { renderer.setRenderTarget(null); rtScena.scissorTest = false; rtScena.scissor.set(0, 0, rtScena.width, rtScena.height); }
+    },
     /* onda di luce nelle crepe di Nemesi, dalla direzione data (come il clic sul mondo centrale) */
     impulso: function(dir){ NEMESI.mat.uniforms.uImp.value = 0; NEMESI.mat.uniforms.uAccP.value.copy(dir).normalize(); },
     /* pulviscolo del viaggio seminato lungo un tratto dritto (il turbo del pilota) */
@@ -2660,13 +2743,14 @@ function apiGioco(){
 }
 function caricaGioco(){
   if (GIOCO.carica) return GIOCO.carica;
+  GIOCO.prepara = true;
   function script(src){ return new Promise(function(res, rej){
     var s = document.createElement('script'); s.src = src; s.async = true; s.onload = res; s.onerror = function(){ rej(new Error(src + ' non si carica')); }; document.head.appendChild(s); }); }
-  /* il terreno vero (4.97) e i luoghi da scoprire (4.99), solo sul computer: se mancano il gioco parte lo stesso, con i mondi lisci */
-  GIOCO.carica = Promise.all([script('mondi/gioco.js?v=22'), SUOLO ? script('mondi/terreno.js?v=2').catch(function(){}) : null, SUOLO ? script('mondi/luoghi.js?v=1').catch(function(){}) : null]).then(function(){
+  /* i suoni (5.00), il terreno vero (4.97) e i luoghi da scoprire (4.99): se mancano il gioco parte lo stesso, in silenzio e con i mondi lisci */
+  GIOCO.carica = Promise.all([script('mondi/gioco.js?v=23'), script('mondi/suoni.js?v=1').catch(function(){}), SUOLO ? script('mondi/terreno.js?v=3').catch(function(){}) : null, SUOLO ? script('mondi/luoghi.js?v=2').catch(function(){}) : null]).then(function(){
     GIOCO.ctrl = window.GiocoNemesi(apiGioco()); return GIOCO.ctrl.pronto;
-  }).then(function(){ return GIOCO.ctrl; });
-  GIOCO.carica.catch(function(e){ GIOCO.carica = null; GIOCO.ctrl = null; try { console.warn('Game Mode: ' + (e && e.message)); } catch (er){} });
+  }).then(function(){ GIOCO.prepara = false; campioni = []; return GIOCO.ctrl; });
+  GIOCO.carica.catch(function(e){ GIOCO.prepara = false; GIOCO.carica = null; GIOCO.ctrl = null; try { console.warn('Game Mode: ' + (e && e.message)); } catch (er){} });
   return GIOCO.carica;
 }
 /* 4.48: lo switch non perde più i clic. Durante l'uscita il clic riaccende il gioco appena la camera è tornata; un secondo clic
